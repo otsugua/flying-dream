@@ -17,11 +17,13 @@ ivec2 onde(ivec3 p){ return ivec2(p.x+p.z*73+(p.z>>3),p.y+p.z*151+(p.z>>7))&255;
 float h31(ivec3 p){ return texelFetch(uAcaso,onde(p),0).r; }
 vec3 h33(ivec3 p){ return texelFetch(uAcaso,onde(p),0).gba; }
 float n2(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return textureLod(uAcaso,(i+f+.5)/256.,0.).r; } // ruído suave: o filtro da textura faz a mistura
+uniform vec4 uAlto, uAlt2, uOrg; const float RP=260000.; // um planeta pequeno, para a curva se notar
+float casca(float y, float dy, float h, bool perto){ float b=(RP+y)*dy, c=(y-h)*(2.*RP+y+h), d=b*b-c; if(d<0.) return -1.; d=sqrt(d); if(perto) return b<0.&&c>0.?c/(-b+d):-1.; return b<0.?-b+d:-c/(b+d); } // distância a uma esfera de altitude h
 float packD(float d){ return 1./(1.+.01*d); }
 float unpackD(float a){ return (1./max(a,2e-5)-1.)*100.; }
 vec3 hazeColor(vec3 d){
   float s=max(dot(d,uSunDir),0.);
-  float up=pow(clamp(d.y,0.,1.),.55);
+  float y=d.y; if(uAlt2.y>0.) y=(y+uAlt2.y)/(1.+uAlt2.y); y=clamp(y,0.,1.); float up=pow(y,.55); if(uAlto.z>0.) up=mix(up,1.-exp(-y*11.),uAlto.z);
   vec3 c=mix(uHorizon,uZenith,up);
   return c+uGlowCol*(pow(s,6.)*.35+pow(s,48.)*.6);
 }
@@ -301,17 +303,21 @@ void main(){
 `;
 export const SKY_FS = /* glsl */`
 ${COMMON}
-in vec3 vD; out vec4 o; uniform vec4 uStar; uniform vec3 uDisc; uniform sampler3D uNoise; uniform vec3 uCirrus, uCloudLit, uCloudShade;
+in vec3 vD; out vec4 o; uniform vec4 uStar; uniform vec3 uDisc; uniform sampler3D uNoise; uniform vec3 uAur1, uAur2, uCirrus, uCloudLit, uCloudShade, uCityGlow;
 void main(){
   vec3 d=normalize(vD); vec3 c=hazeColor(d); float s=dot(d,uSunDir);
   float r=uStar.y; float disc=smoothstep(cos(r),cos(r*.93),s); vec3 dc=uDisc; 
   if(uStar.z>.0&&disc>0.){ vec3 u=normalize(cross(vec3(0,1,0),uSunDir)), v=cross(uSunDir,u); vec2 q=vec2(dot(d,u),dot(d,v))/r; float m=texture(uNoise,vec3(q*.22+.3,.4)).r*.6+texture(uNoise,vec3(q*.5+.1,.7)).g*.4; dc*=mix(1.,.45+m*.9,uStar.z); dc*=.55+.45*sqrt(max(1.-dot(q,q),0.)); }
-  c+=dc*disc;
-  if(uStar.x>0.&&d.y>-.05){ // estrelas
+  c+=dc*disc; float dh=d.y+uAlt2.y;
+  if(uStar.x>0.&&dh>-.05){ // estrelas
     vec3 p=d*210.; ivec3 i=ivec3(floor(p)); vec3 h=h33(i); vec3 q=fract(p)-(.25+.5*h); float tw=.65+.35*sin(uTime*(1.+h.y*3.)+h.x*40.);
-    float st=step(.968,h31(i+7))*exp(-dot(q,q)*70.)*(.3+2.6*pow(h.z,6.))*tw; c+=mix(vec3(1.,.82,.66),vec3(.72,.85,1.),h.x)*st*uStar.x*smoothstep(-.02,.22,d.y)*(1.-disc);
+    float st=step(.968,h31(i+7))*exp(-dot(q,q)*70.)*(.3+2.6*pow(h.z,6.))*tw; c+=mix(vec3(1.,.82,.66),vec3(.72,.85,1.),h.x)*st*uStar.x*smoothstep(-.02,mix(.22,.10,uAlto.z),dh)*(1.-disc);
+    if(uAlto.z>.2){ vec3 e=normalize(vec3(.42,.60,-.68)); float b=dot(d,e), f=texture(uNoise,d*.55+.5).r*.6+texture(uNoise,d*1.7+.2).g*.4, g=exp(-b*b*(11.+14.*f)); c+=mix(uZenith*2.5+vec3(.020,.024,.040),uHorizon*.16+vec3(.040,.030,.034),f)*g*smoothstep(.30,.75,f+.12)*smoothstep(.2,.9,uAlto.z)*smoothstep(.0,.25,dh); } // a faixa da galáxia
   }
-  if(d.y>.02){ vec2 q=d.xz/(d.y+.12); float n=texture(uNoise,vec3(q*.11+uTime*.0006,.31)).a*.7+texture(uNoise,vec3(q*vec2(.55,.21)+uTime*.001,.62)).g*.42; float a=smoothstep(.55,.95,n)*smoothstep(.02,.3,d.y); c+=uCirrus*a*(1.+3.*pow(max(s,0.),8.)); }
+  if(uAlt2.w>.01&&dh>-.02){ // auroras: cortinas altas, lidas em poucas fatias
+    vec3 A=vec3(0); float j=texelFetch(uAcaso,(ivec2(gl_FragCoord.xy)+ivec2(uTime*977.,uTime*631.))&255,0).g; for(int k=0;k<8;k++){ float hk=27000.+(float(k)+j)*3400., t=casca(uCam.y,d.y,hk,false); if(t<0.||hk<uCam.y) continue; vec2 q=(uCam.xz+uOrg.xy+d.xz*t); float a=texture(uNoise,vec3(q/92160.+uTime*.0009,.33)).a, b=texture(uNoise,vec3(q/30720.-uTime*.0016,.58)).r; float l=1.-abs(a*.78+b*.26-.52)*15.; if(l<=0.) continue; float u=(float(k)+j)/8.; A+=mix(uAur1,uAur2,smoothstep(.1,.8,u))*l*l*(.25+1.1*smoothstep(.3,.7,texture(uNoise,vec3(q/3072.+uTime*.004,.2)).r))*smoothstep(0.,.10,u)*exp(-u*2.2)*exp(-t/210000.); } c+=A*uAlt2.w*.50; }
+
+  if(d.y>.02&&uAlto.w<.99){ vec2 q=d.xz/(d.y+.12); float n=texture(uNoise,vec3(q*.11+uTime*.0006,.31)).a*.7+texture(uNoise,vec3(q*vec2(.55,.21)+uTime*.001,.62)).g*.42; float a=smoothstep(.55,.95,n)*smoothstep(.02,.3,d.y); c+=uCirrus*a*(1.+3.*pow(max(s,0.),8.))*(1.-uAlto.w); }
   if(uCeu.x>.005&&d.y>.0){ // tecto de nuvens
     vec2 q=d.xz/(d.y+.20), w=vec2(uTime*.0016,uTime*.0010)*(.5+uCeu.z); float a=texture(uNoise,vec3(q*.055+w,.21)).a, b=texture(uNoise,vec3(q*.14+w*1.7,.47)).r, e=texture(uNoise,vec3(q*.42+w*2.6,.83)).g; float n=a*.50+b*.34+e*.16; vec2 l=normalize(uSunDir.xz+1e-4)*.35; float n1=texture(uNoise,vec3((q+l)*.055+w,.21)).a*.50+texture(uNoise,vec3((q+l)*.14+w*1.7,.47)).r*.34+e*.16;
     float k=smoothstep(.70-.62*uCeu.x,.86-.46*uCeu.x,n)*min(1.,uCeu.x*1.3); float lz=clamp(.55+(n-n1)*3.4-(n-.5)*(.6+1.5*uCeu.y),0.,1.); vec3 dk=(uCloudShade*.55+uZenith*.42)*mix(1.,.55,uCeu.y), lt=uCloudLit*.46+uHorizon*.55; vec3 cc=mix(dk,lt,lz*lz*(1.-.45*uCeu.y)+.06); cc+=uGlowCol*pow(max(s,0.),5.)*.9;

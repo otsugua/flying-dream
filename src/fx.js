@@ -22,5 +22,5 @@ export class Fx {
   }
   burst(pos, n, sp, up, t, life = 1.6) { for (let j = 0; j < n; j++) { const a = (j + Math.random()) / n * 6.283, i = this.i = (this.i + 1) % this.M, s = sp * (.6 + Math.random() * .7); this.p.setXYZW(i, pos.x + Math.cos(a) * .25, pos.y + .12, pos.z + Math.sin(a) * .25, life * (.7 + Math.random() * .6)); this.v.setXYZW(i, Math.cos(a) * s, up * (.4 + Math.random()), Math.sin(a) * s, t); } this.p.needsUpdate = this.v.needsUpdate = true; }
   shift(d) { for (let i = 0; i < this.M; i++) { this.p.setX(i, this.p.getX(i) - d.x); this.p.setZ(i, this.p.getZ(i) - d.z); } this.p.needsUpdate = true; }
-  update(dt, vel, speed) { this.u.uVel.value.copy(vel); this.u.uAmt.value = Math.min(1, Math.max(0, (speed - 9) / 45)) * .13; this.streaks.visible = speed > 9; }
+  update(dt, vel, speed) { this.u.uVel.value.copy(vel); this.u.uAmt.value = Math.min(1, Math.max(0, (speed - 9) / 45)) * .13 * (this.ar ?? 1); this.streaks.visible = speed > 9; }
 }

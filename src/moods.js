@@ -30,7 +30,7 @@ export const MOODS = [
 const keys = Object.keys(MOODS[0]).filter((k) => k[0] === 'u');
 export const U = {}; // uniforms partilhados
 for (const k of keys) { const v = MOODS[0][k]; U[k] = { value: v.length === 4 ? new Vector4(...v) : new Vector3(...v) }; }
-U.uRio = { value: 1 }; U.uTempo = { value: new Vector4() }; U.uCeu = { value: new Vector4(0, 0, .35, 0) }; U.uRaio = { value: new Vector3(0, 1, 0) }; U.uPeg = { value: Array.from({ length: 24 }, () => new Vector4(0, -999, 0, 0)) }; // meteorologia e pegadas
+U.uRio = { value: 1 }; U.uAlto = { value: new Vector4(1150, 1750, 0, 0) }; U.uAlt2 = { value: new Vector4(0, 0, .6, 0) }; U.uOrg = { value: new Vector4() }; U.uAur1 = { value: new Vector3() }; U.uAur2 = { value: new Vector3() }; /* céu alto: base e topo do mar de nuvens, espaço, presença das nuvens | cidade ao longe, descida do horizonte, cobertura, auroras | origem flutuante */ U.uTempo = { value: new Vector4() }; U.uCeu = { value: new Vector4(0, 0, .35, 0) }; U.uRaio = { value: new Vector3(0, 1, 0) }; U.uPeg = { value: Array.from({ length: 24 }, () => new Vector4(0, -999, 0, 0)) }; // meteorologia e pegadas
 export function setMood(a, b, t) {
   for (const k of keys) { const p = MOODS[a][k], q = MOODS[b][k], v = U[k].value; v.set(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, p.length > 3 ? p[3] + (q[3] - p[3]) * t : 0); }
   U.uSunDir.value.normalize();
