@@ -53,6 +53,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #nub{position:absolute;left:34px;top:34px;width:56px;height:56px;border-radius:50%;background:rgba(246,241,230,.55)}
 #hint{position:fixed;left:50%;top:calc(11vh + var(--t));transform:translateX(-50%);max-width:min(560px,82vw);text-align:center;font-size:19px;text-shadow:0 1px 18px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.4);opacity:0;transition:opacity .8s;pointer-events:none}
 #hint.on{opacity:1}.paused #hint,.nohud #hint{opacity:0}
+#quadros{position:fixed;left:calc(18px + var(--l));top:calc(16px + var(--t));padding:9px 14px 5px;border-radius:14px;background:rgba(14,14,13,.42);font-size:16px;line-height:1.2;pointer-events:none;z-index:2;opacity:0}.playing #quadros{opacity:1}#quadros b{font-weight:400;font-size:24px}#quadros i{display:block;font-style:normal;font-size:14px;opacity:.8}
 #menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;pointer-events:none;transition:opacity .35s;overflow:auto;touch-action:pan-y}
 .paused #menu{opacity:1;pointer-events:auto}
 #menu>div{width:min(760px,100%);display:grid;gap:30px}
@@ -96,6 +97,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <button type="button" data-b="down" aria-label="Descer e aterrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg><span>Descer</span></button>
 </div>
 <div id="hint" role="status"></div>
+<div id="quadros" hidden><b>–</b> fps<i></i></div>
 <div id="menu" role="dialog" aria-label="Pausa"><div>
 <div id="ceu"><div id="moods"></div><div id="tempos" role="group" aria-label="Tempo"></div></div>
 <div class="cols">
@@ -104,6 +106,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <div class="row"><span>Câmara</span><div class="seg" role="radiogroup" aria-label="Câmara"><label><input type="radio" name="vista" value="0"><span>Terceira pessoa</span></label><label><input type="radio" name="vista" value="1"><span>Primeira</span></label></div></div>
 <div class="row"><span>Imagem</span><div class="seg"><label><input type="radio" name="q" value="suave"><span>Leve</span></label><label><input type="radio" name="q" value="auto"><span>Auto</span></label><label><input type="radio" name="q" value="alta"><span>Máxima</span></label></div></div>
 <label class="row"><span>Limitar a 30 fps</span><span class="sw"><input id="fps" type="checkbox"><i></i></span></label>
+<label class="row"><span>Mostrar fps</span><span class="sw"><input id="cont" type="checkbox"><i></i></span></label>
 <label class="row"><span>Sensibilidade</span><input id="sens" type="range" min=".4" max="2" step=".05"></label>
 <label class="row"><span>Som</span><span class="sw"><input id="snd" type="checkbox"><i></i></span></label>
 <label class="row"><span>Inverter eixo vertical</span><span class="sw"><input id="inv" type="checkbox"><i></i></span></label>

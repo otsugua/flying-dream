@@ -1,5 +1,5 @@
 // Materiais da cidade: 12 texturas repetíveis geradas na GPU ao arrancar. RG = relevo (normal), B = tom, A = máscara própria de cada material
-import * as T from 'three';
+import * as T from 'three'; import { zona } from './eletrica.js';
 export const MAT = { BETAO: 0, TIJOLO: 1, PEDRA: 2, METAL: 3, BETUME: 4, ASFALTO: 5, LAJE: 6, MADEIRA: 7, RELVA: 8, CASCA: 9, GRAVILHA: 10, REBOCO: 11 };
 const FS = /* glsl */`precision highp float; precision highp int; in vec2 vUv; out vec4 o; uniform int uL; uniform float uPx;
 uint hu(uvec2 v){ v=v*1664525u+1013904223u; v.x+=v.y*1664525u; v.y+=v.x*1664525u; v^=v>>16u; v.x+=v.y*1664525u; v.y+=v.x*1664525u; v^=v>>16u; return v.x^(v.y<<7); }
@@ -30,4 +30,16 @@ export function fazTexturas(R, N = 512) {
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: FS, uniforms: { uL: { value: 0 }, uPx: { value: 1 / N } }, depthTest: false, depthWrite: false, blending: T.NoBlending });
   const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), q = new T.Mesh(g, m), s = new T.Scene(), c = new T.Camera(); q.frustumCulled = false; s.add(q);
   for (let i = 0; i < n; i++) { rt.texture.generateMipmaps = i === n - 1; m.uniforms.uL.value = i; R.setRenderTarget(rt, i); R.render(s, c); } R.setRenderTarget(null); g.dispose(); m.dispose(); return rt.texture;
+}
+
+/** cor do clarão dos néons por zona, em 3072 x 3072 m (o período das contas de zona()) */
+export function fazZonas(N = 96) {
+  const d = new Uint8Array(N * N * 4), S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, A = [1, .10, .24], B = [.05, .55, .80], C = [1, .34, .07];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [a, b] = zona((i + .5) / N * 3072, (j + .5) / N * 3072), p = S(.34, .72, a), q = S(.62, .98, b) * .75; for (let k = 0; k < 3; k++) { const c = A[k] + (B[k] - A[k]) * p; d[(j * N + i) * 4 + k] = Math.round((c + (C[k] - c) * q) * 255); } d[(j * N + i) * 4 + 3] = 255; }
+  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
+}
+/** números ao acaso, sempre os mesmos */
+export function fazAcaso(N = 256) {
+  let a = 0x9e3779b9; const d = new Uint8Array(N * N * 4), R = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 24); }; for (let i = 0; i < d.length; i++) d[i] = R();
+  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }

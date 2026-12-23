@@ -43,7 +43,9 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 **Meteorologia:** limpo, nublado, nevoeiro, chuva, tempestade e neve, em qualquer ambiente. Em "Vai mudando" (o que vem de origem) o tempo muda sozinho. A chuva molha as ruas e as fachadas; a neve acumula-se, guarda pegadas e derrete. Com "Reduzir movimento" ligado no iPad, os clarões são mais fracos.
 
-Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos.
+Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
+
+**Fluidez:** em Auto, quando falta tempo, o jogo corta primeiro no detalhe ao longe e depois na resolução. Se baixar a resolução não ajudar, devolve-a.
 
 ## Onde mexer
 
@@ -57,6 +59,7 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
 - `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
+- `src/cityview.js`: o que se desenha a cada distância (`CORTE`, `HALO`, `PROP`: quanto mais altos, mais cedo desaparecem as peças pequenas)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
 - `src/cloth.js`: o tecido do sobretudo
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`

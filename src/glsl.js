@@ -11,10 +11,11 @@ uniform vec4 uCyber; // cidade elétrica: quanto, altura do clarão, força na n
 vec3 ledC(float i){ int k=int(i+.5); return k==0?vec3(.10,.80,1.):k==1?vec3(1.,.10,.52):k==2?vec3(1.,.15,.11):k==3?vec3(1.,.50,.10):k==4?vec3(.10,1.,.62):k==5?vec3(.45,.28,1.):vec3(.75,.90,1.); }
 float ss(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
 #define smoothstep ss
-uint hU(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v.x^(v.z<<7); }
-float h31(ivec3 p){ return float(hU(uvec3(p))>>8u)*(1./16777215.); }
-vec3 h33(ivec3 p){ uvec3 v=uvec3(p)*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v>>8u)*(1./16777215.); }
-float n2(vec2 p){ ivec2 i=ivec2(floor(p)); vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h31(ivec3(i,3)),h31(ivec3(i+ivec2(1,0),3)),f.x),mix(h31(ivec3(i+ivec2(0,1),3)),h31(ivec3(i+ivec2(1,1),3)),f.x),f.y); }
+uniform sampler2D uAcaso; // 256 x 256 números ao acaso: uma leitura em vez de dezenas de multiplicações inteiras
+ivec2 onde(ivec3 p){ return ivec2(p.x+p.z*73+(p.z>>3),p.y+p.z*151+(p.z>>7))&255; }
+float h31(ivec3 p){ return texelFetch(uAcaso,onde(p),0).r; }
+vec3 h33(ivec3 p){ return texelFetch(uAcaso,onde(p),0).gba; }
+float n2(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return textureLod(uAcaso,(i+f+.5)/256.,0.).r; } // ruído suave: o filtro da textura faz a mistura
 float packD(float d){ return 1./(1.+.01*d); }
 float unpackD(float a){ return (1./max(a,2e-5)-1.)*100.; }
 vec3 hazeColor(vec3 d){
@@ -40,14 +41,23 @@ float lampField(vec3 p){
   return s*exp(-max(p.y-3.,0.)*.11);
 }
 // clarão dos néons rente às ruas; muda de cor de zona para zona (igual a zona() em eletrica.js)
-vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); float a=.5+.5*sin(p.x*.00409062+sin(p.z*.00409062)*1.7), b=.5+.5*sin(p.z*.00409062-p.x*.00204531+2.1); vec3 c=mix(vec3(1.,.10,.24),vec3(.05,.55,.80),smoothstep(.34,.72,a)); c=mix(c,vec3(1.,.34,.07),smoothstep(.62,.98,b)*.75); return c*uCyber.x*exp(-max(p.y,0.)/max(uCyber.y,1.)); }
+uniform sampler2D uZona; // cor por zona, calculada uma vez em texturas.js; repete-se a cada 3072 m
+vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p.xz/3072.,0.).rgb*uCyber.x*exp(-max(p.y,0.)/max(uCyber.y,1.)); }
+#ifndef NEON
+#define NEON neonG(p)
+#endif
 vec3 lit(vec3 alb, vec3 N, vec3 p, float ao, float wrap){
   float vis=mix(smoothstep(10.,190.,p.y),1.,.18);
   float sun=max((dot(N,uSunDir)+wrap)/(1.+wrap),0.)*vis;
   vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*mix(.55,1.,smoothstep(0.,110.,p.y));
-  float g=exp(-abs(p.y-uCloud.x)*.014); amb+=uBounce*g*(.62-.38*N.y)+neonG(p)*(.26-.12*N.y);
+  float g=exp(-abs(p.y-uCloud.x)*.014); amb+=uBounce*g*(.62-.38*N.y)+NEON*(.26-.12*N.y);
   return alb*(uSunCol*sun+amb*ao);
 }
+`;
+/** quanto de um halo se vê, medido em 9 pontos da profundidade: os tapados nem chegam a ser pintados */
+export const VISIVEL = /* glsl */`
+uniform sampler2D tScene, tCloud;
+float visivel(mat4 VP, vec3 w, vec2 s, float d, float folga, out float nuv){ float v=0.; nuv=1.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 c=VP*vec4(w+uRight*float(x)*s.x*.6+uUp*float(y)*s.y*.6,1.); if(c.w<.1){ v+=1.; continue; } vec2 u=clamp(c.xy/c.w*.5+.5,0.,1.); v+=step(d-folga,unpackD(textureLod(tScene,u,0.).a)); if(x==0&&y==0) nuv=textureLod(tCloud,u,0.).a; } return v/9.; }
 `;
 export const CITY_VS = /* glsl */`
 ${COMMON}
@@ -56,9 +66,12 @@ in vec4 aC; // canto (sx,sz) e normal do arco (nx,nz)
 in vec4 aF; // y(0/1), recuo(0/1), elevação(0/1), tipo de face
 in vec2 aU; // índice de face, t
 in vec4 iA, iB, iC; // xyz yaw | w h d r | taper estilo semente parapeito
-out vec3 vP; out vec3 vN; out vec3 vT; out vec2 vU; flat out vec4 vI; flat out vec4 vS; out vec2 vL; flat out vec3 vB;
+out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vI; flat out vec4 vS; out vec2 vL;
+uniform vec2 uCorte; // peças pequenas demais para se verem à distância a que estão: tamanho mínimo por metro
+float grande(vec4 b, float s){ float m=max(b.x,b.z), k=sqrt(b.y*m); return s>14.5&&s<15.5?k*3.:max(k,sqrt(b.x*b.z)); } // a mesma conta está em cityview.js (tam)
 void style(int s, float seed, out vec4 a);
 void main(){
+  { float dc=max(0.,length((modelMatrix*vec4(iA.x,iA.y+iB.y*.5,iA.z,1.)).xyz-uCam)-.5*max(iB.x,max(iB.y,iB.z))); if(grande(iB,iC.y)<dc*uCorte.x*(1.+dc*uCorte.y)){ gl_Position=vec4(2.,2.,2.,1.); return; } }
   float y=aF.x, tap=mix(1.,iC.x,y); float ins=aF.y*min(.45,min(iB.x,iB.z)*.2);
   vec2 hf=iB.xz*.5*tap-ins; float r=min(max(iB.w*tap-ins,0.),min(hf.x,hf.y));
   vec2 l=aC.xy*(hf-r)+aC.zw*r; float c=cos(iA.w), s=sin(iA.w);
@@ -68,11 +81,11 @@ void main(){
   vec2 n=aC.zw; if(aF.w>2.5) n=-n;
   float slope=(1.-iC.x)*.5*(abs(n.x)*iB.x+abs(n.y)*iB.z)/max(iB.y,.01);
   vec3 N=aF.w<.5?normalize(vec3(n.x,slope,n.y)):aF.w<2.5?vec3(0,1,0):vec3(n.x,0,n.y);
-  vN=vec3(N.x*c+N.z*s,N.y,-N.x*s+N.z*c); vec2 t=vec2(-n.y,n.x); vT=vec3(t.x*c+t.y*s,0.,-t.x*s+t.y*c);
+  vN=vec3(N.x*c+N.z*s,N.y,-N.x*s+N.z*c);
   int st=int(iC.y+.5); vec4 a; style(st,iC.z,a);
   vec2 h0=iB.xz*.5; float r0=min(iB.w,min(h0.x,h0.y)); float fi=aU.x; bool arc=mod(fi,2.)>.5;
   float len=arc?1.5708*r0:2.*(mod(fi,4.)<.5?h0.x-r0:h0.y-r0); float nc=max(1.,floor(len/a.x+.5));
-  vU=vec2(aU.y*nc+fi*64.,yy); vI=vec4(iC.y,iC.z,len/nc,iA.y+iB.y); vS=vec4(iB.xz,iC.w,iA.y); vL=l; vB=vec3(iA.xz,iC.x);
+  vU=vec2(aU.y*nc+fi*64.,yy); vI=vec4(iC.y,iC.z,len/nc,iA.y+iB.y); vS=vec4(iB.xz,iC.w,iA.y); vL=l;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);
 }
 void style(int s, float seed, out vec4 a){ // largura de célula, pé-direito
@@ -82,8 +95,11 @@ void style(int s, float seed, out vec4 a){ // largura de célula, pé-direito
 }
 `;
 export const CITY_FS = /* glsl */`
+precision highp float;
+#define NEON gNe
+vec3 gNe;
 ${COMMON}
-in vec3 vP; in vec3 vN; in vec3 vT; in vec2 vU; flat in vec4 vI; flat in vec4 vS; in vec2 vL; flat in vec3 vB;
+in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vI; flat in vec4 vS; in vec2 vL;
 uniform vec4 uWin;     // intensidade, fração acesa, saturação, brilho interior
 uniform vec3 uWinA, uWinB, uWinC; uniform vec3 uTint; uniform float uDetail;
 uniform sampler2DArray uMat;
@@ -118,7 +134,7 @@ vec3 skyRefl(vec3 r){ // reflexo: céu + silhueta vaga da cidade
   vec3 c=hazeColor(normalize(vec3(r.x,abs(r.y)+.02,r.z)));
   float az=atan(r.x,r.z)*9.; float h=.05+.30*n2(vec2(az*1.7,5.3)); float sk=smoothstep(h+.10,h-.08,r.y); 
   c=mix(c,mix(uAmbDn*.6,uBounce,.35)*.7+uHorizon*.25,sk*.8);
-  if(uCyber.x>.001){ float z=az*1.3, i=floor(z), f=abs(fract(z)-.5); vec3 q=h33(ivec3(int(i),11,3)); float tp=.05+.5*q.y*q.y, wd=.05+.20*q.x*q.x; vec3 L=ledC(q.z<.38?0.:q.z<.62?1.:q.z<.76?2.:q.z<.88?3.:6.); c+=(L*.85+.05)*exp(-f*f/(wd*wd))*smoothstep(tp,tp*.2,abs(r.y))*step(.30,q.x)*(.16+.42*q.y)*uCyber.x; }
+  if(uCyber.x>.001){ float z=az*1.3, i=floor(z), f=abs(fract(z)-.5); vec3 q=h33(ivec3(int(i),154,3)); /* 154: dá reflexos de várias cores nas quatro direções das ruas */ float tp=.05+.5*q.y*q.y, wd=.05+.20*q.x*q.x; vec3 L=ledC(q.z<.38?0.:q.z<.62?1.:q.z<.76?2.:q.z<.88?3.:6.); c+=(L*.85+.05)*exp(-f*f/(wd*wd))*smoothstep(tp,tp*.2,abs(r.y))*step(.30,q.x)*(.16+.42*q.y)*uCyber.x; }
   return c;
 }
 float shadow(vec3 p){
@@ -128,6 +144,7 @@ float shadow(vec3 p){
   return 1.-s*uShP.w*exp(-h*.09);
 }
 void main(){
+  gNe=neonG(vP); vec3 vT=vec3(-vN.z,0.,vN.x);
   vec3 V=vP-uCam; float dist=length(V); V/=dist; vec3 N=normalize(vN); int s=int(vI.x+.5); float seed=vI.y;
   vec3 alb=vec3(.3), em=vec3(0); float rough=1., ao=1., spec=0.;
   float var=n2(vP.xz*.35+vP.y*.21)*.5+n2(vP.xz*.07-vP.y*.05)*.5;
@@ -165,15 +182,12 @@ void main(){
     else { ivec2 l0=ivec2(floor(L)); vec2 t=fract(L); vec4 a=room(ivec2(id.x>>l0.x,id.y>>l0.y),s,seed), b=room(ivec2(id.x>>(l0.x+1),id.y>>l0.y),s,seed);
       rm=mix(a,b,t.x); if(L.y>0.){ a=room(ivec2(id.x>>l0.x,id.y>>(l0.y+1)),s,seed); b=room(ivec2(id.x>>(l0.x+1),id.y>>(l0.y+1)),s,seed); rm=mix(rm,mix(a,b,t.x),t.y); } }
     if(shop){ rm.rgb=(h31(ivec3(id,7))<.62?mix(uWinB,uWinA,h31(ivec3(id,8))):vec3(0))*1.1; }
-    float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); float tr=0.; vec3 Nt=N; if(uTrem.w>.01){ vec3 q=vP-uTrem.xyz; tr=uTrem.w*exp(-dot(q,q)*.007); if(tr>.004){ Nt=normalize(N+tr*.16*vec3(sin(uTime*61.+float(id.x)*2.7+vP.y*2.3),sin(uTime*73.+float(id.y)*1.9+vP.x*1.1),cos(uTime*57.+float(id.x+id.y)*3.1))); fres=min(1.,fres+tr*.30); rm.rgb*=1.-tr*.45*step(.5,h31(ivec3(id,int(uTime*22.)))); } } vec3 Rf=reflect(V,Nt);
+    float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); float tr=0.; vec3 Nt=N; if(uTrem.w>.01){ vec3 q=vP-uTrem.xyz; tr=uTrem.w*exp(-dot(q,q)*.007); if(tr>.004){ Nt=normalize(N+tr*.16*vec3(sin(uTime*61.+float(id.x)*2.7+vP.y*2.3),sin(uTime*73.+float(id.y)*1.9+vP.x*1.1),cos(uTime*57.+float(id.x+id.y)*3.1))); fres=min(1.,fres+tr*.30); rm.rgb*=1.-tr*.45*step(.5,h31(ivec3(id,int(uTime*22.)))); } } if(fine>.5) Nt=normalize(Nt+vec3(h31(ivec3(id,1))-.5,h31(ivec3(id,2))-.5,0.)*.015); vec3 Rf=reflect(V,Nt);
     vec3 glassA=vec3(.02,.025,.03);
     // --- plano médio/longe
     float spd=span>0.?pulse(c.y+.5,span,fw.y):0.;
-    vec3 wl=lit(wall*(.80+.36*var),Nw,vP,1.,.1); 
-    vec3 refl=skyRefl(Rf)*(fres*1.1+.10*gloss);
-    vec3 gl=refl+lit(glassA,N,vP,1.,0.)+rm.rgb*uWin.x*(1.-spd);
-    if(spd>0.) gl=mix(gl,lit(wall*.55,N,vP,1.,.1),spd);
-    if(uTempo.y>.01) wl+=refl*uTempo.y*.30; vec3 colFar=mix(wl,gl,cov);
+    vec3 ceuR=skyRefl(Rf), refl=ceuR*(fres*1.1+.10*gloss), colFar=vec3(0.);
+    if(fine<.999){ vec3 wl=lit(wall*(.80+.36*var),Nw,vP,1.,.1); vec3 gl=refl+lit(glassA,N,vP,1.,0.)+rm.rgb*uWin.x*(1.-spd); if(spd>0.) gl=mix(gl,lit(wall*.55,N,vP,1.,.1),spd); if(uTempo.y>.01) wl+=refl*uTempo.y*.30; colFar=mix(wl,gl,cov); }
     vec3 col=colFar;
     if(fine>0.){ // --- perto: vão recuado e quarto em paralaxe
       vec3 T=normalize(vT); vec3 vt=vec3(dot(V,T),V.y,dot(V,N)); vt.z=min(vt.z,-.02);
@@ -203,7 +217,7 @@ void main(){
           ic*=mix(1.15,.45,clamp(hp.z/rd,0.,1.)); 
           float bl=rh.z>.55?step(1.-fract(rh.x*7.)*.8,(fy-.5+w.y*.5)/w.y+.02):0.; vec3 bc=vec3(.75,.68,.58)*(.8+.2*sin(fy*fh*70.));
           vec3 E=rm.rgb*uWin.x; inside=mix(ic*(E*.95+uAmbUp*.10),bc*(E*.62+uAmbUp*.2),bl);
-          vec3 rv=skyRefl(normalize(Rf+vec3(h31(ivec3(id,1))-.5,h31(ivec3(id,2))-.5,0.)*.03)); inside=inside*(1.-fres)+rv*(fres+.05*gloss)+pow(max(dot(Rf,uSunDir),0.),220.)*uSunCol*2.*gloss;
+          vec3 rv=ceuR; inside=inside*(1.-fres)+rv*(fres+.05*gloss)+pow(max(dot(Rf,uSunDir),0.),220.)*uSunCol*2.*gloss;
           vec2 fr=min(hw-abs(p2),vec2(9.)); float frame=smoothstep(.05,.05+aw.x*.7,min(fr.x,fr.y)); if(w.x>=.999){ float mx=abs(fract(c.x+vt.x*tg/cw)-.5); frame*=smoothstep(.02,.02+fw.x,.5-mx); }
           if(!shop) inside=mix(lit(mix(vec3(.10,.105,.11),vec3(.30,.29,.27),step(.6,fract(seed*23.7)))*(.8+.2*mPar.z),N,vP,.7,.1),inside,frame);
         }
@@ -224,7 +238,7 @@ void main(){
     if(N.y>.5){ float wet=smoothstep(.52-.34*uTempo.y,.75-.30*uTempo.y,n2(P.xz*.16+seed*40.)); wet=max(wet,uTempo.y*.35)*(1.-uTempo.z); alb*=mix(1.,.5,wet); spec=wet*mix(.8,1.7,uTempo.y); }
   } else if(s==6){ tz=mt(3.,uz/2.4); kz=.3; float l=fract(P.y/.42); float a=1.-smoothstep(.1,.5,fwidth(P.y/.42)); alb=vec3(.2,.205,.21)*mix(.7,mix(.32,1.1,smoothstep(.25,.6,l)),a*step(abs(N.y),.5))*tz.z; alb=mix(alb,vec3(.20,.095,.045),tz.a*.45); }
   else if(s==8){ em=uLampCol*7.; }
-  else if(s==15){ float i=floor(seed*8.); vec3 L=ledC(i); alb=vec3(.02); em=(L*2.4+.35)*(.92+.08*sin(uTime*1.3+vB.x*.31))*max(uCyber.x,.15); float f=max(fwidth(P.y),fwidth(uz.x)); em*=mix(.72+.42*step(.10,fract(P.y*.42+uz.x*.42)),1.,smoothstep(.2,.9,f)); }
+  else if(s==15){ float i=floor(seed*8.); vec3 L=ledC(i); alb=vec3(.02); em=(L*2.4+.35)*(.92+.08*sin(uTime*1.3+vS.w*.31+vS.x))*max(uCyber.x,.15); float f=max(fwidth(P.y),fwidth(uz.x)); em*=mix(.72+.42*step(.10,fract(P.y*.42+uz.x*.42)),1.,smoothstep(.2,.9,f)); }
   else if(s==14){ float ho=step(.5,N.y); vec2 g=uz/vec2(3.1,2.3); ivec2 gi=ivec2(floor(g)); vec2 gf=fract(g); vec3 h=h33(ivec3(gi,int(seed*999.)+7)); vec2 f=fwidth(g)+1e-4; float ff=1.-smoothstep(.12,.5,max(f.x,f.y)); tz=mt(3.,uz/2.3); alb=mix(vec3(.050,.053,.060),vec3(.135,.135,.142),h.x*h.x)*tz.z; alb=mix(alb,vec3(.13,.055,.028)*tz.z,tz.a*.7); vec2 e=min(gf,1.-gf)*vec2(3.1,2.3); float ju=smoothstep(.10,.03,min(e.x,e.y)); alb*=1.-.65*ju*ff; kz=.5;
     if(ho<.5&&ff>.01){ if(h.y>.74){ float l=fract(P.y*5.2); alb*=mix(1.,.28+1.1*l,ff*step(.22,min(e.x,e.y))); } else if(h.y<.17){ float x=(gf.x-.5)*3.1; float r=mod(x+.36,.72)-.36; float t=sqrt(max(0.,1.-pow(r/.30,2.))); Tz=normalize(vT); alb=mix(alb,mix(vec3(.10,.10,.11),vec3(.20,.09,.05),step(.6,h.z))*(.25+.95*t),ff*step(abs(r),.30)*step(abs(x),1.3)); } else if(h.y<.30){ vec2 q=abs(gf-.5)*vec2(3.1,2.3); float j=step(q.x,.95)*step(q.y,.52); vec3 c=h.z<.45?uWinB:h.z<.8?uWinA:ledC(floor(h.x*6.99)); em+=c*uWin.x*j*(.25+.75*h.x)*.8*(.55+.45*step(.18,fract(gf.y*7.))); } }
     if(ho<.5&&h.z>.90){ vec2 q=(gf-vec2(.5,.8))*vec2(3.1,2.3); float r=length(q); em+=ledC(floor(h.x*6.99))*(exp(-r*r*90.)*7.*ff+(1.-ff)*.10); } spec=.2; }
@@ -249,6 +263,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=project
 export const GROUND_FS = CITY_FS.slice(0, CITY_FS.indexOf('void main(){')).replace(/in vec3 vN;[^\n]*\n/, '\n') + /* glsl */`
 float ln(float d,float w,float f){ return clamp((w-abs(d))/f+.5,0.,1.)*min(1.,2.*w/f+.0); }
 void main(){
+  gNe=neonG(vP);
   vec3 V=vP-uCam; float dist=length(V); V/=dist; vec3 N=vec3(0,1,0); vec2 p=vP.xz; vec2 fw=max(fwidth(p),vec2(1e-3)); float f=max(fw.x,fw.y);
   vec2 c=vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.); vec2 a=abs(c); // distância aos eixos
   bool av=a.x<15., st=a.y<10.; float big=n2(p*.11); vec4 ta=mt(5.,p/4.), tl=mt(6.,p/4.5), tb=mt(0.,p/31.); vec4 tc=mt(5.,p.yx/13.7+.31);

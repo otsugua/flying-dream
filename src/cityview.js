@@ -1,8 +1,8 @@
 // Constrói e gere os sectores visíveis da cidade
 import * as T from 'three';
-import { block, PX, PZ, STRIDE } from './city.js';
-import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON } from './glsl.js';
-import { PAN_VS, PAN_FS, PHA_VS, PHA_FS, caixaGeo, glifos } from './eletricaview.js'; import { letras } from './rua.js';
+import { block, temBloco, PX, PZ, STRIDE } from './city.js';
+import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON, VISIVEL } from './glsl.js';
+import { PAN_VS, PAN_FS, PHA_VS, PHA_FS, caixaGeo, caixaLonge, glifos } from './eletricaview.js'; import { letras } from './rua.js';
 const NX = 4, NZ = 4; export const SX = PX * NX, SZ = PZ * NZ;
 
 function unitBuilding(K, hi) { // caixa universal com cantos redondos, platibanda e cobertura
@@ -22,6 +22,11 @@ function unitBuilding(K, hi) { // caixa universal com cantos redondos, platiband
   const wall = (y0, i0, l0, y1, i1, l1, type) => { for (const g of ringPts) for (let k = 0; k < g.p.length - 1; k++) { const b = n; for (const [p, y, i, l] of [[g.p[k], y0, i0, l0], [g.p[k + 1], y0, i0, l0], [g.p[k + 1], y1, i1, l1], [g.p[k], y1, i1, l1]]) { C.push(p[0], p[1], p[2], p[3]); F.push(y, i, l, type); Uv.push(g.f, p[4]); n++; } I.push(b, b + 2, b + 1, b, b + 3, b + 2); } };
   const cap = (i, l) => { const P = K ? ringPts.filter((g) => g.f % 2).flatMap((g) => g.p) : ringPts.map((g) => g.p[0]); const b = n; for (const p of P) { C.push(p[0], p[1], p[2], p[3]); F.push(1, i, l, 1); Uv.push(0, 0); n++; } for (let k = 1; k < P.length - 1; k++) I.push(b, b + k + 1, b + k); };
   if (hi) { wall(0, 0, 0, 1, 0, 1, 0); wall(1, 0, 1, 1, 1, 1, 1); wall(1, 1, 1, 1, 1, 0, 3); cap(1, 0); } else { wall(0, 0, 0, 1, 0, 0, 0); cap(0, 0); }
+  return { aC: new T.Float32BufferAttribute(C, 4), aF: new T.Float32BufferAttribute(F, 4), aU: new T.Float32BufferAttribute(Uv, 2), index: new T.Uint16BufferAttribute(I, 1) };
+}
+function cilindro(S) { // postes, canos e depósitos: só o tronco e a tampa
+  const C = [], F = [], Uv = [], I = []; for (const y of [0, 1]) for (let k = 0; k <= S; k++) { const a = k / S * Math.PI * 2, q = Math.min(3, Math.floor(k / S * 4)); C.push(1, 1, Math.cos(a), Math.sin(a)); F.push(y, 0, 0, 0); Uv.push(q * 2 + 1, k / S * 4 - q); }
+  for (let k = 0; k < S; k++) I.push(k, k + S + 2, k + 1, k, k + S + 1, k + S + 2); const b = C.length / 4; for (let k = 0; k < S; k++) { const a = k / S * Math.PI * 2; C.push(1, 1, Math.cos(a), Math.sin(a)); F.push(1, 0, 0, 1); Uv.push(0, 0); } for (let k = 1; k < S - 1; k++) I.push(b, b + k + 1, b + k);
   return { aC: new T.Float32BufferAttribute(C, 4), aF: new T.Float32BufferAttribute(F, 4), aU: new T.Float32BufferAttribute(Uv, 2), index: new T.Uint16BufferAttribute(I, 1) };
 }
 function leafTexture() { // raminho com folhas: R tom, G nervura, alfa recorte
@@ -48,24 +53,34 @@ void main(){ vec3 N=normalize(vN), V=vP-uCam; float dist=length(V); V/=dist; vec
  else { vec4 t=texture(uLeaf,vU); if(t.a<mix(.45,.22,smoothstep(12.,90.,dist))) discard; vec3 a0=vT<.62?vec3(.050,.088,.026):vT<.82?vec3(.085,.098,.028):vec3(.21,.125,.022), a1=vT<.62?vec3(.125,.175,.048):vT<.82?vec3(.185,.185,.050):vec3(.46,.29,.050); alb=mix(a0,a1,clamp(t.r*1.05-.12+.3*(n2(vP.xz*.9+vP.y)-.5),0.,1.))*(1.+.16*(t.g-.5)); alb*=1.-.22*uTempo.y; float nv=uTempo.z*smoothstep(.05,.55,N.y+(t.r-.5)*.5); alb=mix(alb,vec3(.66,.69,.74),nv); c=lit(alb,N,vP,vAo,.4); float vis=mix(smoothstep(10.,190.,vP.y),1.,.18); c+=alb*vec3(1.1,1.2,.45)*uSunCol*(pow(max(dot(V,uSunDir),0.),3.)*.9+.14)*vAo*vis*(1.-nv); }
  c+=alb*uLampCol*lampField(vP)*1.5*mix(1.,vAo,.6); o=vec4(c*uTint,packD(dist)); }`;
 const LIGHT_VS = /* glsl */`${COMMON}
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 aQ; in vec4 iP, iL; uniform vec3 uRight, uUp; uniform float uPx; out vec2 vQ; out vec3 vC; out float vDist; out vec3 vW;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 aQ; in vec4 iP, iL; uniform vec3 uRight, uUp; uniform float uPx; out vec2 vQ; flat out vec3 vC; flat out float vDist;${VISIVEL}
 void main(){ vec3 w=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=length(w-uCam); bool lamp=iL.w<0.; float s=lamp?1.15:1.0; float mn=d*uPx*2.4; float k=1.; if(s<mn){ k=pow(s/mn,1.1); s=mn; }
- float bl=lamp?1.:smoothstep(.1,.35,.5+.5*sin(uTime*1.9+iL.w*20.)); vec3 base=lamp?uLampCol:vec3(1.,.09,.035)*2.2; vC=base*bl*max(k,.22)*(lamp?1.2:1.6); vQ=aQ; vDist=d; vW=w; gl_Position=projectionMatrix*viewMatrix*vec4(w+(uRight*aQ.x+uUp*aQ.y)*s,1.); }`;
+ float bl=lamp?1.:smoothstep(.1,.35,.5+.5*sin(uTime*1.9+iL.w*20.)); vec3 base=lamp?uLampCol:vec3(1.,.09,.035)*2.2; vC=base*bl*max(k,.22)*(lamp?1.2:1.6); vQ=aQ; vDist=d; mat4 VP=projectionMatrix*viewMatrix; float nu; if(visivel(VP,w,vec2(s),d,2.,nu)<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } vC*=hazeT(uCam,(w-uCam)/d,d)*nu; gl_Position=VP*vec4(w+(uRight*aQ.x+uUp*aQ.y)*s,1.); }`;
 const LIGHT_FS = /* glsl */`${COMMON}
-in vec2 vQ; in vec3 vC; in float vDist; in vec3 vW; uniform sampler2D tScene, tCloud; uniform vec2 uRes; out vec4 o;
-void main(){ vec2 uv=gl_FragCoord.xy/uRes; float sd=unpackD(texture(tScene,uv).a); if(sd<vDist-2.) discard; float r=dot(vQ,vQ); float g=exp(-r*9.)*1.4+exp(-r*2.6)*.22*(1.-r); if(r>1.) discard; vec3 rd=(vW-uCam)/vDist; float T=hazeT(uCam,rd,vDist)*texture(tCloud,uv).a; o=vec4(vC*g*T,0.); }`;
+in vec2 vQ; flat in vec3 vC; flat in float vDist; uniform sampler2D tScene; uniform vec2 uRes; out vec4 o;
+void main(){ float r=dot(vQ,vQ); if(r>1.||unpackD(texture(tScene,gl_FragCoord.xy/uRes).a)<vDist-2.) discard; o=vec4(vC*(exp(-r*9.)*1.4+exp(-r*2.6)*.22*(1.-r)),0.); }`;
 
-const split = (P) => { const a = [], b = []; for (let i = 0; i < P.length; i += STRIDE) { const o = P[i + 7] > .001 ? b : a; for (let j = 0; j < STRIDE; j++) o.push(P[i + j]); } return [a, b]; };
+// detalhe por distância: cada lista vai da peça maior para a mais pequena e desenha-se só o princípio dela
+const LED = 15, HALO = 2.6, PROP = 1.9, CORTE = .0042, LONGE = 1 / 1800;
+/** tamanho com que uma peça conta (a mesma conta está em CITY_VS) */
+const tam = (P, i) => { const w = P[i + 4], h = P[i + 5], d = P[i + 6], k = Math.sqrt(h * Math.max(w, d)); return P[i + 9] === LED ? k * 3 : Math.max(k, Math.sqrt(w * d)); }, tamP = (P, i) => Math.sqrt(P[i + 4] * P[i + 5]) * (P[i + 7] < .5 ? 1.5 : 1);
+/** 0 caixa com platibanda, 1 caixa simples, 2 redondo grande, 3 poste ou cano */
+const classe = (P, i) => P[i + 7] <= .001 ? (P[i + 11] > .001 ? 0 : 1) : P[i + 7] < 1.3 && P[i + 11] < .001 && P[i + 4] === P[i + 6] && P[i + 7] > P[i + 4] / 2 - .001 ? 3 : 2;
+function ordena(P, st, key, cl) { // → uma lista por classe: { d: dados, k: tamanhos, do maior para o menor }
+  const L = [[], [], [], []]; for (let i = 0; i < P.length; i += st) L[cl ? cl(P, i) : 0].push([key(P, i), i]);
+  return L.map((l) => { if (!l.length) return null; l.sort((a, b) => b[0] - a[0]); const d = new Float32Array(l.length * st), k = new Float32Array(l.length); l.forEach(([t, i], n) => { k[n] = t; for (let j = 0; j < st; j++) d[n * st + j] = P[i + j]; }); return { d, k }; });
+}
+const quantos = (k, t) => { let a = 0, b = k.length; while (a < b) { const m = (a + b) >> 1; if (k[m] >= t) a = m + 1; else b = m; } return a; };
 export class CityView {
   constructor(shared) {
-    this.scene = new T.Group(); this.glow = new T.Group(); this.sectors = new Map(); this.queue = []; this.radius = 2350; this.nearR = 620;
-    this.lo = [unitBuilding(0, false), unitBuilding(3, false)]; this.hi = [unitBuilding(0, true), unitBuilding(6, true)];
+    this.scene = new T.Group(); this.glow = new T.Group(); this.sectors = new Map(); this.queue = []; this.radius = 2350; this.nearR = 620; this.det = 1; this.corte = { value: new T.Vector2(CORTE, LONGE) }; this.corteP = { value: new T.Vector2(CORTE, LONGE) };
+    this.lo = [unitBuilding(0, false), unitBuilding(4, false)]; this.hi = [unitBuilding(0, true), unitBuilding(6, true)]; this.cil = cilindro(8);
     const raw = (vs, fs, u, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...u }, blending: T.NoBlending, ...o });
-    this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 } }); this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 } });
+    this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corte }); this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 }, uCorte: this.corte }); this.matPr = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corteP });
     this.matG = raw(GROUND_VS, GROUND_FS, { uDetail: { value: 1 } });
     const folha = { value: leafTexture() }; this.uLod = { value: new T.Vector4(0, 0, 0, 1) }; this.matT = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: this.uLod }, { side: T.DoubleSide }); this.matTp = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: { value: new T.Vector4(0, 0, 0, 0) } }, { side: T.DoubleSide });
     this.matL = raw(LIGHT_VS, LIGHT_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
-    this.caixa = caixaGeo(); this.matP = raw(PAN_VS, PAN_FS, { uGlifo: { value: glifos() }, uLetras: { value: letras() } }); this.matPH = raw(PHA_VS, PHA_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
+    this.corteH = { value: new T.Vector2(CORTE, LONGE) }; this.caixa = caixaGeo(); this.caixaL = caixaLonge(); this.matP = raw(PAN_VS, PAN_FS, { uGlifo: { value: glifos() }, uLetras: { value: letras() }, uCorte: this.corte }); this.matPH = raw(PHA_VS, PHA_FS, { uCorte: this.corteH }, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
     this.tree = treeGeo(true); this.RT = 72; this.MT = 160; this.pertoB = new T.InstancedInterleavedBuffer(new Float32Array(this.MT * 5), 5).setUsage(T.DynamicDrawUsage); this.perto = new T.Mesh(this.geo(treeGeo(false), this.pertoB, 5, [['iA', 4, 0], ['iR', 1, 4]], null), this.matTp); this.perto.frustumCulled = false; this.perto.geometry.instanceCount = 0; this.scene.add(this.perto); this.cT = [1e9, 0]; this.quad = { aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) };
     const g = new T.PlaneGeometry(6144, 6144, 8, 8).rotateX(-Math.PI / 2); this.ground = new T.Mesh(g, this.matG); this.ground.frustumCulled = false; this.ground.renderOrder = 5; this.scene.add(this.ground);
   }
@@ -75,7 +90,7 @@ export class CityView {
   }
   larga(s, k) { for (const m of s.meshes) { m.parent.remove(m); m.geometry.index = null; for (const n in m.geometry.attributes) if (n[0] !== 'i') delete m.geometry.attributes[n]; m.geometry.dispose(); } this.sectors.delete(k); }
   /** esquece tudo: a cidade mudou */
-  limpa(raio) { for (const [k, s] of [...this.sectors]) this.larga(s, k); this.radius = raio; this.nearR = raio < 2000 ? 400 : 620; this.cx = this.cz = undefined; this.cT[0] = 1e9; }
+  limpa(raio) { for (const [k, s] of [...this.sectors]) this.larga(s, k); this.radius = raio; this.nearR = raio < 2000 ? 380 : 620; this.cx = this.cz = undefined; this.cT[0] = 1e9; }
   build(k, sx, sz) {
     const P = [], Q = [], L = [], B = [], Tr = [], Pn = []; const ox = sx * SX, oz = sz * SZ;
     for (let a = 0; a < NX; a++) for (let b = 0; b < NZ; b++) {
@@ -84,12 +99,14 @@ export class CityView {
     }
     const sph = new T.Sphere(new T.Vector3(SX / 2, 130, SZ / 2), 430), A = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], LA = [['iP', 4, 0], ['iL', 4, 4]];
     const s = { sx, sz, meshes: [] }; const mk = (g, m, par) => { const o = new T.Mesh(g, m); o.matrixAutoUpdate = true; par.add(o); s.meshes.push(o); return o; };
-    s.lo = []; s.hi = []; split(P).forEach((d, i) => { if (!d.length) return; const buf = new T.InstancedInterleavedBuffer(new Float32Array(d), STRIDE); s.lo.push(mk(this.geo(this.lo[i], buf, STRIDE, A, sph), this.matLo, this.scene)); s.hi.push(mk(this.geo(this.hi[i], buf, STRIDE, A, sph), this.matHi, this.scene)); });
-    if (Pn.length) { const b = new T.InstancedInterleavedBuffer(new Float32Array(Pn), 12); mk(this.geo(this.caixa, b, 12, A, sph), this.matP, this.scene); s.phalo = mk(this.geo(this.quad, b, 12, A, sph), this.matPH, this.glow); }
+    // lod: perto (só abaixo de R), longe (só acima), sempre (muda de material); f: quanto mais cedo se corta
+    s.lod = []; const poe = (o, k, f, R, lado) => { s.lod.push({ o, k, f, R, lado }); return o; }; s.poe = poe;
+    ordena(P, STRIDE, tam, classe).forEach((q, c) => { if (!q) return; const buf = new T.InstancedInterleavedBuffer(q.d, STRIDE), g = c & 2 ? 1 : 0; if (c === 1 || c === 3) return poe(mk(this.geo(c === 1 ? this.lo[0] : this.cil, buf, STRIDE, A, sph), this.matLo, this.scene), q.k, 1, 0, 0); poe(mk(this.geo(this.lo[g], buf, STRIDE, A, sph), this.matLo, this.scene), q.k, 1, g ? 170 : 230, 1); poe(mk(this.geo(this.hi[g], buf, STRIDE, A, sph), this.matHi, this.scene), q.k, 1, g ? 170 : 230, -1); });
+    if (Pn.length) { const q = ordena(Pn, 12, tamP)[0], b = new T.InstancedInterleavedBuffer(q.d, 12); poe(mk(this.geo(this.caixa, b, 12, A, sph), this.matP, this.scene), q.k, 1, 60, -1); poe(mk(this.geo(this.caixaL, b, 12, A, sph), this.matP, this.scene), q.k, 1, 60, 1); poe(mk(this.geo(this.quad, b, 12, A, sph), this.matPH, this.glow), q.k, HALO, 0, 2); }
     s.beacons = B.length ? mk(this.geo(this.quad, new Float32Array(B), 8, LA, sph), this.matL, this.glow) : null; s.raw = { Q, L, Tr, A, LA, sph, mk }; this.sectors.set(k, s); return s;
   }
   detail(s) { // só construído quando o jogador se aproxima
-    const r = s.raw; if (!r) return; s.raw = null; s.props = split(r.Q).map((d, i) => d.length ? r.mk(this.geo(i ? this.lo[1] : this.lo[0], new Float32Array(d), STRIDE, r.A, r.sph), this.matHi, this.scene) : null).filter(Boolean); if (r.L.length) s.lamps = r.mk(this.geo(this.quad, new Float32Array(r.L), 8, r.LA, r.sph), this.matL, this.glow);
+    const r = s.raw; if (!r) return; s.raw = null; ordena(r.Q, STRIDE, tam, (P, i) => { const c = classe(P, i); return c ? c : 1; }).forEach((q, c) => { if (q) s.poe(r.mk(this.geo(c === 1 ? this.lo[0] : c === 2 ? this.lo[1] : this.cil, new T.InstancedInterleavedBuffer(q.d, STRIDE), STRIDE, r.A, r.sph), this.matPr, this.scene), q.k, PROP, this.nearR, -1); }); if (r.L.length) s.lamps = r.mk(this.geo(this.quad, new Float32Array(r.L), 8, r.LA, r.sph), this.matL, this.glow);
     this.cT[0] = 1e9; if (r.Tr.length) s.tr = r.Tr; if (r.Tr.length) s.trees = r.mk(this.geo(this.tree, new Float32Array(r.Tr), 5, [['iA', 4, 0], ['iR', 1, 4]], r.sph), this.matT, this.scene);
   }
   /** árvores completas só à volta de quem joga; o resto usa a versão simples */
@@ -99,16 +116,19 @@ export class CityView {
     this.uLod.value.x = c[0] - ox; this.uLod.value.y = c[1] - oz; this.perto.position.set(c[0] - ox, 0, c[1] - oz);
   }
   /** px,pz: posição absoluta; ox,oz: origem flutuante */
+  /** faz os quarteirões de um sector aos poucos: devolve falso enquanto faltar algum */
+  aquece(sx, sz, ms) { const t = performance.now(); for (let a = 0; a < NX; a++) for (let b = 0; b < NZ; b++) if (!temBloco(sx * NX + a, sz * NZ + b)) { block(sx * NX + a, sz * NZ + b); if (performance.now() - t > ms) return false; } return performance.now() - t < ms * .5; }
   update(px, pz, ox, oz, budget = 1) {
     const cx = Math.floor(px / SX), cz = Math.floor(pz / SZ), rx = Math.ceil(this.radius / SX), rz = Math.ceil(this.radius / SZ); let made = 0;
     if (cx !== this.cx || cz !== this.cz || this.pending) {
       this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
-      want.sort((a, b) => a[0] - b[0]); for (const w of want) { if (made >= budget) break; this.build(w[1], w[2], w[3]); made++; } this.pending = want.length > made;
+      want.sort((a, b) => a[0] - b[0]); for (const w of want) { if (made >= budget || (budget === 1 && !this.aquece(w[2], w[3], 1.5))) break; this.build(w[1], w[2], w[3]); made++; } this.pending = want.length > made;
       for (const [k, s] of this.sectors) if (Math.hypot((s.sx + .5) * SX - px, (s.sz + .5) * SZ - pz) > this.radius + 500) this.larga(s, k);
     }
-    let det = 0; for (const s of this.sectors.values()) {
+    const kd = CORTE * this.det; this.corte.value.x = kd; this.corteP.value.x = kd * PROP; this.corteH.value.x = kd * HALO; const lg = this.radius < 2000 ? 1 / 800 : LONGE; for (const c of [this.corte, this.corteP, this.corteH]) c.value.y = lg; // névoa mais cerrada: corta mais cedo
+    let det = made ? 1 : 0; if (budget > 1) det = 0; for (const s of this.sectors.values()) {
       const dx = Math.max(Math.abs((s.sx + .5) * SX - px) - SX / 2, 0), dz = Math.max(Math.abs((s.sz + .5) * SZ - pz) - SZ / 2, 0), d = Math.hypot(dx, dz), n = d < this.nearR;
-      if (n && s.raw && det < budget) { this.detail(s); det++; } for (const m of s.hi) m.visible = n; for (const m of s.lo) m.visible = !n; if (s.props) for (const m of s.props) m.visible = n; if (s.lamps) s.lamps.visible = d < 900; if (s.trees) s.trees.visible = d < 520;
+      if (n && s.raw && det < budget) { this.detail(s); det++; } const t = kd * d * (1 + d * lg); for (const l of s.lod) { const p = d < l.R; l.o.visible = l.lado === -1 ? p : l.lado === 1 ? !p : true; if (!l.o.visible) continue; if (l.lado === 0) l.o.material = d < 330 ? this.matHi : this.matLo; const c = quantos(l.k, t * l.f); l.o.geometry.instanceCount = c; if (!c) l.o.visible = false; } if (s.lamps) s.lamps.visible = d < 900; if (s.trees) s.trees.visible = d < 520;
       for (const m of s.meshes) m.position.set(s.sx * SX - ox, 0, s.sz * SZ - oz);
     }
     this.arvores(px, pz, ox, oz); this.ground.position.set(Math.round((px - ox) / 384) * 384, 0, Math.round((pz - oz) / 384) * 384);

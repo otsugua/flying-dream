@@ -3,7 +3,7 @@ import * as T from 'three';
 import { COMMON, SKY_FS } from './glsl.js';
 import { makeNoise } from './noise3d.js';
 import { U } from './moods.js';
-import { fazTexturas } from './texturas.js';
+import { fazTexturas, fazZonas, fazAcaso } from './texturas.js';
 const FSV = `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 const CLOUD = /* glsl */`
 uniform sampler3D uNoise; uniform vec3 uWind, uPl, uPlTail; uniform vec3 uCloudLit, uCloudShade, uCityGlow;
@@ -54,7 +54,7 @@ const COMP_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tScene, tCloud; uniform vec2 uCRes, uRes;
 vec3 comp(vec4 s, vec3 rd){
   float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); }
-  if(uCyber.x>.001){ float d=min(dist,900.); vec3 g=vec3(0.); for(int i=0;i<3;i++){ float t=d*(i==0?.22:i==1?.55:.95); g+=neonG(uCam+rd*t)*(i==0?.30:i==1?.34:.36); } c+=g*(1.-exp(-d*.0052))*uCyber.z; }
+  if(uCyber.x>.001){ float d=min(dist,900.); vec3 g=neonG(uCam+rd*d*.22)*.30+neonG(uCam+rd*d*.55)*.34+neonG(uCam+rd*d*.95)*.36; c+=g*(1.-exp(-d*.0052))*uCyber.z; }
   vec2 p=vUv*uCRes-.5; vec2 i=floor(p), f=p-i; vec4 acc=vec4(0); float w=0.;
   for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 u=(i+vec2(x,y)+.5)/uCRes; float b=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y); float ta=texture(tScene,u).a, da=abs(ta-a)/(a+.002); if(ta>.86&&a<.86) da=.3; float k=(b+1e-3)/(.03+da); acc+=texture(tCloud,u)*k; w+=k; }
   acc/=w; acc=mix(vec4(0,0,0,1),acc,smoothstep(5.,14.,dist)); return c*acc.a+acc.rgb;
@@ -99,7 +99,7 @@ export class Pipeline {
     this.noise = makeNoise(64);
     this.cam = new T.PerspectiveCamera(62, 1, .12, 6000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
     const V = (v) => ({ value: v }); const W = this.w = { uWind: V(new T.Vector3()), uPl: V(new T.Vector3(0, -999, 0)), uPlTail: V(new T.Vector3(0, -999, 1)) };
-    Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
+    Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uZona: V(fazZonas()), uAcaso: V(fazAcaso()), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
     this.inv = V(new T.Matrix4()); this.frame = V(0); this.tS = V(null); this.tC = V(null); this.res = V(new T.Vector2()); this.cres = V(new T.Vector2()); this.prevVP = new T.Matrix4(); this.prevCam = new T.Vector3();
     this.tri = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.tri.frustumCulled = false; this.fs = new T.Scene(); this.fs.add(this.tri); this.fcam = new T.Camera();
     const sky = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: `precision highp float; in vec3 position; uniform mat4 uInv; out vec3 vD; void main(){ vec4 a=uInv*vec4(position.xy,1.,1.); vD=a.xyz/a.w; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: SKY_FS, uniforms: { ...U, uInv: this.inv }, depthWrite: false, depthFunc: T.LessEqualDepth, blending: T.NoBlending }));
@@ -126,7 +126,7 @@ export class Pipeline {
     const R = this.R, c = this.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); R.info.reset();
     U.uCam.value.copy(c.position); const rot = new T.Matrix4().extractRotation(c.matrixWorld), vp = new T.Matrix4().multiplyMatrices(c.projectionMatrix, new T.Matrix4().copy(rot).transpose()); this.inv.value.copy(vp).invert();
     this.frame.value = (this.frame.value + 1) % 4096; const e = c.matrixWorld.elements; this.lightU.uRight.value.set(e[0], e[1], e[2]); this.lightU.uUp.value.set(e[4], e[5], e[6]); this.lightU.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / this.ph;
-    this.mCloud.uniforms.uSteps.value.x = this.quality.steps; this.antes?.();
+    this.mCloud.uniforms.uSteps.value.x = Math.round(this.quality.steps * (1 - .25 * U.uCyber.value.x)); this.antes?.();
     R.setRenderTarget(this.rtS); R.setClearColor(0, 1); R.clear(true, true, false); R.render(this.scene, c); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
     this.tS.value = this.rtS.texture; this.pass(this.mCloud, this.rtC);
     const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(c.position).sub(this.prevCam); if (shift) t.uCamD.value.add(shift); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;
