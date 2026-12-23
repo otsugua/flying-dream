@@ -2,7 +2,7 @@
 import { AVPONTE } from './rio.js';
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DArray;
-uniform vec3 uCam; uniform float uTime;
+uniform vec3 uCam; uniform float uTime; uniform vec2 uNit; // uNit: escala interna (os filtros contam com a resolução final) e ajuste do nível das texturas
 uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uGlowCol, uAmbUp, uAmbDn, uBounce;
 uniform vec4 uHaze;   // densidade base, densidade junto ao solo, altura de escala, início
 uniform vec4 uCloud;  // topo, amplitude, cobertura, densidade
@@ -112,7 +112,7 @@ in vec3 vP; in vec3 vN; in vec2 vU; flat in vec4 vI; flat in vec4 vS; in vec2 vL
 uniform vec4 uWin;     // intensidade, fração acesa, saturação, brilho interior
 uniform vec3 uWinA, uWinB, uWinC; uniform vec3 uTint; uniform float uDetail;
 uniform sampler2DArray uMat;
-vec4 mt(float l, vec2 u){ vec4 t=texture(uMat,vec3(u,l)); t.xy=t.xy*2.-1.; t.z*=2.; return t; } // relevo, tom (média ~0,9) e máscara
+vec4 mt(float l, vec2 u){ vec4 t=texture(uMat,vec3(u,l),uNit.y); t.xy=t.xy*2.-1.; t.z*=2.; return t; } // relevo, tom (média ~0,9) e máscara
 vec4 mtg(float l, vec2 u, vec2 dx, vec2 dy){ vec4 t=textureGrad(uMat,vec3(u,l),dx,dy); t.xy=t.xy*2.-1.; t.z*=2.; return t; }
 uniform vec4 uPeg[24]; // pegadas na neve
 // gotas a cair nas poças: anéis que nascem em células aleatórias
@@ -180,7 +180,7 @@ void main(){
     if(uTempo.z>.003) wall=mix(wall,vec3(.62,.65,.70),uTempo.z*(.30*smoothstep(.45,.80,mEsc.a+.25*mPar.z-.25)+.75*smoothstep(1.1,.0,vU.y-(.1+mEsc.a*.5))));
     float cw=vI.z; vec2 c=vec2(vU.x,vU.y/fh);
     bool shop=vU.y<5.2&&vS.w<1.; if(shop){ c=vec2(floor(vU.x/64.)*64.+fract(vU.x/64.)*64.*.5,vU.y/5.2); cw*=2.; fh=5.2; w=vec2(.9,.72); dep=.35; span=0.; }
-    vec2 fw=max(vec2(fwidth(vU.x)*(shop?.5:1.),fwidth(vU.y)/fh),1e-4); fw=min(fw,vec2(8.));
+    vec2 fw=max(vec2(fwidth(vU.x)*(shop?.5:1.),fwidth(vU.y)/fh)*uNit.x,1e-4); fw=min(fw,vec2(8.));
     ivec2 id=ivec2(floor(c)); vec2 f=fract(c);
     // último piso: friso sem janelas
     float top=smoothstep(.9,1.3,(vI.w-vU.y)/1.); 
@@ -191,13 +191,20 @@ void main(){
     else { ivec2 l0=ivec2(floor(L)); vec2 t=fract(L); vec4 a=room(ivec2(id.x>>l0.x,id.y>>l0.y),s,seed), b=room(ivec2(id.x>>(l0.x+1),id.y>>l0.y),s,seed);
       rm=mix(a,b,t.x); if(L.y>0.){ a=room(ivec2(id.x>>l0.x,id.y>>(l0.y+1)),s,seed); b=room(ivec2(id.x>>(l0.x+1),id.y>>(l0.y+1)),s,seed); rm=mix(rm,mix(a,b,t.x),t.y); } }
     if(shop){ rm.rgb=(h31(ivec3(id,7))<.62?mix(uWinB,uWinA,h31(ivec3(id,8))):vec3(0))*1.1; }
+    vec3 E1=lit(vec3(1.),N,vP,1.,.1); // luz que chega à fachada: uma conta para parede, vidro, caixilho e pano entre janelas
     float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); float tr=0.; vec3 Nt=N; if(uTrem.w>.01){ vec3 q=vP-uTrem.xyz; tr=uTrem.w*exp(-dot(q,q)*.007); if(tr>.004){ Nt=normalize(N+tr*.16*vec3(sin(uTime*61.+float(id.x)*2.7+vP.y*2.3),sin(uTime*73.+float(id.y)*1.9+vP.x*1.1),cos(uTime*57.+float(id.x+id.y)*3.1))); fres=min(1.,fres+tr*.30); rm.rgb*=1.-tr*.45*step(.5,h31(ivec3(id,int(uTime*22.)))); } } if(fine>.5) Nt=normalize(Nt+vec3(h31(ivec3(id,1))-.5,h31(ivec3(id,2))-.5,0.)*.015); vec3 Rf=reflect(V,Nt);
     vec3 glassA=vec3(.02,.025,.03);
     // --- plano médio/longe
     float spd=span>0.?pulse(c.y+.5,span,fw.y):0.;
     vec3 ceuR=skyRefl(Rf), refl=ceuR*(fres*1.1+.10*gloss), colFar=vec3(0.);
-    if(fine<.999){ vec3 wl=lit(wall*(.80+.36*var),Nw,vP,1.,.1); vec3 gl=refl+lit(glassA,N,vP,1.,0.)+rm.rgb*uWin.x*(1.-spd); if(spd>0.) gl=mix(gl,lit(wall*.55,N,vP,1.,.1),spd); if(uTempo.y>.01) wl+=refl*uTempo.y*.30; colFar=mix(wl,gl,cov); }
+#ifdef LONGE
+    vec3 Ew=E1;
+#else
+    vec3 Ew=lit(vec3(1.),Nw,vP,1.,.1);
+#endif
+    if(fine<.999){ vec3 wl=wall*(.80+.36*var)*Ew; vec3 gl=refl+glassA*E1+rm.rgb*uWin.x*(1.-spd); if(spd>0.) gl=mix(gl,wall*.55*E1,spd); if(uTempo.y>.01) wl+=refl*uTempo.y*.30; colFar=mix(wl,gl,cov); }
     vec3 col=colFar;
+#ifndef LONGE
     if(fine>0.){ // --- perto: vão recuado e quarto em paralaxe
       vec3 T=normalize(vT); vec3 vt=vec3(dot(V,T),V.y,dot(V,N)); vt.z=min(vt.z,-.02);
       vec2 m=vec2(cw,fh); vec2 p=(f-.5)*m, hw=w*m*.5; if(span>0.) hw.y=1e3; if(w.x>=.999) hw.x=1e3;
@@ -207,7 +214,7 @@ void main(){
       if(!shop&&(s==4||s==1)){ // verga e peitoril de pedra, com sujidade a escorrer por baixo
         vec2 q=abs(p)-hw; vec4 t2=mtg(2.,mu/1.9+seed,dmx,dmy); float ver=step(q.x,.10)*step(0.,p.y-hw.y)*step(p.y-hw.y,s==4?.26:.12), pei=step(q.x,.09)*step(p.y+hw.y,0.)*step(-.11,p.y+hw.y); float k=max(ver,pei)*clamp(1.4-aw.y*6.,0.,1.); vec3 pc=pedra*t2.z*(.85+.3*tom); pc*=1.+pei*.25*smoothstep(-.05,0.,p.y+hw.y)-ver*.12; wc=mix(wc,pc,k); Nc=normalize(mix(Nc,rel(N,normalize(vT),vec3(0,1,0),t2.xy,.4),k)); float sj=smoothstep(-.11,-.13,p.y+hw.y)*smoothstep(-1.1,-.12,p.y+hw.y)*smoothstep(.06,-.05,q.x)*(.35+.65*mEsc.a); wc*=1.-sj*.34; wc=mix(wc,vec3(.70,.73,.78),uTempo.z*pei*smoothstep(-.075,-.05,p.y+hw.y)); }
       if(s==0||s==5){ wc+=.02; }
-      if(shop){ float fa=p.y-hw.y; vec3 fc=h33(ivec3(id.x>>1,int(seed*77.),5)); vec3 cc=fc.x<.3?vec3(.07,.10,.09):fc.x<.55?vec3(.17,.05,.04):fc.x<.8?vec3(.05,.07,.13):vec3(.20,.15,.07); wc=mix(wc,cc*mPar.z,step(0.,fa)*.9); wc*=mix(1.,.55,smoothstep(.05,.0,abs(fa-.03))); } vec3 wn=lit(wc,Nc,vP,1.,.1);
+      if(shop){ float fa=p.y-hw.y; vec3 fc=h33(ivec3(id.x>>1,int(seed*77.),5)); vec3 cc=fc.x<.3?vec3(.07,.10,.09):fc.x<.55?vec3(.17,.05,.04):fc.x<.8?vec3(.05,.07,.13):vec3(.20,.15,.07); wc=mix(wc,cc*mPar.z,step(0.,fa)*.9); wc*=mix(1.,.55,smoothstep(.05,.0,abs(fa-.03))); } vec3 wn=wc*(dot(Nc-Nw,Nc-Nw)<1e-6?Ew:lit(vec3(1.),Nc,vP,1.,.1));
       float tg=dep/-vt.z; vec2 p2=p+vt.xy*tg; vec2 over=abs(p2)-hw; vec3 inside;
       if(max(over.x,over.y)>0.){ // ombreira
         vec2 tt=(sign(vt.xy)*hw-p)/(abs(vt.xy)+1e-5)*sign(vt.xy); tt=max(tt,0.); if(abs(vt.x)<1e-4) tt.x=1e5; if(abs(vt.y)<1e-4) tt.y=1e5; bool sx=tt.x<tt.y; vec3 rn=sx?-sign(vt.x)*T:vec3(0,-sign(vt.y),0);
@@ -215,7 +222,7 @@ void main(){
       } else {
         float g2=span>0.?step(abs(abs(fract((vU.y+vt.y*tg)/fh)-.0)-.0),0.):0.; float fy=fract((vU.y+vt.y*tg)/fh); 
         bool sp=span>0.&&(fy<span*.5||fy>1.-span*.5);
-        if(sp){ inside=lit(wall*.5*(.85+.3*var),N,vP,.75,.1); float l=smoothstep(.0,.04,abs(fy-span*.5))*smoothstep(0.,.04,abs(fy-1.+span*.5)); inside*=mix(.6,1.,l); }
+        if(sp){ inside=wall*.42*(.85+.3*var)*E1; float l=smoothstep(.0,.04,abs(fy-span*.5))*smoothstep(0.,.04,abs(fy-1.+span*.5)); inside*=mix(.6,1.,l); }
         else {
           // quarto: caixa com profundidade; duas células por divisão
           float rw=cw*(shop?1.:2.), rd=4.5; vec2 q0=vec2((f.x+float(id.x&1)*(shop?0.:1.))*cw+vt.x*tg, fy*fh); if(span>0.||s==3||s==0) q0.x=mod(q0.x+float(id.x&1)*0.,rw); q0.x=clamp(q0.x,.01,rw-.01); q0.y=clamp(q0.y,.01,fh-.01);
@@ -228,11 +235,12 @@ void main(){
           vec3 E=rm.rgb*uWin.x; inside=mix(ic*(E*.95+uAmbUp*.10),bc*(E*.62+uAmbUp*.2),bl);
           vec3 rv=ceuR; inside=inside*(1.-fres)+rv*(fres+.05*gloss)+pow(max(dot(Rf,uSunDir),0.),220.)*uSunCol*2.*gloss;
           vec2 fr=min(hw-abs(p2),vec2(9.)); float frame=smoothstep(.05,.05+aw.x*.7,min(fr.x,fr.y)); if(w.x>=.999){ float mx=abs(fract(c.x+vt.x*tg/cw)-.5); frame*=smoothstep(.02,.02+fw.x,.5-mx); }
-          if(!shop) inside=mix(lit(mix(vec3(.10,.105,.11),vec3(.30,.29,.27),step(.6,fract(seed*23.7)))*(.8+.2*mPar.z),N,vP,.7,.1),inside,frame);
+          if(!shop) inside=mix(mix(vec3(.10,.105,.11),vec3(.30,.29,.27),step(.6,fract(seed*23.7)))*(.8+.2*mPar.z)*E1*.8,inside,frame);
         }
       }
       col=mix(colFar,mix(wn,inside,in_),fine);
     }
+#endif
     // sujidade e luz da rua
     col*=mix(.72,1.,smoothstep(0.,14.,vU.y)); vec3 stc=uLampCol*lampField(vP); col+=mix(wall,vec3(.08),cov)*stc*max(.35,.6-N.y);
     float ed=smoothstep(0.,.9,vI.w-vU.y); col*=mix(1.12,1.,ed);

@@ -13,6 +13,10 @@ Jogar: https://otsugua.github.io/flying-dream/
 O jogo compilado fica em `docs/`. O GitHub Pages serve a branch `main`; o `index.html` da raiz só encaminha para `docs/`.
 No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã principal para jogar em ecrã inteiro.
 
+## Os dois lugares
+
+A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A cidade não tem fim para norte, sul e oeste; a leste acaba num cais, com um lago, e do outro lado começa um vale com floresta e montanhas que também não acabam. Chega-se lá a voar ou em Pausa, Lugar.
+
 ## Controlos
 
 | | iPad | Comando | Teclado |
@@ -53,16 +57,40 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
-**Fluidez:** em Auto, quando falta tempo, o jogo corta primeiro no detalhe ao longe e depois na resolução. Se baixar a resolução não ajudar, devolve-a.
+**Fluidez:** a cidade é desenhada com menos pontos do que o ecrã tem, e cada imagem junta-se às anteriores até ter a resolução toda. Em Auto, o jogo escolhe quantos pontos desenha; só corta no detalhe ao longe em último caso. "Testar desempenho", na Pausa, demora cerca de um minuto e dá um texto para copiar: quanto custa cada parte e a quantos fps se voa em cada nível.
+
+## Desempenho
+
+- `src/render.js`: a reconstrução temporal (`TAAU_FS`), os níveis de resolução (`escala`) e a preparação dos shaders (`aquece`)
+- `src/main.js`: `Q` (qualidades) e `NV` (níveis que o Auto percorre: pontos desenhados e tamanho da imagem reconstruída, em fração do ecrã)
+- `src/visao.js`: o que se vê: pirâmide da câmara e um mapa de profundidade de 96×60, feito no processador com os prédios grandes. `CityView.ve` escolhe os quarteirões em cada imagem; carros, pontes, comboios e interiores perguntam a `escondida`
+- `src/teste.js`: o teste da Pausa. Tira cada parte à vez e compara com a imagem completa, medida logo antes e logo depois
+- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento`, `referencias`, `chamadas` (ordens WebGL por imagem), `perfil` (processador por função), `auto` (o Auto com relógios simulados), `comparar` (duas versões, as mesmas vistas, ponto por ponto) e `tapado` (em voo, cada imagem com e sem o mapa de prédios)
+
+Regras para mexer no motor:
+
+1. Medir antes e depois, no mesmo voo, uma medição de cada vez. Os tempos do browser sem ecrã servem para comparar versões, não para prever os do iPad.
+2. Nenhum shader se compila em voo. Um material novo entra em `aquecer()`, e `solucos` tem de dar `ligadosEmVoo: 0`.
+3. Nada de criar texturas ou alvos a meio do voo. O trabalho pesado divide-se por várias imagens.
+4. Comparar imagens paradas e em movimento com a versão anterior. Rastos só se veem em movimento.
+5. O que se mexe sem deixar profundidade (chuva, neve, riscos de vento) vai para `P.fx`, fora da reconstrução.
+6. Cada alvo limpa-se antes de se pintar por cima: nas placas gráficas por blocos, como a do iPad, isso evita ler da memória a imagem antiga. `chamadas` tem de dar `passagensSemLimpar: 0`.
+7. O que manda são os números do iPad. O segundo teste num iPad mini mostrou que desenhar mais ou menos pontos quase não conta: pesam a geometria e as ordens de desenho da cidade (6 a 8 ms) e os passos à resolução do ecrã (3 a 5 ms).
+8. Uma peça que saia da caixa do seu quarteirão (`cobre`) desaparece cedo demais. Ao mexer na geometria dos prédios, correr `tapado`: só pode dar pontos isolados, que são luzes distantes a passar por frestas da malha e que assim deixam de se ver.
+9. Terceiro teste no iPad mini, já com a escolha por quarteirão: 60 fps no Dourado e 54 na Elétrica com chuva, com a qualidade normal. Os prédios deixaram de pesar; o maior custo é a reconstrução (3,4 ms), depois os pontos da cena (2,5 a 4 ms), a rua e as obras (1,5 a 1,8 ms) e o brilho (1,4 ms).
+
+10. Na serra manda a mesma ideia: uma ordem de desenho por tipo de árvore e nada do que está atrás de uma crista. `Serra.horizonte` guarda, em cada direção, até onde o relevo sobe, sempre por defeito: ao mexer no relevo ou na altura das árvores, comparar com e sem ele (`serra.atras = () => false`).
 
 ## Onde mexer
 
 - `src/tempo.js`: meteorologia (`TEMPOS`: nuvens, escuridão, chuva, neve, nevoeiro, trovoada e vento de cada tempo)
-- `src/texturas.js`: os 12 materiais (betão, tijolo, pedra, metal, asfalto...), gerados ao arrancar
+- `src/texturas.js`: os 13 materiais (betão, tijolo, pedra, metal, asfalto, rocha...), gerados ao arrancar
 - `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
 - `src/rio.js`: traçado do rio, tipos de ponte, linhas, estações e horário do metro (é daqui que saem as colisões e o desenho); `src/obrageo.js`: as formas; `src/obra.js`: materiais, água e esteira; `src/metro.js`: comboios em movimento e quem vai às costas deles
 - `src/ceu.js`: o que muda com a altitude (`CIMA`: cores do céu alto de cada ambiente; `BASE`, `TOPO`, `TETO`, `SOM`), barreira do som e rastos; o mar de nuvens está em `src/render.js`
 - `src/ocos.js`: edifícios para atravessar, onde ficam (`PERTO`, `ocoEm`), medidas e colisões; `src/ocogeo.js`: as formas; `src/interiores.js`: o desenho e o vidro
+- `src/serra.js`: a serra, que começa no lago onde a cidade acaba (`BORDA`): relevo, rio, bosques e colisões. O relevo vem de `src/serra.bin`, um mosaico de 24 por 12 km que se repete, feito com `tools/serra.py`
+- `src/serraview.js`: o que se desenha na serra (`KD`: detalhe do terreno; `D`: distâncias das árvores), materiais e água; `src/serrageo.js`: as formas das árvores, fetos e pedras. As cores de cada ambiente estão em `serra`, dentro de `src/moods.js`
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)

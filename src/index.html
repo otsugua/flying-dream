@@ -31,7 +31,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #load{position:fixed;left:50%;bottom:calc(8vh + var(--b));width:180px;margin-left:-90px;height:2px;background:rgba(246,241,230,.18);transition:opacity .6s}
 #bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}
 .ready #load{opacity:0}
-.playing #title{opacity:0;pointer-events:none}
+.playing #title{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1.1s,visibility 0s 1.1s}
 .hud{opacity:0;pointer-events:none;transition:opacity .7s}
 .playing .hud{opacity:1;pointer-events:auto}
 .playing.quiet .hud{opacity:.22}
@@ -54,8 +54,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #hint{position:fixed;left:50%;top:calc(11vh + var(--t));transform:translateX(-50%);max-width:min(560px,82vw);text-align:center;font-size:19px;text-shadow:0 1px 18px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.4);opacity:0;transition:opacity .8s;pointer-events:none}
 #hint.on{opacity:1}.paused #hint,.nohud #hint{opacity:0}
 #quadros{position:fixed;left:calc(18px + var(--l));top:calc(16px + var(--t));padding:9px 14px 5px;border-radius:14px;background:rgba(14,14,13,.42);font-size:16px;line-height:1.2;pointer-events:none;z-index:2;opacity:0}.playing #quadros{opacity:1}#quadros b{font-weight:400;font-size:24px}#quadros i{display:block;font-style:normal;font-size:14px;opacity:.8}
-#menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;pointer-events:none;transition:opacity .35s;overflow:auto;touch-action:pan-y}
-.paused #menu{opacity:1;pointer-events:auto}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s .35s;overflow:auto;touch-action:pan-y}
+.paused #menu{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s}
 #menu>div{width:min(760px,100%);display:grid;gap:30px}
 #moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #moods button{height:112px;border-radius:14px;background:linear-gradient(180deg,var(--a),var(--b));display:flex;align-items:flex-end;padding:12px 14px 8px;font-size:18px;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
@@ -73,6 +73,7 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 18px;font-size:1
 .sw input:checked+i{background:var(--ink)}.sw input:checked+i::after{transform:translateX(22px);background:#14130f}.sw input:focus-visible+i{outline:2px solid var(--ink);outline-offset:3px}
 input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-x}
 .go{display:flex;gap:14px;flex-wrap:wrap}
+#teste{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:20px;pointer-events:none}#teste[hidden]{display:none}#teste>div{max-width:min(760px,100%);display:grid;gap:14px;padding:18px 22px;border-radius:20px;background:rgb(16,16,15);box-shadow:0 18px 60px rgba(0,0,0,.45);pointer-events:auto}#teste p{margin:0;font-size:17px}#tres{margin:0;font:14px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text;max-height:52vh;overflow:auto}
 .go button{min-height:54px;padding:6px 30px 2px;border-radius:30px;font-size:19px;box-shadow:inset 0 0 0 1.5px rgba(246,241,230,.5)}
 #back{background:var(--ink);color:#14130f;box-shadow:none}
 @media(max-height:620px),(max-width:560px){#acts button{width:70px;height:70px}#acts [data-b=boost]{width:80px;height:80px;margin-bottom:36px}#moods button{height:72px}#menu>div{gap:18px}}
@@ -114,8 +115,9 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 </div>
 <dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar, quanto mais apertas</dd><dt>LT ou L2</dt><dd>travar, quanto mais apertas</dd><dt>X ou □</dt><dd>sentar na beira, deixar-se cair</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>Cruz, cima</dt><dd>mudar o tempo</dd><dt>R3</dt><dd>primeira ou terceira pessoa</dd><dt>View</dt><dd>esconder botões</dd></dl>
 </div>
-<div class="go"><button id="back" type="button">Voltar a voar</button><button id="fs" type="button">Ecrã inteiro</button></div>
+<div class="go"><button id="back" type="button">Voltar a voar</button><button id="fs" type="button">Ecrã inteiro</button><button id="bteste" type="button">Testar desempenho</button></div>
 </div></div>
+<div id="teste" role="dialog" aria-label="Teste de desempenho" hidden><div><p id="tfase"></p><pre id="tres" hidden></pre><div class="go" id="tgo" hidden><button id="tcopia" type="button">Copiar resultado</button><button id="tfecha" type="button">Fechar</button></div></div></div>
 <script>/*BUNDLE*/</script>
 </body>
 </html>

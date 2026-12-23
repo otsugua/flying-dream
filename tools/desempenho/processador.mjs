@@ -1,0 +1,11 @@
+// só processador, por sistema: node cpu.mjs FICHEIRO AMBIENTE TEMPO N
+import {createRequire} from 'module'; const {chromium}=createRequire('/')('playwright'); const [,,f,m='0',tp='0',N='2400']=process.argv;
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:180,height:118}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('file://'+f);await p.waitForFunction('window.ready',{timeout:60000});
+const r=await p.evaluate(([m,tp,N])=>{const d=dbg,k=d.pl;d.S.started=true;d.hold=true;d.mood(m,true);d.poeTempo(tp,true);d.S.troca=null;for(let i=0;i<60;i++)d.city.update(0,0,0,0,6);k.mode='air';k.pos.set(0,60,0);k.vel.set(0,0,0);d.P.render=()=>{};d.P.R.render=()=>{};d.P.R.clear=()=>{};
+ d.inp.poll=()=>Object.assign(d.inp,{mx:0,my:1,up:0,down:0,boost:true,gas:1,brake:0,lx:0,ly:0,roll:0,look:true});let now={};const S={};
+ const wrap=(o,n,nm)=>{if(!o||!o[n])return;const g=o[n].bind(o);S[nm]=[];o[n]=(...a)=>{const t=performance.now(),r=g(...a);now[nm]=(now[nm]||0)+performance.now()-t;return r;};};
+ wrap(d.city,'update','cidade');wrap(d.vida,'update','vida');wrap(d.rua,'update','rua');wrap(d.ele,'update','ele');wrap(d.obras,'update','obras');wrap(d.obras,'antes','obrasA');wrap(d.dentro,'update','dentro');wrap(k,'update','jogador');wrap(d.tempo,'update','tempo');wrap(d.ceu,'update','ceu');wrap(d.snd,'update','som');wrap(d.ui,'tick','ui');
+ const T=[],W=[];for(let i=0;i<N;i++){d.cam.yaw=.6+Math.sin(i*.002)*.8;d.cam.pitch=.02+.06*Math.sin(i*.009);now={};const t=performance.now();d.frame(1/60);const u=performance.now()-t;T.push(u);for(const n in S)S[n].push(now[n]||0);if(u>7&&i>60){const e=Object.entries(now).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+' '+x[1].toFixed(1));W.push([i,u.toFixed(1),...e].join(' '));}}
+ const q=(a,x)=>{a=a.slice(60).sort((x,y)=>x-y);return +a[Math.floor(x*(a.length-1))].toFixed(2);},o={total:[.5,.95,.99,1].map(x=>q(T,x))};for(const n in S)o[n]=[.5,.99,1].map(x=>q(S[n],x));return {o,n7:W.length,W:W.slice(0,14)};},[+m,+tp,+N]);
+console.log(f.split('/').pop(),m,tp,'lentas>7ms:',r.n7,JSON.stringify(r.o));for(const w of r.W)console.log('   ',w);await b.close();

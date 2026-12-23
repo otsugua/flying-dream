@@ -29,7 +29,7 @@ export const MOODS = [
     uWin: [1.45, .36, 1, 1], uWinA: [.62, .92, 1.0], uWinB: [1.0, .52, .17], uWinC: [.42, 1.0, .86], uTint: [1, 1, 1],
     uCloudLit: [.10, .24, .32], uCloudShade: [.020, .030, .055], uCityGlow: [.62, .13, .26], uStar: [0, .02, 0, 0], uDisc: [0, 0, 0], uCirrus: [.030, .012, .022],
     uGrade: [1.14, 1.16, .0, .55], uLift: [0, .002, .006], uGain: [1.01, 1, 1.03], uBloom: [.19, 1.15, 0, 0], uFx: [.10, .034, 1.0, 0], uCoat: [.46, .33, .15], uRim: [.75, .42, .66], uFill: [.26, .30, .38], uCyber: [1, 46, .21, 1.9], root: 130.8,
-    serra: { uSunCol: [.22, .42, .58], uGlowCol: [.17, .030, .055], uAmbUp: [.044, .088, .125], uHaze: [.0010, .0036, 80, 26], uCloudLit: [.09, .20, .29], uCityGlow: [.10, .025, .05], uStar: [.8, .024, 0, 0] } },
+    serra: { uSunCol: [.44, .80, 1.08], uGlowCol: [.17, .030, .055], uAmbUp: [.080, .150, .205], uAmbDn: [.062, .052, .080], uHaze: [.0010, .0036, 80, 26], uCloudLit: [.09, .20, .29], uCityGlow: [.10, .025, .05], uStar: [.8, .024, 0, 0] } },
 ];
 const keys = Object.keys(MOODS[0]).filter((k) => k[0] === 'u');
 export const U = {}; // uniforms partilhados
@@ -38,6 +38,7 @@ U.uRio = { value: 1 }; U.uSerra = { value: new Vector4(1e9, 0, 0, 0) }; U.uSerO 
 /** de um ambiente para outro (t); s: quanto já se está na serra, que tem o ar mais limpo */
 const mist = [[0, 0, 0, 0], [0, 0, 0, 0]], cor = (m, k, s, o) => { const a = m[k], c = s > 0 && m.serra[k]; if (!c) return a; for (let i = 0; i < a.length; i++) o[i] = a[i] + (c[i] - a[i]) * s; return o; };
 export function setMood(a, b, t, s = 0) {
+  U.uSerra.value.y = 0; // a névoa volta inteira para uHaze; main.js reparte-a depois entre cidade e serra
   for (const k of keys) { const v = U[k].value, L = MOODS[a][k].length, p = cor(MOODS[a], k, s, mist[0]), q = cor(MOODS[b], k, s, mist[1]); v.set(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, L > 3 ? p[3] + (q[3] - p[3]) * t : 0); }
   U.uSunDir.value.normalize();
 }
