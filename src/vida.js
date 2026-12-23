@@ -117,7 +117,7 @@ export class Vida {
   }
 
   papeis(dt, p, v, sp, org) {
-    const A = this.pA.array, B = this.pB.array, R = this.R, W = 3 + Math.min(sp, 70) * .10, bx = .7 + Math.sin(this.t * .23) * .5, bz = .5 + Math.cos(this.t * .19) * .5; let novo = 14, act = 0; const nv = 1 - smooth(.15, .6, this.neve || 0), ve = .55 + (this.vento ?? .35) * 1.3; void ve;
+    const A = this.pA.array, B = this.pB.array, R = this.R, W = 3 + Math.min(sp, 70) * .10, bx = .7 + Math.sin(this.t * .23) * .5, bz = .5 + Math.cos(this.t * .19) * .5; let novo = p.y - this.gr > 47 ? 0 : sp > 30 ? 4 : 9, act = 0; const nv = 1 - smooth(.15, .6, this.neve || 0), ve = .55 + (this.vento ?? .35) * 1.3; void ve;
     for (let i = 0; i < this.NP; i++) {
       const q = this.pap[i]; let dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z; if (!q.vivo || dx * dx + dz * dz > 3300 || dy < -48 || dy > 60) {
         q.vivo = false; if (novo > 0) { novo--; const a = sp > 8 ? Math.atan2(v.x, v.z) + (R() - .5) * 3.4 : R() * 6.2832, d = q.y < -90 ? 3 + 50 * Math.sqrt(R()) : 30 + R() * 24, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = floorAt(x, z, p.y + 3, .05); if (p.y - y < 46 && sdf(x, y + .3, z, null, 2) > .22) { q.vivo = true; q.x = x; q.z = z; q.f = y; q.on = R() < .10 ? 1 : 0; q.y = y + (q.on ? 1 + R() * 9 : .02); q.vx = q.vz = q.vy = 0; q.a = 0; q.n = 0; } else q.y = -99; }

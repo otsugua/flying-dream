@@ -31,7 +31,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #load{position:fixed;left:50%;bottom:calc(8vh + var(--b));width:180px;margin-left:-90px;height:2px;background:rgba(246,241,230,.18);transition:opacity .6s}
 #bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}
 .ready #load{opacity:0}
-.playing #title{opacity:0;pointer-events:none}
+.playing #title{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1.1s,visibility 0s 1.1s}
 .hud{opacity:0;pointer-events:none;transition:opacity .7s}
 .playing .hud{opacity:1;pointer-events:auto}
 .playing.quiet .hud{opacity:.22}
@@ -54,8 +54,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #hint{position:fixed;left:50%;top:calc(11vh + var(--t));transform:translateX(-50%);max-width:min(560px,82vw);text-align:center;font-size:19px;text-shadow:0 1px 18px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.4);opacity:0;transition:opacity .8s;pointer-events:none}
 #hint.on{opacity:1}.paused #hint,.nohud #hint{opacity:0}
 #quadros{position:fixed;left:calc(18px + var(--l));top:calc(16px + var(--t));padding:9px 14px 5px;border-radius:14px;background:rgba(14,14,13,.42);font-size:16px;line-height:1.2;pointer-events:none;z-index:2;opacity:0}.playing #quadros{opacity:1}#quadros b{font-weight:400;font-size:24px}#quadros i{display:block;font-style:normal;font-size:14px;opacity:.8}
-#menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;pointer-events:none;transition:opacity .35s;overflow:auto;touch-action:pan-y}
-.paused #menu{opacity:1;pointer-events:auto}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s .35s;overflow:auto;touch-action:pan-y}
+.paused #menu{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s}
 #menu>div{width:min(760px,100%);display:grid;gap:30px}
 #moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #moods button{height:112px;border-radius:14px;background:linear-gradient(180deg,var(--a),var(--b));display:flex;align-items:flex-end;padding:12px 14px 8px;font-size:18px;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}

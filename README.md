@@ -53,14 +53,14 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
-**Fluidez:** a cidade é desenhada com menos pontos do que o ecrã tem, e cada imagem junta-se às anteriores até ter a resolução toda. Em Auto, o jogo escolhe quantos pontos desenha; só corta no detalhe ao longe em último caso. "Testar desempenho", na Pausa, faz um voo fixo de cerca de meio minuto e dá um texto para copiar.
+**Fluidez:** a cidade é desenhada com menos pontos do que o ecrã tem, e cada imagem junta-se às anteriores até ter a resolução toda. Em Auto, o jogo escolhe quantos pontos desenha; só corta no detalhe ao longe em último caso. "Testar desempenho", na Pausa, demora cerca de um minuto e dá um texto para copiar: quanto custa cada parte e a quantos fps se voa em cada nível.
 
 ## Desempenho
 
 - `src/render.js`: a reconstrução temporal (`TAAU_FS`), os níveis de resolução (`escala`) e a preparação dos shaders (`aquece`)
-- `src/main.js`: `Q` (qualidades) e `NV` (níveis que o Auto percorre)
+- `src/main.js`: `Q` (qualidades) e `NV` (níveis que o Auto percorre: pontos desenhados e tamanho da imagem reconstruída, em fração do ecrã)
 - `src/teste.js`: o teste da Pausa
-- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento` e `referencias`
+- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento`, `referencias`, `chamadas` (ordens WebGL por imagem), `perfil` (processador por função) e `auto` (o Auto com relógios simulados)
 
 Regras para mexer no motor:
 
@@ -69,6 +69,8 @@ Regras para mexer no motor:
 3. Nada de criar texturas ou alvos a meio do voo. O trabalho pesado divide-se por várias imagens.
 4. Comparar imagens paradas e em movimento com a versão anterior. Rastos só se veem em movimento.
 5. O que se mexe sem deixar profundidade (chuva, neve, riscos de vento) vai para `P.fx`, fora da reconstrução.
+6. Cada alvo limpa-se antes de se pintar por cima: nas placas gráficas por blocos, como a do iPad, isso evita ler da memória a imagem antiga. `chamadas` tem de dar `passagensSemLimpar: 0`.
+7. O que manda são os números do iPad. Aqui a cidade parece pesar três quartos do tempo; o primeiro teste num iPad mini, ainda com muito ruído, apontou antes para um custo fixo, igual em qualquer cidade.
 
 ## Onde mexer
 
