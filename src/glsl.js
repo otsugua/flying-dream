@@ -20,8 +20,9 @@ vec3 h33(ivec3 p){ return texelFetch(uAcaso,onde(p),0).gba; }
 float n2(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return textureLod(uAcaso,(i+f+.5)/256.,0.).r; } // ruído suave: o filtro da textura faz a mistura
 uniform vec4 uAlto, uAlt2, uOrg; const float RP=260000.; // um planeta pequeno, para a curva se notar
 float casca(float y, float dy, float h, bool perto){ float b=(RP+y)*dy, c=(y-h)*(2.*RP+y+h), d=b*b-c; if(d<0.) return -1.; d=sqrt(d); if(perto) return b<0.&&c>0.?c/(-b+d):-1.; return b<0.?-b+d:-c/(b+d); } // distância a uma esfera de altitude h
-float packD(float d){ return 1./(1.+.01*d); }
-float unpackD(float a){ return (1./max(a,2e-5)-1.)*100.; }
+// distância no alfa de 16 bits: o erro cresce com a distância (2 mm a 4 m, 2 cm a 50 m, meio metro a 1 km). O céu é zero
+float packD(float d){ return 100./(d+.5); }
+float unpackD(float a){ return 100./max(a,2e-5)-.5; }
 vec3 hazeColor(vec3 d){
   float s=max(dot(d,uSunDir),0.);
   float y=d.y; if(uAlt2.y>0.) y=(y+uAlt2.y)/(1.+uAlt2.y); y=clamp(y,0.,1.); float up=pow(y,.55); if(uAlto.z>0.) up=mix(up,1.-exp(-y*11.),uAlto.z);
