@@ -24,7 +24,8 @@ export const MOODS = [
 const keys = Object.keys(MOODS[0]).filter((k) => k[0] === 'u');
 export const U = {}; // uniforms partilhados
 for (const k of keys) { const v = MOODS[0][k]; U[k] = { value: v.length === 4 ? new Vector4(...v) : new Vector3(...v) }; }
+U.uTempo = { value: new Vector4() }; U.uCeu = { value: new Vector4(0, 0, .35, 0) }; U.uRaio = { value: new Vector3(0, 1, 0) }; U.uPeg = { value: Array.from({ length: 24 }, () => new Vector4(0, -999, 0, 0)) }; // meteorologia e pegadas
 export function setMood(a, b, t) {
-  for (const k of keys) { const p = MOODS[a][k], q = MOODS[b][k], v = U[k].value; v.fromArray(p.map((x, i) => x + (q[i] - x) * t)); }
+  for (const k of keys) { const p = MOODS[a][k], q = MOODS[b][k], v = U[k].value; v.set(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, p.length > 3 ? p[3] + (q[3] - p[3]) * t : 0); }
   U.uSunDir.value.normalize();
 }

@@ -23,30 +23,29 @@ function unitBuilding(K, hi) { // caixa universal com cantos redondos, platiband
   if (hi) { wall(0, 0, 0, 1, 0, 1, 0); wall(1, 0, 1, 1, 1, 1, 1); wall(1, 1, 1, 1, 1, 0, 3); cap(1, 0); } else { wall(0, 0, 0, 1, 0, 0, 0); cap(0, 0); }
   return { aC: new T.Float32BufferAttribute(C, 4), aF: new T.Float32BufferAttribute(F, 4), aU: new T.Float32BufferAttribute(Uv, 2), index: new T.Uint16BufferAttribute(I, 1) };
 }
-function leafTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.clearRect(0, 0, 128, 128);
-  for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 50, s = 6 + Math.random() * 9, v = 120 + Math.random() * 135 | 0; x.save(); x.translate(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); x.rotate(Math.random() * 6.28); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.ellipse(0, 0, s, s * .48, 0, 0, 7); x.fill(); x.restore(); }
+function leafTexture() { // raminho com folhas: R tom, G nervura, alfa recorte
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.clearRect(0, 0, N, N); let sd = 11; const R = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const folha = (px, py, a, l, v) => { x.save(); x.translate(px, py); x.rotate(a); const g = x.createLinearGradient(0, 0, l, 0); g.addColorStop(0, `rgb(${v * .72 | 0},120,0)`); g.addColorStop(1, `rgb(${v | 0},120,0)`); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * .38, -l * .34, l, 0); x.quadraticCurveTo(l * .38, l * .34, 0, 0); x.fill(); x.strokeStyle = `rgb(${Math.min(255, v * 1.18) | 0},255,0)`; x.lineWidth = 1.4; x.beginPath(); x.moveTo(2, 0); x.lineTo(l * .92, 0); x.stroke(); x.restore(); };
+  for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + R() * .5, L = 62 + R() * 34; x.strokeStyle = 'rgb(70,60,0)'; x.lineWidth = 2; x.beginPath(); x.moveTo(N / 2, N / 2); x.lineTo(N / 2 + Math.cos(a) * L, N / 2 + Math.sin(a) * L); x.stroke(); for (let i = 0; i < 9; i++) { const t = .22 + i / 9 * .8, s = i % 2 ? 1 : -1; folha(N / 2 + Math.cos(a) * L * t, N / 2 + Math.sin(a) * L * t, a + s * (.55 + R() * .5), 24 + R() * 12, 105 + R() * 135); } folha(N / 2 + Math.cos(a) * L, N / 2 + Math.sin(a) * L, a, 28, 220); }
   const t = new T.CanvasTexture(c); t.generateMipmaps = true; t.anisotropy = 4; return t;
 }
-function treeGeo() {
-  const P = [], N = [], Q = [], I = []; let n = 0; const v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
-  let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let k = 0; k < 5; k++) for (let i = 0; i < 6; i++) { // tronco
-    if (k) break; const a0 = i / 6 * 6.283, a1 = (i + 1) / 6 * 6.283; for (const [an, y, r] of [[a0, 0, .2], [a1, 0, .2], [a1, 3.4, .1], [a0, 3.4, .1]]) { P.push(Math.cos(an) * r, y, Math.sin(an) * r); N.push(Math.cos(an), 0, Math.sin(an)); Q.push(-1, y); } I.push(n, n + 2, n + 1, n, n + 3, n + 2); n += 4; }
-  for (let i = 0; i < 74; i++) { // tufos de folhas com normais esféricas
-    const y = 1 - 2 * (i + .5) / 74, ph = i * 2.39996, r = Math.sqrt(1 - y * y); v.set(Math.cos(ph) * r, y, Math.sin(ph) * r); const rad = .72 + R() * .34; const c = v.clone().multiplyScalar(rad); c.x *= 2.1; c.z *= 2.1; c.y = c.y * 1.75 + 4.6;
-    a.set(R() - .5, R() - .5, R() - .5).normalize(); b.crossVectors(a, v).normalize(); a.crossVectors(v, b).normalize().addScaledVector(v, (R() - .5) * .9).normalize(); const s = .95 + R() * .5;
-    for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(c.x + (a.x * u + b.x * w) * s, c.y + (a.y * u + b.y * w) * s, c.z + (a.z * u + b.z * w) * s); N.push(v.x, v.y * .8 + .25, v.z); Q.push(u * .5 + .5, w * .5 + .5); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
-  }
+function treeGeo(longe) {
+  const P = [], N = [], Q = [], I = []; let n = 0; const v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), w = new T.Vector3(); let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const tubo = (p, q, r0, r1, S = 7, m = 3, cv = .12) => { if (longe) { if (r0 < .1) return; S = 4; m = 1; } const d = q.clone().sub(p), L = d.length(); a.set(1, 0, 0).cross(d).normalize(); b.crossVectors(d, a).normalize(); const o = n; for (let i = 0; i <= m; i++) { const t = i / m, r = r0 + (r1 - r0) * t, k = Math.sin(t * 3.14) * cv; for (let j = 0; j <= S; j++) { const an = j / S * 6.2832, x = Math.cos(an), y = Math.sin(an); v.copy(p).addScaledVector(d, t).addScaledVector(a, x * r + k).addScaledVector(b, y * r); P.push(v.x, v.y, v.z); v.set(0, 0, 0).addScaledVector(a, x).addScaledVector(b, y).normalize(); N.push(v.x, v.y, v.z); Q.push(-1 - j / S * 2, t * L); n++; } } for (let i = 0; i < m; i++) for (let j = 0; j < S; j++) { const k = o + i * (S + 1) + j; I.push(k, k + 1, k + S + 2, k, k + S + 2, k + S + 1); } };
+  const V3 = (...x) => new T.Vector3(...x), top = V3(.10, 2.9, .05), LB = [[0, 5.5, 0, 1.30], [1.25, 4.55, .35, 1.12], [-.35, 4.35, 1.25, 1.10], [-1.25, 4.75, -.30, 1.15], [.30, 4.25, -1.25, 1.05], [.45, 6.35, .35, .92], [-.55, 6.0, -.55, .95]];
+  tubo(V3(0, -.05, 0), top, .19, .125, 8, 4, .06); for (const l of LB) tubo(top.clone().lerp(V3(l[0], l[1], l[2]), .0), V3(l[0] * .85, l[1] - .2, l[2] * .85), .085, .025, 5, 2, .10);
+  const cc = V3(0, 5, 0); for (const [x, y, z, r] of LB) for (let i = 0, K = longe ? 6 : 21; i < K; i++) { const yy = 1 - 2 * (i + .5) / K, ph = i * 2.39996 + x * 7, h = Math.sqrt(1 - yy * yy); w.set(Math.cos(ph) * h, yy, Math.sin(ph) * h); const rd = r * (.62 + R() * .42); c.set(x, y, z).addScaledVector(w, rd); const dc = v.copy(c).sub(cc); const ao = Math.min(1, .28 + dc.length() * .36) * (.72 + .28 * Math.min(1, Math.max(0, (c.y - 3.4) / 2))); const nn = dc.normalize().multiplyScalar(.55).add(w).normalize().clone();
+    a.set(R() - .5, R() - .5, R() - .5).normalize(); b.crossVectors(a, w).normalize(); a.crossVectors(w, b).normalize().addScaledVector(w, (R() - .5) * 1.3).normalize(); b.addScaledVector(w, (R() - .5) * .9).normalize(); const s = (.58 + R() * .26) * (longe ? 1.62 : 1); for (const [u, k] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(c.x + (a.x * u + b.x * k) * s, c.y + (a.y * u + b.y * k) * s, c.z + (a.z * u + b.z * k) * s); N.push(nn.x * ao, nn.y * ao, nn.z * ao); Q.push(u * .5 + .5, k * .5 + .5); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
   return { position: new T.Float32BufferAttribute(P, 3), normal: new T.Float32BufferAttribute(N, 3), uv: new T.Float32BufferAttribute(Q, 2), index: new T.Uint16BufferAttribute(I, 1) };
 }
 const TREE_VS = /* glsl */`${COMMON}
-uniform mat4 modelViewMatrix, projectionMatrix, modelMatrix; in vec3 position, normal; in vec2 uv; in vec4 iA; in float iR; out vec3 vP, vN; out vec2 vU; out float vH;
-void main(){ float c=cos(iR), s=sin(iR); vec3 p=position*iA.w; p.xz=mat2(c,-s,s,c)*p.xz; vec3 n=normal; n.xz=mat2(c,-s,s,c)*n.xz; float sw=smoothstep(2.,6.,position.y); p.xz+=vec2(sin(uTime*1.3+iA.x+position.y),cos(uTime*1.1+iA.z))*sw*.07; p+=iA.xyz; vP=(modelMatrix*vec4(p,1.)).xyz; vN=n; vU=uv; vH=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
+uniform mat4 modelViewMatrix, projectionMatrix, modelMatrix; uniform vec4 uLod; in vec3 position, normal; in vec2 uv; in vec4 iA; in float iR; out vec3 vP, vN; out vec2 vU; out float vAo; flat out float vT;
+void main(){ if(uLod.w>.5){ vec2 g=iA.xz+modelMatrix[3].xz-uLod.xy; if(dot(g,g)<uLod.z){ gl_Position=vec4(2.,2.,2.,1.); return; } } float c=cos(iR), s=sin(iR), h=fract(iR*7.31); vec3 e=vec3(mix(.88,1.16,h),mix(.90,1.18,fract(iR*3.7)),mix(.88,1.16,fract(iR*11.9))); vec3 p=position*e*iA.w; p.xz=mat2(c,-s,s,c)*p.xz; vAo=length(normal); vec3 n=normal/max(vAo,.01); n.xz=mat2(c,-s,s,c)*n.xz; float sw=smoothstep(1.5,6.,position.y), v=.45+uCeu.z*1.3; p.xz+=vec2(sin(uTime*(1.1+v*.5)+iR*9.+position.y*.6)+.35*v,cos(uTime*(.9+v*.4)+iR*5.))*sw*.06*v; if(uv.x>=0.) p+=vec3(sin(uTime*5.3+position.x*9.+iR*7.),sin(uTime*4.7+position.z*9.),cos(uTime*5.9+position.y*8.))*.012*v; p+=iA.xyz; vP=(modelMatrix*vec4(p,1.)).xyz; vN=n; vU=uv; vT=h; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`;
 const TREE_FS = /* glsl */`${COMMON}
-in vec3 vP, vN; in vec2 vU; in float vH; uniform sampler2D uLeaf; uniform vec3 uTint; out vec4 o;
-void main(){ vec3 N=normalize(vN); vec3 alb; float ao=1.; if(vU.x<0.) { alb=vec3(.10,.075,.055); ao=.6; } else { vec4 t=texture(uLeaf,vU); if(t.a<.42) discard; ao=mix(.35,1.1,smoothstep(2.7,6.2,vH)); alb=mix(vec3(.035,.060,.022),vec3(.085,.115,.035),t.r)*(.75+.5*n2(vP.xz*.2)); }
- vec3 c=lit(alb,N,vP,ao,.35)+alb*uLampCol*lampField(vP)*1.3; o=vec4(c*uTint,packD(length(vP-uCam))); }`;
+in vec3 vP, vN; in vec2 vU; in float vAo; flat in float vT; uniform sampler2D uLeaf; uniform sampler2DArray uMat; uniform vec3 uTint; out vec4 o;
+void main(){ vec3 N=normalize(vN), V=vP-uCam; float dist=length(V); V/=dist; vec3 alb, c; if(vU.x<0.){ vec4 t=texture(uMat,vec3(-vU.x*.5,vU.y*.62,9.)); vec3 T=normalize(cross(vec3(0,1,0),N)+1e-4); N=normalize(N+(T*(t.x*2.-1.)+vec3(0,1,0)*(t.y*2.-1.))*.9); alb=vec3(.17,.135,.105)*t.z*2.*(1.-.35*uTempo.y); alb=mix(alb,vec3(.66,.69,.74),uTempo.z*.55*smoothstep(.1,.6,N.y+.35*N.x)); c=lit(alb,N,vP,.75,.1); }
+ else { vec4 t=texture(uLeaf,vU); if(t.a<mix(.45,.22,smoothstep(12.,90.,dist))) discard; vec3 a0=vT<.62?vec3(.050,.088,.026):vT<.82?vec3(.085,.098,.028):vec3(.21,.125,.022), a1=vT<.62?vec3(.125,.175,.048):vT<.82?vec3(.185,.185,.050):vec3(.46,.29,.050); alb=mix(a0,a1,clamp(t.r*1.05-.12+.3*(n2(vP.xz*.9+vP.y)-.5),0.,1.))*(1.+.16*(t.g-.5)); alb*=1.-.22*uTempo.y; float nv=uTempo.z*smoothstep(.05,.55,N.y+(t.r-.5)*.5); alb=mix(alb,vec3(.66,.69,.74),nv); c=lit(alb,N,vP,vAo,.4); float vis=mix(smoothstep(10.,190.,vP.y),1.,.18); c+=alb*vec3(1.1,1.2,.45)*uSunCol*(pow(max(dot(V,uSunDir),0.),3.)*.9+.14)*vAo*vis*(1.-nv); }
+ c+=alb*uLampCol*lampField(vP)*1.5*mix(1.,vAo,.6); o=vec4(c*uTint,packD(dist)); }`;
 const LIGHT_VS = /* glsl */`${COMMON}
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 aQ; in vec4 iP, iL; uniform vec3 uRight, uUp; uniform float uPx; out vec2 vQ; out vec3 vC; out float vDist; out vec3 vW;
 void main(){ vec3 w=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=length(w-uCam); bool lamp=iL.w<0.; float s=lamp?1.15:1.0; float mn=d*uPx*2.4; float k=1.; if(s<mn){ k=pow(s/mn,1.1); s=mn; }
@@ -63,9 +62,9 @@ export class CityView {
     const raw = (vs, fs, u, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...u }, blending: T.NoBlending, ...o });
     this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 } }); this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 } });
     this.matG = raw(GROUND_VS, GROUND_FS, { uDetail: { value: 1 } });
-    this.matT = raw(TREE_VS, TREE_FS, { uLeaf: { value: leafTexture() } }, { side: T.DoubleSide });
+    const folha = { value: leafTexture() }; this.uLod = { value: new T.Vector4(0, 0, 0, 1) }; this.matT = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: this.uLod }, { side: T.DoubleSide }); this.matTp = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: { value: new T.Vector4(0, 0, 0, 0) } }, { side: T.DoubleSide });
     this.matL = raw(LIGHT_VS, LIGHT_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
-    this.tree = treeGeo(); this.quad = { aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) };
+    this.tree = treeGeo(true); this.RT = 72; this.MT = 160; this.pertoB = new T.InstancedInterleavedBuffer(new Float32Array(this.MT * 5), 5).setUsage(T.DynamicDrawUsage); this.perto = new T.Mesh(this.geo(treeGeo(false), this.pertoB, 5, [['iA', 4, 0], ['iR', 1, 4]], null), this.matTp); this.perto.frustumCulled = false; this.perto.geometry.instanceCount = 0; this.scene.add(this.perto); this.cT = [1e9, 0]; this.quad = { aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) };
     const g = new T.PlaneGeometry(6144, 6144, 8, 8).rotateX(-Math.PI / 2); this.ground = new T.Mesh(g, this.matG); this.ground.frustumCulled = false; this.ground.renderOrder = 5; this.scene.add(this.ground);
   }
   geo(base, data, stride, attrs, sphere) {
@@ -85,7 +84,13 @@ export class CityView {
   }
   detail(s) { // só construído quando o jogador se aproxima
     const r = s.raw; if (!r) return; s.raw = null; s.props = split(r.Q).map((d, i) => d.length ? r.mk(this.geo(i ? this.lo[1] : this.lo[0], new Float32Array(d), STRIDE, r.A, r.sph), this.matHi, this.scene) : null).filter(Boolean); if (r.L.length) s.lamps = r.mk(this.geo(this.quad, new Float32Array(r.L), 8, r.LA, r.sph), this.matL, this.glow);
-    if (r.Tr.length) s.trees = r.mk(this.geo(this.tree, new Float32Array(r.Tr), 5, [['iA', 4, 0], ['iR', 1, 4]], r.sph), this.matT, this.scene);
+    this.cT[0] = 1e9; if (r.Tr.length) s.tr = r.Tr; if (r.Tr.length) s.trees = r.mk(this.geo(this.tree, new Float32Array(r.Tr), 5, [['iA', 4, 0], ['iR', 1, 4]], r.sph), this.matT, this.scene);
+  }
+  /** árvores completas só à volta de quem joga; o resto usa a versão simples */
+  arvores(px, pz, ox, oz) {
+    const c = this.cT; if ((px - c[0]) ** 2 + (pz - c[1]) ** 2 > 36) { c[0] = px; c[1] = pz; const A = this.pertoB.array, L = [], R2 = this.RT ** 2; for (const s of this.sectors.values()) { if (!s.tr) continue; const X = s.sx * SX - px, Z = s.sz * SZ - pz; if (X > this.RT || Z > this.RT || X + SX < -this.RT || Z + SZ < -this.RT) continue; for (let i = 0; i < s.tr.length; i += 5) { const x = s.tr[i] + X, z = s.tr[i + 2] + Z, d = x * x + z * z; if (d < R2) L.push([d, x, s.tr[i + 1], z, s.tr[i + 3], s.tr[i + 4]]); } }
+      let r2 = R2; if (L.length > this.MT) { L.sort((a, b) => a[0] - b[0]); r2 = L[this.MT][0]; L.length = this.MT; } L.forEach((t, i) => { for (let j = 0; j < 5; j++) A[i * 5 + j] = t[j + 1]; }); this.pertoB.needsUpdate = true; this.perto.geometry.instanceCount = L.length; this.perto.visible = L.length > 0; this.uLod.value.z = r2; }
+    this.uLod.value.x = c[0] - ox; this.uLod.value.y = c[1] - oz; this.perto.position.set(c[0] - ox, 0, c[1] - oz);
   }
   /** px,pz: posição absoluta; ox,oz: origem flutuante */
   update(px, pz, ox, oz, budget = 1) {
@@ -100,7 +105,7 @@ export class CityView {
       if (n && s.raw && det < budget) { this.detail(s); det++; } for (const m of s.hi) m.visible = n; for (const m of s.lo) m.visible = !n; if (s.props) for (const m of s.props) m.visible = n; if (s.lamps) s.lamps.visible = d < 900; if (s.trees) s.trees.visible = d < 520;
       for (const m of s.meshes) m.position.set(s.sx * SX - ox, 0, s.sz * SZ - oz);
     }
-    this.ground.position.set(Math.round((px - ox) / 384) * 384, 0, Math.round((pz - oz) / 384) * 384);
+    this.arvores(px, pz, ox, oz); this.ground.position.set(Math.round((px - ox) / 384) * 384, 0, Math.round((pz - oz) / 384) * 384);
     return !this.pending;
   }
 }

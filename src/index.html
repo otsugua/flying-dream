@@ -58,6 +58,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #menu>div{width:min(760px,100%);display:grid;gap:30px}
 #moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 #moods button{height:112px;border-radius:14px;background:linear-gradient(180deg,var(--a),var(--b));display:flex;align-items:flex-end;padding:12px 14px 8px;font-size:18px;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+#ceu{display:grid;gap:14px}#tempos{display:flex;flex-wrap:wrap;gap:8px}#tempos button{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px 2px 11px;border-radius:24px;background:rgba(246,241,230,.12);font-size:16px}#tempos svg{width:22px;height:22px;margin-top:-2px}#tempos button[aria-pressed=true]{background:var(--ink);color:#14130f}
 #moods button span{text-shadow:0 1px 8px rgba(0,0,0,.7)}
 #moods button[aria-pressed=true]{box-shadow:0 0 0 2px #0b0b0a,0 0 0 4.5px var(--ink)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:26px 44px}
@@ -84,6 +85,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <div id="stick"><div id="nub"></div></div>
 <div id="tools" class="hud">
 <button id="bmood" type="button" aria-label="Mudar de ambiente"><i></i></button>
+<button id="btempo" type="button" aria-label="Mudar o tempo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d=""/></svg></button>
 <button id="bmenu" type="button" aria-label="Pausa e opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button>
 </div>
 <div id="acts" class="hud">
@@ -94,7 +96,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 </div>
 <div id="hint" role="status"></div>
 <div id="menu" role="dialog" aria-label="Pausa"><div>
-<div id="moods"></div>
+<div id="ceu"><div id="moods"></div><div id="tempos" role="group" aria-label="Tempo"></div></div>
 <div class="cols">
 <div>
 <div class="row"><span>Roupa</span><div class="seg" role="radiogroup" aria-label="Roupa"><label><input type="radio" name="roupa" value="0"><span>Amarela</span></label><label><input type="radio" name="roupa" value="1"><span>Preta</span></label></div></div>
@@ -104,7 +106,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <label class="row"><span>Som</span><span class="sw"><input id="snd" type="checkbox"><i></i></span></label>
 <label class="row"><span>Inverter eixo vertical</span><span class="sw"><input id="inv" type="checkbox"><i></i></span></label>
 </div>
-<dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar, quanto mais apertas</dd><dt>LT ou L2</dt><dd>travar, quanto mais apertas</dd><dt>X ou □</dt><dd>sentar na beira, deixar-se cair</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>View</dt><dd>esconder botões</dd></dl>
+<dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar, quanto mais apertas</dd><dt>LT ou L2</dt><dd>travar, quanto mais apertas</dd><dt>X ou □</dt><dd>sentar na beira, deixar-se cair</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>Cruz, cima</dt><dd>mudar o tempo</dd><dt>View</dt><dd>esconder botões</dd></dl>
 </div>
 <div class="go"><button id="back" type="button">Voltar a voar</button><button id="fs" type="button">Ecrã inteiro</button></div>
 </div></div>

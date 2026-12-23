@@ -3,6 +3,7 @@ import * as T from 'three';
 import { COMMON, SKY_FS } from './glsl.js';
 import { makeNoise } from './noise3d.js';
 import { U } from './moods.js';
+import { fazTexturas } from './texturas.js';
 const FSV = `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 const CLOUD = /* glsl */`
 uniform sampler3D uNoise; uniform vec3 uWind, uPl, uPlTail; uniform vec3 uCloudLit, uCloudShade, uCityGlow;
@@ -97,7 +98,7 @@ export class Pipeline {
     this.noise = makeNoise(64);
     this.cam = new T.PerspectiveCamera(62, 1, .12, 6000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
     const V = (v) => ({ value: v }); const W = this.w = { uWind: V(new T.Vector3()), uPl: V(new T.Vector3(0, -999, 0)), uPlTail: V(new T.Vector3(0, -999, 1)) };
-    Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
+    Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
     this.inv = V(new T.Matrix4()); this.frame = V(0); this.tS = V(null); this.tC = V(null); this.res = V(new T.Vector2()); this.cres = V(new T.Vector2()); this.prevVP = new T.Matrix4(); this.prevCam = new T.Vector3();
     this.tri = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.tri.frustumCulled = false; this.fs = new T.Scene(); this.fs.add(this.tri); this.fcam = new T.Camera();
     const sky = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: `precision highp float; in vec3 position; uniform mat4 uInv; out vec3 vD; void main(){ vec4 a=uInv*vec4(position.xy,1.,1.); vD=a.xyz/a.w; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: SKY_FS, uniforms: { ...U, uInv: this.inv }, depthWrite: false, depthFunc: T.LessEqualDepth, blending: T.NoBlending }));
