@@ -54,6 +54,7 @@ const COMP_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tScene, tCloud; uniform vec2 uCRes, uRes;
 vec3 comp(vec4 s, vec3 rd){
   float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); }
+  if(uCyber.x>.001){ float d=min(dist,900.); vec3 g=vec3(0.); for(int i=0;i<3;i++){ float t=d*(i==0?.22:i==1?.55:.95); g+=neonG(uCam+rd*t)*(i==0?.30:i==1?.34:.36); } c+=g*(1.-exp(-d*.0052))*uCyber.z; }
   vec2 p=vUv*uCRes-.5; vec2 i=floor(p), f=p-i; vec4 acc=vec4(0); float w=0.;
   for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 u=(i+vec2(x,y)+.5)/uCRes; float b=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y); float ta=texture(tScene,u).a, da=abs(ta-a)/(a+.002); if(ta>.86&&a<.86) da=.3; float k=(b+1e-3)/(.03+da); acc+=texture(tCloud,u)*k; w+=k; }
   acc/=w; acc=mix(vec4(0,0,0,1),acc,smoothstep(5.,14.,dist)); return c*acc.a+acc.rgb;

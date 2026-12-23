@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { block, PX, PZ, STRIDE } from './city.js';
 import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON } from './glsl.js';
+import { PAN_VS, PAN_FS, PHA_VS, PHA_FS, caixaGeo, glifos } from './eletricaview.js'; import { letras } from './rua.js';
 const NX = 4, NZ = 4; export const SX = PX * NX, SZ = PZ * NZ;
 
 function unitBuilding(K, hi) { // caixa universal com cantos redondos, platibanda e cobertura
@@ -64,6 +65,7 @@ export class CityView {
     this.matG = raw(GROUND_VS, GROUND_FS, { uDetail: { value: 1 } });
     const folha = { value: leafTexture() }; this.uLod = { value: new T.Vector4(0, 0, 0, 1) }; this.matT = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: this.uLod }, { side: T.DoubleSide }); this.matTp = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: { value: new T.Vector4(0, 0, 0, 0) } }, { side: T.DoubleSide });
     this.matL = raw(LIGHT_VS, LIGHT_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
+    this.caixa = caixaGeo(); this.matP = raw(PAN_VS, PAN_FS, { uGlifo: { value: glifos() }, uLetras: { value: letras() } }); this.matPH = raw(PHA_VS, PHA_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
     this.tree = treeGeo(true); this.RT = 72; this.MT = 160; this.pertoB = new T.InstancedInterleavedBuffer(new Float32Array(this.MT * 5), 5).setUsage(T.DynamicDrawUsage); this.perto = new T.Mesh(this.geo(treeGeo(false), this.pertoB, 5, [['iA', 4, 0], ['iR', 1, 4]], null), this.matTp); this.perto.frustumCulled = false; this.perto.geometry.instanceCount = 0; this.scene.add(this.perto); this.cT = [1e9, 0]; this.quad = { aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) };
     const g = new T.PlaneGeometry(6144, 6144, 8, 8).rotateX(-Math.PI / 2); this.ground = new T.Mesh(g, this.matG); this.ground.frustumCulled = false; this.ground.renderOrder = 5; this.scene.add(this.ground);
   }
@@ -71,15 +73,19 @@ export class CityView {
     const g = new T.InstancedBufferGeometry(); for (const k in base) k === 'index' ? g.setIndex(base.index) : g.setAttribute(k, base[k]);
     const b = data.isInstancedInterleavedBuffer ? data : new T.InstancedInterleavedBuffer(data, stride); for (const [n, s, o] of attrs) g.setAttribute(n, new T.InterleavedBufferAttribute(b, s, o)); g.instanceCount = b.count; g.boundingSphere = sphere; return g;
   }
+  larga(s, k) { for (const m of s.meshes) { m.parent.remove(m); m.geometry.index = null; for (const n in m.geometry.attributes) if (n[0] !== 'i') delete m.geometry.attributes[n]; m.geometry.dispose(); } this.sectors.delete(k); }
+  /** esquece tudo: a cidade mudou */
+  limpa(raio) { for (const [k, s] of [...this.sectors]) this.larga(s, k); this.radius = raio; this.nearR = raio < 2000 ? 400 : 620; this.cx = this.cz = undefined; this.cT[0] = 1e9; }
   build(k, sx, sz) {
-    const P = [], Q = [], L = [], B = [], Tr = []; const ox = sx * SX, oz = sz * SZ;
+    const P = [], Q = [], L = [], B = [], Tr = [], Pn = []; const ox = sx * SX, oz = sz * SZ;
     for (let a = 0; a < NX; a++) for (let b = 0; b < NZ; b++) {
       const bl = block(sx * NX + a, sz * NZ + b); const mv = (src, dst, st) => { for (let i = 0; i < src.length; i += st) { dst.push(src[i] - ox, src[i + 1], src[i + 2] - oz); for (let j = 3; j < st; j++) dst.push(src[i + j]); } };
-      mv(bl.parts, P, STRIDE); mv(bl.props, Q, STRIDE); mv(bl.trees, Tr, 5); for (let i = 0; i < bl.lights.length; i += 8) { const lamp = bl.lights[i + 7] < 0; (lamp ? L : B).push(bl.lights[i] - ox, bl.lights[i + 1], bl.lights[i + 2] - oz, 1, bl.lights[i + 4], bl.lights[i + 5], bl.lights[i + 6], bl.lights[i + 7]); }
+      mv(bl.parts, P, STRIDE); mv(bl.props, Q, STRIDE); mv(bl.trees, Tr, 5); if (bl.pan) mv(bl.pan, Pn, 12); for (let i = 0; i < bl.lights.length; i += 8) { const lamp = bl.lights[i + 7] < 0; (lamp ? L : B).push(bl.lights[i] - ox, bl.lights[i + 1], bl.lights[i + 2] - oz, 1, bl.lights[i + 4], bl.lights[i + 5], bl.lights[i + 6], bl.lights[i + 7]); }
     }
     const sph = new T.Sphere(new T.Vector3(SX / 2, 130, SZ / 2), 430), A = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], LA = [['iP', 4, 0], ['iL', 4, 4]];
     const s = { sx, sz, meshes: [] }; const mk = (g, m, par) => { const o = new T.Mesh(g, m); o.matrixAutoUpdate = true; par.add(o); s.meshes.push(o); return o; };
     s.lo = []; s.hi = []; split(P).forEach((d, i) => { if (!d.length) return; const buf = new T.InstancedInterleavedBuffer(new Float32Array(d), STRIDE); s.lo.push(mk(this.geo(this.lo[i], buf, STRIDE, A, sph), this.matLo, this.scene)); s.hi.push(mk(this.geo(this.hi[i], buf, STRIDE, A, sph), this.matHi, this.scene)); });
+    if (Pn.length) { const b = new T.InstancedInterleavedBuffer(new Float32Array(Pn), 12); mk(this.geo(this.caixa, b, 12, A, sph), this.matP, this.scene); s.phalo = mk(this.geo(this.quad, b, 12, A, sph), this.matPH, this.glow); }
     s.beacons = B.length ? mk(this.geo(this.quad, new Float32Array(B), 8, LA, sph), this.matL, this.glow) : null; s.raw = { Q, L, Tr, A, LA, sph, mk }; this.sectors.set(k, s); return s;
   }
   detail(s) { // só construído quando o jogador se aproxima
@@ -98,7 +104,7 @@ export class CityView {
     if (cx !== this.cx || cz !== this.cz || this.pending) {
       this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
       want.sort((a, b) => a[0] - b[0]); for (const w of want) { if (made >= budget) break; this.build(w[1], w[2], w[3]); made++; } this.pending = want.length > made;
-      for (const [k, s] of this.sectors) if (Math.hypot((s.sx + .5) * SX - px, (s.sz + .5) * SZ - pz) > this.radius + 500) { for (const m of s.meshes) { m.parent.remove(m); m.geometry.index = null; for (const n in m.geometry.attributes) if (n[0] !== 'i') delete m.geometry.attributes[n]; m.geometry.dispose(); } this.sectors.delete(k); }
+      for (const [k, s] of this.sectors) if (Math.hypot((s.sx + .5) * SX - px, (s.sz + .5) * SZ - pz) > this.radius + 500) this.larga(s, k);
     }
     let det = 0; for (const s of this.sectors.values()) {
       const dx = Math.max(Math.abs((s.sx + .5) * SX - px) - SX / 2, 0), dz = Math.max(Math.abs((s.sz + .5) * SZ - pz) - SZ / 2, 0), d = Math.hypot(dx, dz), n = d < this.nearR;

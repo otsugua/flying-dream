@@ -80,6 +80,7 @@ export class Vida {
     this.NF = 40; { const [p, i] = grid(14, 4, (x, y) => [x, y, 0]), b = p.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1], [0, 0], [0, 1]]) p.push(x, y, 1); i.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 4, b + 5, b, b + 5, b + 3, b + 4, b + 1, b + 2, b + 4, b + 2, b + 5); this.bA = dyn(this.NF, 4); this.bB = dyn(this.NF, 4); this.mB = mesh({ aQ: new T.Float32BufferAttribute(p, 3), index: i }, { iA: this.bA, iB: this.bB }, 0, mat(BAN_VS, BAN_FS), P.scene); }
     this.enf = new Map(); this.cord = []; this.band = []; this.cel = ''; this.oi = 0; this.oT = 0; this.trem = 0; this.vT = 0;
   }
+  limpa() { this.enf.clear(); this.sit.clear(); this.cel = ''; this.sT = 0; for (const p of this.pap) { p.vivo = false; p.y = -99; } for (const b of this.bandos) { b.s = null; b.voa = 0; for (const a of b.b) { a.vivo = false; a.p.y = -99; } } }
   // ---- sítios, sempre os mesmos em cada quarteirão
   enfeites(ix, iz) {
     const k = ix + ',' + iz; let e = this.enf.get(k); if (e) return e; const R = rng((hash2(ix, iz, 71) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R(); e = { c: [], f: [] };

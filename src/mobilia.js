@@ -58,4 +58,5 @@ export const CICLO = 26;
 export const sinal = (t, fase, eixo) => { const u = (((t + fase) % CICLO) + CICLO) % CICLO; return eixo ? (u >= 14 && u < 22.5 ? 2 : u >= 22.5 && u < 24.7 ? 1 : 0) : u < 11 ? 2 : u < 13.2 ? 1 : 0; };
 const cache = new Map();
 export function mobilia(ix, iz, bl) { const k = ix + ',' + iz; let m = cache.get(k); if (!m) { m = fazMobilia(ix, iz, bl); cache.set(k, m); if (cache.size > 420) cache.delete(cache.keys().next().value); } return m; }
+export const limpaMobilia = () => cache.clear();
 export const temMobilia = (ix, iz) => cache.has(ix + ',' + iz);

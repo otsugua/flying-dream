@@ -8,7 +8,7 @@ export function parse(bytes) {
   j.get = ([o, len, t]) => new A[t](buf, 4 + n + o, len); return j;
 }
 const frame = (d, h) => { const x = d.clone().normalize(), z = h.clone().addScaledVector(x, -h.dot(x)).normalize(), y = V().crossVectors(z, x); return new T.Matrix4().makeBasis(x, y, z); };
-const between = (d0, h0, d1, h1) => Q().setFromRotationMatrix(frame(d1, h1).multiply(frame(d0, h0).transpose()));
+export const between = (d0, h0, d1, h1) => Q().setFromRotationMatrix(frame(d1, h1).multiply(frame(d0, h0).transpose()));
 const eul = (e) => Q().setFromEuler(new T.Euler(e[0], e[1], e[2], 'YXZ'));
 
 // Mãos: 5 dedos × [raiz, meio, ponta, abertura]; no polegar [oposição, base, meio, ponta]. Radianos sobre a mão estendida.

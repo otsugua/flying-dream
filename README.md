@@ -27,6 +27,7 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 | Pirueta | | LB, RB | Q, E |
 | Ambiente | botão redondo | Y / △ | M |
 | Tempo | botão ao lado do ambiente | cruz, para cima | T |
+| Primeira ou terceira pessoa | botão do olho | R3 | V |
 | Pausa | botão pausa | Start | P |
 | Esconder botões | | View | H |
 
@@ -35,6 +36,10 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 **A rua reage:** um carro abana e dá sinal se pousares nele, os toldos fazem-te saltar, o vapor abre-se à tua passagem e os néons e semáforos refletem-se no chão molhado.
 
 **A cidade reage:** papéis e folhas levantam-se, os pombos fogem (ou acompanham-te, se voares com calma), os cordões de luzes e as bandeiras balançam, as poças ondulam e os vidros tremem.
+
+**Elétrica:** o quarto ambiente é outra cidade, com desenho próprio: torres empilhadas, pontes habitadas, ecrãs, hologramas e naves vazias que se desviam de quem voa. As letras, os anúncios e os veículos são inventados. Ao mudar de cidade o ecrã escurece um instante.
+
+**Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
 **Meteorologia:** limpo, nublado, nevoeiro, chuva, tempestade e neve, em qualquer ambiente. Em "Vai mudando" (o que vem de origem) o tempo muda sozinho. A chuva molha as ruas e as fachadas; a neve acumula-se, guarda pegadas e derrete. Com "Reduzir movimento" ligado no iPad, os clarões são mais fracos.
 
@@ -49,8 +54,9 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
 - `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto, por fora e por dentro, com bainha debruada a cinzento e óculos escuros; escolhe-se em Pausa, Roupa)
-- `src/main.js`: câmara e ciclo do jogo
-- `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
+- `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
+- `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
+- `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
 - `src/cloth.js`: o tecido do sobretudo
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`

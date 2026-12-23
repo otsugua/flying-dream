@@ -2,7 +2,12 @@
 import * as T from 'three';
 import { clamp, lerp, smooth, damp, wrapPi } from './util.js';
 import { sdf, floorAt } from './city.js';
-import { makePoses, mao } from './rig.js';
+import { makePoses, mao, between } from './rig.js';
+// vista de dentro: onde anda cada mão, visto pelos olhos: [frente, cima, fora | dedos: frente, cima, fora | palma: frente, cima, fora]
+const VER = {
+  pairar: [.35, -.25, .25, .88, .12, -.22, .1, -1, .05], planar: [.40, -.17, .315, .75, .02, .42, 0, -1, .12], rapido: [.47, -.155, .20, 1, .05, -.07, 0, -1, -.15], punho: [.60, -.165, .115, 1, .10, -.10, 0, -.75, -.65], recolhe: [.34, -.235, .235, .9, .22, -.30, 0, -.45, -.9],
+  travar: [.42, -.10, .25, .20, 1, .10, 1, -.12, .0], descer: [.32, -.23, .36, .72, .16, .48, .15, -1, 0], subir: [.38, -.05, .24, .62, .70, .02, .70, -.55, -.1], procurar: [.33, -.27, .33, .75, -.12, .45, .1, -1, 0], cair: [.42, -.02, .30, .35, .85, .25, .85, .25, -.25], andar: [.35, -.215, .195, .82, -.22, -.22, 0, -.35, -1], correr: [.31, -.185, .20, .80, .38, -.32, 0, -.25, -1],
+};
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), X = V(1, 0, 0), Y = V(0, 1, 0);
 // oscilador amortecido, solução exata: estável com qualquer passo de tempo
 const coef = (w, z, dt) => { const e = Math.exp(-z * w * dt), d = w * Math.sqrt(1 - z * z); return [e * Math.cos(d * dt), e * Math.sin(d * dt) / d, z * w, w * w]; };
@@ -68,7 +73,8 @@ export class Player {
     this.wK += ((v.length() < 1.1 && mag < .12 ? 1 : 0) - this.wK) * damp(mag > .1 ? 10 : 6, dt); const K = Math.max(1, Math.ceil(v.length() * dt / .3)); for (let i = 0; i < K; i++) {
       this.pos.addScaledVector(v, dt / K); const d = sdf(this.pos.x, this.pos.y, this.pos.z, n, 6), fl = floorAt(this.pos.x, this.pos.z, this.pos.y, .1);
       if (this.pos.y - fl < this.stand + .12 && v.y < .5) { this.pos.y = fl + this.stand; this.yaw = Math.atan2(v.x + N.x * .3, v.z + N.z * .3); this.land(fl, -3, 6); return; }
-      if (n.y > .22 && v.y > -1) { const b = this.pos.clone().addScaledVector(N, -(this.wd + 1.25)), t = floorAt(b.x, b.z, this.pos.y + 1.6, .1); if (Math.abs(t - this.pos.y) < 2.6) { b.y = t + this.stand; this.salta = { t: 0, a: this.pos.clone(), b }; v.copy(N).multiplyScalar(-3); v.y = 3; this.ev('step', 1); } else { this.sai(2, 5); } return; }
+      if (n.y > .22 && v.y > -1) { const b = this.pos.clone().addScaledVector(N, -(this.wd + 1.25)), t = floorAt(b.x, b.z, this.pos.y + 1.6, .1); if (Math.abs(t - this.pos.y) < 2.6 && sdf(b.x, t + this.stand, b.z, null, 3) > .3 && sdf(b.x, t + this.stand + .5, b.z, null, 3) > .3) { b.y = t + this.stand; this.salta = { t: 0, a: this.pos.clone(), b }; v.copy(N).multiplyScalar(-3); v.y = 3; this.ev('step', 1); } else { this.sai(2, 5); } return; }
+      if (d < .32) { this.pos.addScaledVector(n, .32 - d); if (Math.abs(n.y) > .4) { this.sai(1.5, n.y > 0 ? 1.5 : -1); return; } }
       if (d > 2.9 || n.y < -.4) { this.sai(1, 1); return; }
       n.y = 0; if (n.lengthSq() < .2) continue; n.normalize(); N.lerp(n, damp(12, dt / K)).normalize(); this.wd += (lerp(this.stand, .40, this.wK) - this.wd) * damp(7, dt / K); this.pos.addScaledVector(n, this.wd - d); const q = v.dot(N), s = v.length(); v.addScaledVector(N, -q); if (v.length() > .01) v.setLength(s);
     }
@@ -107,8 +113,8 @@ export class Player {
   ground(dt, I, cy) {
     const v = this.vel, mag = Math.min(1, Math.hypot(I.mx, I.my)); if (this.landT > 0) this.landT -= dt;
     const lock = this.hard && this.landT > .35 ? 0 : 1, ma = mag < .08 ? 0 : mag; let sp = ma === 0 ? 0 : ma < .6 ? lerp(.8, 1.5, ma / .6) : lerp(1.5, 4.6, (ma - .6) / .4); { const g = I.boost ? I.gas || 1 : 0; if (g && ma) sp = lerp(sp, 7.6, g); sp *= 1 - .75 * (I.brake || 0); } sp *= lock * (this.takeT >= 0 ? .4 : 1);
-    if (ma) { const a = cy + Math.atan2(-I.mx, I.my); this.want = a; this.yaw += wrapPi(a - this.yaw) * damp(lerp(9, 6, clamp(sp / 7)), dt) * lock; }
-    const fx = Math.sin(this.yaw) * sp, fz = Math.cos(this.yaw) * sp, k = damp(sp > .1 ? 7 : 9, dt); v.x += (fx - v.x) * k; v.z += (fz - v.z) * k; v.y = 0; if (Math.hypot(v.x, v.z) < .03) v.x = v.z = 0;
+    let va = null; if (this.fp) { let y = null; if (ma) { va = cy + Math.atan2(-I.mx, I.my); const d = wrapPi(va - cy), re = Math.abs(d) > 1.9; this.re = re ? -1 : 1; this.want = va; y = cy + (re ? wrapPi(d - Math.PI) : d) * .55; if (re) sp *= .7; } else { const d = Math.abs(wrapPi(cy - this.yaw)); if (d > .7) this.gira = 1; else if (d < .06) this.gira = 0; if (this.gira) y = cy; } if (y !== null) this.yaw += wrapPi(y - this.yaw) * damp(ma ? 10 : 5, dt) * lock; } else if (ma) { const a = cy + Math.atan2(-I.mx, I.my); this.want = a; this.yaw += wrapPi(a - this.yaw) * damp(lerp(9, 6, clamp(sp / 7)), dt) * lock; }
+    const fx = Math.sin(va ?? this.yaw) * sp, fz = Math.cos(va ?? this.yaw) * sp, k = damp(sp > .1 ? 7 : 9, dt); v.x += (fx - v.x) * k; v.z += (fz - v.z) * k; v.y = 0; if (Math.hypot(v.x, v.z) < .03) v.x = v.z = 0;
     this.pos.x += v.x * dt; this.pos.z += v.z * dt; const n = V(); for (let i = 0; i < 3; i++) { const d = sdf(this.pos.x, this.feet + (i === 2 ? .80 : 1.05), this.pos.z, n, 8); if (i === 0 && d < .45 && Math.abs(n.y) < .2 && ma > .8 && v.x * n.x + v.z * n.z < -2.6 && !this.descanso && sdf(this.pos.x, this.feet + 4, this.pos.z, null, 6) < .8) { this.pos.y += .35; v.y = 6; this.entra(n, d); return; } if (d < .3 && Math.abs(n.y) < .5) { this.pos.x += n.x * (.3 - d); this.pos.z += n.z * (.3 - d); } }
     const fl = floorAt(this.pos.x, this.pos.z, this.feet + .78, .06); if (fl < this.feet - .8) { this.go(.8, 1.05); this.stepOff = 1; return; }
     this.feet += (fl - this.feet) * damp(16, dt); this.pos.y = this.feet + this.stand;
@@ -116,6 +122,26 @@ export class Player {
   }
   go(vy, k) { this.mode = 'air'; this.vel.x *= k; this.vel.z *= k; this.vel.y = vy; this.air = 0; this.takeT = -1; this.landT = 0; }
   // ---------------------------------------------------------------- animação
+  /** olhos e braços da vista de dentro. As mãos entram no campo de visão por onde um ombro as deixa ir */
+  primeira(dt, root, Q, cy, cp) {
+    const rig = this.rig, ix = rig.ix, D = this.fD ||= { m: [0, 1].map(() => ({ q: new Float32Array(9), w: 0, ok: 0 })), cy, cp, sx: [0, 0], sy: [0, 0], e: null }, air = this.mode === 'air', sp = this.speed, h = Math.hypot(this.vel.x, this.vel.z), t = this.t, B = (c, p, ro) => { const s = Math.sin(p), k = Math.cos(p), f = V(Math.sin(c) * k, s, Math.cos(c) * k), u = V(-Math.sin(c) * s, k, -Math.cos(c) * s), L = V().crossVectors(u, f), U_ = u.clone().multiplyScalar(Math.cos(ro)).addScaledVector(L, Math.sin(ro)); L.multiplyScalar(Math.cos(ro)).addScaledVector(u, -Math.sin(ro)); return [f, U_, L]; };
+    const ro = this.vr || 0, [f, u] = B(cy, cp, ro), Hd = rig.P[ix.Head], pt = rig.G[ix.Spine2], pes = f.dot(V(0, 1, 0).applyQuaternion(pt)), ql = _a.copy(pt).slerp(_b.setFromRotationMatrix((D.M ||= new T.Matrix4()).makeBasis(V().crossVectors(u, f), u, f)), lerp(.92, .5, smooth(.15, -.5, pes))), eb = Hd.clone().add(V(0, .098, .118).applyQuaternion(ql)).addScaledVector(V(0, 0, 1).applyQuaternion(pt), .055 * smooth(-.2, -.9, pes)), Hw = Hd.clone().add(this.pos), alvo = D.b ||= Hw.clone(); alvo.addScaledVector(this.vel, dt); { const l = alvo.distanceTo(Hw); if (l > 3) alvo.copy(Hw); else { alvo.lerp(Hw, damp(l > .25 ? 9 : air ? 18 : 14, dt)); } } const of = eb.sub(Hd); (D.of ||= of.clone()).lerp(of, damp(16, dt)); this.olho = D.of.clone().add(alvo).sub(this.pos);
+    // atraso das mãos quando a vista roda
+    const r = coef(9, .62, dt), rx = clamp(wrapPi(cy - D.cy) / Math.max(dt, 1e-3), -5, 5), ry = clamp((cp - D.cp) / Math.max(dt, 1e-3), -5, 5); D.cy = cy; D.cp = cp; osc(D.sx, -rx * .017, r); osc(D.sy, -ry * .014, r);
+    const lento = air ? 1 - smooth(9, 30, sp) : 1, cpA = lerp(cp, clamp(cp, -.62, .75), lento), cyA = this.yaw + clamp(wrapPi(cy - this.yaw), -1.05, 1.05), [F, U_, L] = B(cyA, cpA, ro), par = this.mode === 'wall', sen = this.mode === 'sit', k1 = 1 - Math.exp(-dt * (this.wBoost > .3 ? 11 : 8)); let usa = false;
+    for (const j of [0, 1]) {
+      const x = j ? -1 : 1, s = j ? 'Right' : 'Left', q = D.a ||= new Float32Array(9), vai = (p, k) => { if (k > 0) for (let i = 0; i < 9; i++) q[i] += (VER[p][i] - q[i]) * Math.min(1, k); }; let w = 0; q.set(VER.pairar);
+      if (air) { w = .92 * (1 - this.wReach * .15); const lead = this.bS === j ? 'recolhe' : 'punho'; vai('descer', this.wDown); vai('subir', this.wUp * .9); vai('planar', smooth(4, 14, h) * (1 - this.wUp * .6)); vai('rapido', smooth(24, 46, sp)); vai(lead, this.wBoost); vai('travar', clamp(this.braking * 1.8)); vai('procurar', this.wReach * .9); vai('cair', this.wCai); const b = this.bank; q[2] += clamp(b * x * -.06, -.05, .07); q[1] += b * x * .035; const n = (k) => nz(t * .8, k + j * 5.3); q[0] += n(1) * .018; q[1] += n(2) * .020 + Math.sin(t * 1.25 + j * .6) * .013 * lento; q[2] += n(3) * .018; q[4] += n(4) * .10; q[5] += n(6) * .10; q[7] += n(5) * .06; const g = smooth(30, 80, sp); q[0] += Math.sin(t * 27 + j) * .0018 * g; q[1] += Math.sin(t * 31 + j * 2) * .0024 * g; }
+      else if ((this.mode === 'ground' && !(this.landT > 0 && this.hard) && this.takeT < 0) || (par && !this.salta)) { const m = this.wWalk, rn = this.runW, a = Math.sin((this.phase + (j ? 0 : .5)) * 6.2832); vai('andar', 1); vai('correr', rn); w = par ? (1 - this.wK) * .9 * smooth(1, 3, sp) : m * lerp(.80, .95, rn); q[0] += a * lerp(.075, .12, rn); q[1] += a * lerp(.045, .085, rn); q[2] -= Math.max(0, a) * .035; q[4] += a * .22; }
+      if (sen) w = 0; const M = D.m[j]; if (!M.ok) { M.q.set(q); M.ok = 1; } for (let i = 0; i < 9; i++) M.q[i] += (q[i] - M.q[i]) * (air ? k1 : 1 - Math.exp(-dt * 20)); const e = M.q, H = rig.P[ix[s + 'Arm']], v = (a, b, c) => V().addScaledVector(F, a).addScaledVector(U_, b).addScaledVector(L, c * x);
+      const T_ = this.olho.clone().add(v(e[0], e[1] + D.sy[0], e[2])).addScaledVector(L, D.sx[0]), d = T_.clone().sub(H); let fr = 0; { const l = d.length(), c = V().copy(d).divideScalar(l).applyQuaternion(_a.copy(rig.G[ix.Spine2]).conjugate()); w *= smooth(-.60, -.22, c.z + .35 * Math.max(c.y, 0)); fr = smooth(.15, -.35, c.z); if (c.z < -.25) { c.z = -.25; d.copy(c.normalize().applyQuaternion(rig.G[ix.Spine2])).multiplyScalar(l); } } M.w += (w - M.w) * damp(w > M.w ? 5 : 7, dt); if (M.w < .004) continue; usa = true;
+      // braço de dois ossos, cotovelo para baixo e para fora
+      const E = rig.P[ix[s + 'ForeArm']], W = rig.P[ix[s + 'Hand']], l1 = E.distanceTo(H), l2 = W.distanceTo(E), mx = (l1 + l2) * .985; let l = d.length(); if (l > mx * .94) { const g = mx * .06; const n = mx * .94 + g * (1 - Math.exp(-(l - mx * .94) / g)); d.multiplyScalar(n / l); l = n; } const mn = Math.abs(l1 - l2) + .16; if (l < mn) { d.multiplyScalar(mn / l); l = mn; }
+      const dir = d.clone().divideScalar(l), a = (l1 * l1 + l * l - l2 * l2) / (2 * l), po = v(-.15, -1, .55).addScaledVector(V(0, 0, 1).applyQuaternion(rig.G[ix.Spine2]), 1.6 * fr); po.addScaledVector(dir, -po.dot(dir)).normalize(); const K2 = dir.clone().multiplyScalar(a).addScaledVector(po, Math.sqrt(Math.max(0, l1 * l1 - a * a))), d1 = K2.clone().normalize(), d2 = d.clone().sub(K2).normalize(), d0 = V(x, 0, 0), h0 = V(0, -x, 0), hn = V().crossVectors(d1, d2); if (hn.lengthSq() < 1e-4) hn.copy(L).multiplyScalar(x); hn.normalize(); const pal = v(e[6], e[7], e[8]).normalize(), ded = v(e[3], e[4], e[5]).normalize(); { const c = ded.angleTo(d2); if (c > 1.15) ded.lerp(d2, 1 - 1.15 / c).normalize(); }
+      const gA = between(d0, h0, d1, hn), gF = between(d0, h0, d2, hn).slerp(between(d0, V(0, -1, 0), d2, pal), .5), gH = between(d0, V(0, -1, 0), ded, pal), iA = ix[s + 'Arm'], iF = ix[s + 'ForeArm'], iH = ix[s + 'Hand'], G = rig.G, z = M.w * M.w * (3 - 2 * M.w); gA.copy(_b.copy(G[iA]).slerp(gA, z)); gF.copy(_b.copy(G[iF]).slerp(gF, z)); gH.copy(_b.copy(G[iH]).slerp(gH, z)); rig.cur[iA].copy(G[rig.B[iA].p]).invert().multiply(gA); rig.cur[iF].copy(gA).invert().multiply(gF); rig.cur[iH].copy(gF).invert().multiply(gH);
+    }
+    if (usa) rig.solve(root, Q);
+  }
   mix(pose, w) {
     if (w <= 0) return; const q = this.tgt, F = this.rig.isF; for (let i = 0; i < q.length; i++) if (!F[i]) { if (w >= 1) q[i].copy(pose[i]); else if (i === this.iB[0]) mistura(q[i], pose[i], w, 1); else if (i === this.iB[1]) mistura(q[i], pose[i], w, -1); else q[i].slerp(pose[i], w); }
     if (pose.hand) { const h = this.hT, k = Math.min(1, w); for (let i = 0; i < 40; i++) h[i] += (pose.hand[i] - h[i]) * k; }
@@ -125,8 +151,8 @@ export class Player {
     // ---- rumo, inclinação e rotação
     let bank = 0, theta = 0; const oy = this.yaw;
     if (air) {
-      const a = h > 1.2 ? Math.atan2(v.x, v.z) : cy, look = smooth(.5, 4, h); if (!cai) this.yaw += wrapPi((h > 1.2 ? cy + wrapPi(a - cy) * look : cy) - this.yaw) * damp(h > 1.2 ? 6 : (I.look ? 2.2 : .8), dt);
-      const dir = sp > .5 ? Math.acos(clamp(v.y / sp, -1, 1)) : 0, L = smooth(5, 34, h + Math.max(0, Math.abs(v.y) - 18)), slow = clamp(h / 12) * .34; theta = lerp(slow, dir, L * .96); if (this.braking > .02) theta = lerp(theta, -.30, clamp(this.braking * 1.5) * (1 - L * .35));
+      let a = h > 1.2 ? Math.atan2(v.x, v.z) : cy; const look = smooth(.5, 4, h); const tras = this.fp && h > 1.2 && Math.abs(wrapPi(a - cy)) > 1.75; if (this.fp) a = tras ? cy : cy + clamp(wrapPi(a - cy), -.75, .75); if (!cai) this.yaw += wrapPi((h > 1.2 ? cy + wrapPi(a - cy) * look : cy) - this.yaw) * damp(h > 1.2 ? (this.fp ? 9 : 6) : this.fp ? 5 : (I.look ? 2.2 : .8), dt);
+      const dir = sp > .5 ? Math.acos(clamp(v.y / sp, -1, 1)) : 0, L = smooth(5, 34, h + Math.max(0, Math.abs(v.y) - 18)), slow = clamp(h / 12) * .34; theta = lerp(slow, dir, L * .96); if (tras) theta = -.34 * smooth(3, 14, h); if (this.braking > .02) theta = lerp(theta, -.30, clamp(this.braking * 1.5) * (1 - L * .35));
       const yr = wrapPi(this.yaw - oy) / Math.max(dt, 1e-3); bank = clamp(-yr * lerp(.10, .85, clamp(sp / 45)), -1.15, 1.15) + clamp(I.mx, -1, 1) * .14 * clamp(sp / 10); if (cai) { theta = -1.42 + Math.sin(t * .9) * .10; bank = Math.sin(t * .7) * .16; }
     }
     const yr = wrapPi(this.yaw - oy) / Math.max(dt, 1e-3); this.yr += (yr - this.yr) * damp(7, dt);
@@ -145,7 +171,7 @@ export class Player {
       const A = rig.clips.walk, B = rig.clips.run, w = this.wWalk += (smooth(.15, .8, h) - this.wWalk) * damp(h > .5 ? 9 : 7, dt), rn = smooth(2.1, 3.8, h), str = lerp(A.stride * clamp((h / 1.45) ** .55, .6, 1.25), B.stride * clamp((h / 3.6) ** .6, .8, 1.6), rn);
       this.mix(P.stand, 1); if (w < .999) { // parado: pessoa real à espera, com mudança de peso
         ri = rig.sample(rig.clips.idle, t / rig.clips.idle.dur, this.sw).slice(); this.mix(this.sw, .92); const f = smooth(.15, .42, nz(t * .16, 9)); if (f > 0) { const r2 = rig.sample(rig.clips.wait, t / rig.clips.wait.dur, this.sw); this.mix(this.sw, f * .8); ri = ri.map((x, i) => lerp(x, r2[i], f * .8)); } for (const b of ['Neck', 'Head']) this.tgt[ix[b]].slerp(P.stand[ix[b]], .78); wI = 1 - w; }
-      const op = this.phase; if (w > .02) { this.phase = (this.phase + h * dt / str) % 1; if (w > .3 && (op < .5) !== (this.phase < .5)) this.ev('step', rn);
+      const op = this.phase; if (w > .02) { this.phase = (((this.phase + (this.fp && this.re < 0 ? -1 : 1) * h * dt / str) % 1) + 1) % 1; if (w > .3 && (op < .5) !== (this.phase < .5)) this.ev('step', rn);
         const ya = rig.sample(A, this.phase, this.sw).slice(); this.mix(this.sw, w); if (rn > 0) { const yb = rig.sample(B, this.phase, this.sw); this.mix(this.sw, w * rn); lift = yb[1] * 1.05 * rn; const H = mao('corrida'), T_ = this.hT; for (let i = 0; i < 40; i++) T_[i] += (H[i % 20] - T_[i]) * rn * w; } root.x += ya[0] * w * (1 - rn); this.runW = rn * w; } else { this.phase = .2; this.runW = 0; }
       if (ri) { root.x += ri[0] * wI * .92; root.z += ri[2] * wI * .92; }
       const c = this.takeT >= 0 ? smooth(0, .15, this.takeT) : 0; this.wKneel = 0; if (this.landT > 0) { const u = this.landT / this.landDur; if (this.hard) { this.wKneel = smooth(0, .45, u); this.mix(P.kneel, this.wKneel); } else this.mix(P.soft, smooth(0, .8, u) * .8 * (1 - w * .6)); } this.mix(P.crouch, c * .9); if (par) { this.mix(P.agarra, this.wK); if (this.salta) this.mix(P.crouch, Math.sin(Math.PI * clamp(this.salta.t)) * .85); } if (sen) { this.mix(P.crouch, Math.sin(Math.PI * clamp(this.sU)) * .8); this.mix(P.senta, this.wSen); wI = 0; }
@@ -203,6 +229,7 @@ export class Player {
       const want = -m - this.stand + Math.max(0, lift); this.lift = lerp(this.lift, want, damp(this.landT > this.landDur - .12 ? 22 : 40, dt)); root.y = this.lift; rig.solve(root, Q);
       this.planta(dt, h, cmp, root, Q);
     } else { this.lift *= Math.exp(-9 * dt); root.y += this.lift; rig.solve(root, Q); if (this.pes.some((p) => Math.abs(p.ox) + Math.abs(p.oz) + Math.abs(p.oy) > .002)) this.planta(dt, h, 0, root, Q, 1); }
+    if (this.fp > 0) this.primeira(dt, root, Q, cy, cp); else this.fD = null;
     // velocidade de cada mão ao longo da normal da palma, para o pulso e os dedos no quadro seguinte
     for (const [i, s] of ['Left', 'Right'].entries()) { const k = ix[s + 'Hand'], d = V().copy(rig.P[k]).sub(this.hp[i]).divideScalar(Math.max(dt, 1e-3)); this.hp[i].copy(rig.P[k]); const n = V(0, -1, 0).applyQuaternion(rig.G[k]); this.vp[i] += (clamp(-d.dot(n), -4, 4) - this.vp[i]) * damp(14, dt); }
     // ---- casaco e cabelo

@@ -4,12 +4,13 @@ import { CITY_FS, COMMON } from './glsl.js';
 import { block, PX, PZ } from './city.js';
 import { mobilia, temMobilia, CARROS, IT, CICLO, sinal } from './mobilia.js';
 import { M, geoCarro, geoBus, geoSemaforo, geoItem, geoToldo, geoLetreiro } from './ruageo.js';
-import { clamp, lerp, damp, smooth } from './util.js';
+import { clamp, lerp, damp, smooth } from './util.js'; import { luzPaineis } from './eletricaview.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), v4 = (...a) => new T.Vector4(...a);
 export const ruaU = { uLuz: { value: Array.from({ length: 8 }, () => v4()) }, uLuzC: { value: Array.from({ length: 8 }, () => v4()) } };
 // ---- letras: palavras inventadas, desenhadas ao arrancar. 4 colunas x 16 linhas
 const PAL = ['HOTEL', 'BAR', 'CINEMA', 'LUA', 'JAZZ', 'CAFÉ', 'NOITE', 'SONHO', 'TEATRO', 'DANÇA', '24 HORAS', 'DISCOS', 'MARÉ', 'AURORA', 'FLORES', 'LIVROS', 'ESTRELA', 'BILHAR', 'NUVEM', 'RÁDIO', 'ECO', 'ABERTO', 'GELADOS', 'VINIL', 'Padaria', 'Livraria', 'Florista', 'Relojoaria', 'Alfaiate', 'Óptica', 'Farmácia', 'Mercearia', 'Papelaria', 'Chapelaria', 'Casa de Chá', 'Sapataria', '7 Miradouro', '12 Cais Norte', '3 Jardim Alto', '21 Lua Nova', '5 Estação', '9 Colina', '15 Ribeira', '30 Fim do Dia', 'Av. da Aurora', 'Av. do Vento', 'Av. das Nuvens', 'Av. do Silêncio', 'Av. da Maré', 'Av. do Norte', 'Av. das Luzes', 'Av. do Voo', 'Rua do Sono', 'Rua da Lua', 'Rua do Eco', 'Rua da Névoa', 'Rua dos Pombos', 'Rua da Chuva', 'Rua do Relógio', 'Rua sem Fim', 'TÁXI'];
-function letras() {
+let _letras = null; export const letras = () => (_letras ||= fazLetras());
+function fazLetras() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), t = new T.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; const faz = () => { x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 1024); x.globalCompositeOperation = 'lighter'; x.textAlign = 'center'; x.textBaseline = 'middle'; PAL.forEach((p, i) => { const cx = (i & 3) * 256 + 128, cy = (i >> 2) * 64 + 35; let s = 50; x.font = `600 ${s}px Josefin, sans-serif`; const w = x.measureText(p).width; if (w > 226) s *= 226 / w; x.font = `600 ${s}px Josefin, sans-serif`; x.save(); x.beginPath(); x.rect(cx - 128, cy - 35, 256, 64); x.clip(); x.fillStyle = '#f00'; x.shadowColor = 'transparent'; x.fillText(p, cx, cy); x.shadowColor = 'rgb(0,255,0)'; x.shadowBlur = 11; x.shadowOffsetX = 3000; x.fillStyle = '#0f0'; x.fillText(p, cx - 3000, cy); x.fillText(p, cx - 3000, cy); x.restore(); }); t.needsUpdate = true; }; faz(); document.fonts?.load?.('600 40px Josefin').then(faz, () => {}); return t;
 }
 const SINAL = /* glsl */`int sinal(float fase, float eixo){ float u=mod(uTime+fase,${CICLO}.); return eixo>.5?(u>=14.&&u<22.5?2:u>=22.5&&u<24.7?1:0):u<11.?2:u<13.2?1:0; }
@@ -102,6 +103,7 @@ export class Rua {
     const org = this.org, cx = Math.floor(p.x / PX), cz = Math.floor(p.z / PZ), B = []; let novos = this.cx > 1e8 ? 99 : 3; this.falta = false; for (let r = 0; r < 5; r++) for (let a = -4; a < 5; a++) for (let b = -5; b < 6; b++) { if (Math.max(Math.abs(a), Math.abs(b) - 1) !== r && !(r === 0 && a === 0 && Math.abs(b) < 2)) continue; if (Math.max(Math.abs(a) - 1, 0) * PX > 400 || Math.max(Math.abs(b) - 1, 0) * PZ > 400) continue; const x = cx + a, z = cz + b; if (!temMobilia(x, z) && novos-- <= 0) { this.falta = true; continue; } B.push(mobilia(x, z, block(x, z))); }
     this.bl = [...new Set(B)]; const todas = this.todas; for (const m of todas) m.k = 0; this.slot = new Map(); this.L.length = 0; this.vents = []; this.tolP = []; const yy = Math.max(0, p.y - 6) ** 2, d2 = (x, z) => (x - p.x) ** 2 + (z - p.z) ** 2 + yy, X = (x) => x - org.x, Z = (z) => z - org.z, som = (x, z, yaw, hw, hd, s, k, y = 0) => this.mO.poe([X(x), Z(z), yaw, k], [hw, hd, s, y]);
     for (const b of this.bl) {
+      if (d2(b.x + PX / 2, b.z + PZ / 2) < 24000) luzPaineis(block(Math.round(b.x / PX), Math.round(b.z / PZ)), this.L, p);
       for (const c of b.car) { const d = d2(c.x, c.z), C = CARROS[c.t]; if (d > 390 * 390) continue; let k = d < 40 * 40 ? 0 : 1, m = this.mC[c.t][k], i = m.poe([X(c.x), 0, Z(c.z), c.yaw], [c.s, c.t, 0, 0], [0, 0, 0, 0]); if (i < 0 && !k) { m = this.mC[c.t][k = 1]; i = m.poe([X(c.x), 0, Z(c.z), c.yaw], [c.s, c.t, 0, 0], [0, 0, 0, 0]); } if (i >= 0) this.slot.set(c.id, [m, i, c]); if (d < 210 * 210) som(c.x, c.z, c.yaw, C.hw, C.L / 2, .34, .80); }
       for (const q of b.it) { const d = d2(q.x, q.z); if (d > (q.t === IT.ABRIGO || q.t === IT.QUIOSQUE ? 32400 : q.t === IT.ESPLANADA || q.t === IT.BICIS ? 5600 : 8100)) continue; this.mI[q.t].poe([X(q.x), 0, Z(q.z), q.yaw], [q.s, 0, 0, 0]); if (d < 4900) { const h = { 0: [.22, .22], 1: [.13, .13], 2: [.88, .24], 3: [1.0, .3], 5: [.24, .22], 6: [.70, .20], 7: [.52, .52], 8: [2.1, .8], 9: [1.45, 1.05], 10: [.30, .75] }[q.t]; if (h) som(q.x, q.z, q.yaw, h[0], h[1], .22, q.t === 8 || q.t === 10 ? .42 : .62); } }
       for (const q of b.tol) { const d = d2(q.x, q.z); if (d > 250 * 250) continue; const v = this.vivos.get(q.id), i = this.mT.poe([X(q.x), q.y, Z(q.z), q.yaw], [q.w, q.s, v?.y || 0, v?.u || 0]); if (i >= 0) { this.slot.set(q.id, [this.mT, i, q]); if (d < 900) this.tolP.push(q); if (d < 3600) som(q.x + q.nx * .8, q.z + q.nz * .8, q.yaw, q.w / 2, .75, .7, .30); } }
@@ -112,6 +114,7 @@ export class Rua {
     }
     this.sujo = true; this.cx = p.x; this.cy = p.y; this.cz = p.z; this.oxz = org.x + ',' + org.z;
   }
+  limpa() { this.cx = 1e9; this.oxz = ''; this.vivos.clear(); this.top = []; }
   // ---- acontecimentos vindos do corpo
   carroEm(x, z, y, m = .12) { for (const b of this.bl) { if (Math.abs(b.x + PX / 2 - x) > PX || Math.abs(b.z + PZ / 2 - z) > PZ) continue; for (const c of b.car) { const C = CARROS[c.t], dx = x - c.x, dz = z - c.z, co = Math.cos(c.yaw), s = Math.sin(c.yaw), lx = dx * co - dz * s, lz = dx * s + dz * co; if (Math.abs(lx) < C.hw + m && Math.abs(lz) < C.L / 2 + m && y > C.belt - .35 && y < C.top + .5) return [c, lx, lz]; } } return null; }
   mexe(c) { let v = this.vivos.get(c.id); if (!v) this.vivos.set(c.id, v = { c, y: 0, vy: 0, p: 0, vp: 0, r: 0, vr: 0, al: 0, u: 0 }); return v; }
@@ -135,7 +138,7 @@ export class Rua {
   }
   /** as oito luzes de rua mais próximas, para os reflexos no chão e na chapa */
   luz(p, org) {
-    if ((this.lT -= 1) < 0) { this.lT = 4; for (const l of this.L) { const d = Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z); l.f1 = l.k * smooth(78, 46, d) * (this.noite ?? 1); l.w = l.f1 / (d * d + 60); } this.top = this.L.filter((l) => l.w > 0).sort((a, b) => b.w - a.w).slice(0, 9); for (const a of this.vivos.values()) if (a.al > 0) { this.top.unshift({ x: a.c.x + Math.sin(a.c.yaw) * 2.3, y: .6, z: a.c.z + Math.cos(a.c.yaw) * 2.3, h: .02, f1: 1.1, w: 1, a, c: [1, .42, .05] }); break; } }
+    if ((this.lT -= 1) < 0) { this.lT = 4; for (const l of this.L) { const d = Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z); l.f1 = l.k * (l.k > 3 ? smooth(105, 60, d) : smooth(78, 46, d)) * (this.noite ?? 1); l.w = l.f1 / (d * d + 60); } this.top = this.L.filter((l) => l.w > 0).sort((a, b) => b.w - a.w).slice(0, 9); for (const a of this.vivos.values()) if (a.al > 0) { this.top.unshift({ x: a.c.x + Math.sin(a.c.yaw) * 2.3, y: .6, z: a.c.z + Math.cos(a.c.yaw) * 2.3, h: .02, f1: 1.1, w: 1, a, c: [1, .42, .05] }); break; } }
     const T9 = this.top || [], w9 = T9.length > 8 ? T9[8].w : 0; for (let i = 0; i < 8; i++) { const l = T9[i], A = ruaU.uLuz.value[i], C = ruaU.uLuzC.value[i]; if (!l) { A.w = 0; continue; } const c = l.sem ? LENTE[sinal(this.t, l.f, l.e)] : l.c, on = l.a ? l.a.on : 1; A.set(l.x - org.x, l.y, l.z - org.z, Math.max(1e-4, l.f1 * on * clamp((l.w - w9) / l.w * 3))); C.set(c[0], c[1], c[2], l.h); }
   }
 }

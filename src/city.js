@@ -1,6 +1,6 @@
 // Gerador procedural da cidade: quarteirões determinísticos por coordenada, infinitos em todas as direções.
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
-import { mobilia } from './mobilia.js';
+import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -139,10 +139,15 @@ export function makeBlock(ix, iz) {
 }
 
 // ---- colisões: campo de distância à volta de um ponto
-const cache = new Map(); let stamp = 0;
+const cache = new Map(), raiz = new Map(); let stamp = 0;
+export let modo = 0; // 0: a cidade de sempre; 1: elétrica
+export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; limpaMobilia(); return true; }
+const K = () => ({ S, PX, PZ, AV, ST, downtown });
+function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()); return { ix, iz, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 export function block(ix, iz) {
   const k = ix + ',' + iz; let b = cache.get(k);
-  if (!b) { b = makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
+  if (!b) { b = modo ? eletrica(ix, iz) : makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
   b.used = stamp++; return b;
 }
 const viz = new Map(); let near = [], nk = '';
