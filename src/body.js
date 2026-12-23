@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { COMMON } from './glsl.js';
 import bin from '../assets/char.bin'; import tOutfit from '../assets/outfit.jpg'; import tOutN from '../assets/outfit_n.jpg'; import tShoes from '../assets/shoes.jpg'; import tSkin from '../assets/skin.webp'; import tHair from '../assets/hair.webp'; import tLash from '../assets/lashes.webp'; import tEyes from '../assets/eyes.png'; import tBrows from '../assets/brows.webp';
-import { parse, Rig } from './rig.js'; import { Coat } from './cloth.js'; import { U } from './moods.js';
+import { parse, Rig } from './rig.js'; import { punhos } from './punho.js';
+import { Coat } from './cloth.js'; import { U } from './moods.js';
 const VS = /* glsl */`${COMMON}
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec3 position, normal; in vec2 uv; out vec3 vP, vN; out vec2 vU; flat out int vK; out vec3 vL; out float vX; out vec3 vT;
 uniform vec4 uHairW; uniform vec3 uFP; out float vH; uniform float uBlink; uniform vec4 uGaze; uniform vec3 uEye[2];
@@ -54,7 +55,9 @@ void main(){ vec4 p=vec4(position,1.); vec3 n=normal; vH=0.; vL=position; vX=0.;
 #ifdef PART
  if(aPart>1.5) w.xyz+=normalize(w.xyz-uCam)*.085*smoothstep(.40,.56,position.y);
 #endif
- vP=w.xyz; vN=n; vU=uv; gl_Position=projectionMatrix*viewMatrix*w; }`;
+ vP=w.xyz; vN=n; vU=uv; gl_Position=projectionMatrix*viewMatrix*w;
+ // vista de dentro: a câmara só desenha a partir de 12 cm e a manga passa mais perto do que isso. Abaixo de 16 cm a profundidade é comprimida, para o corpo nunca ser cortado
+ if(uFP.x>.5&&gl_Position.w<.16) gl_Position.z=-.4483*gl_Position.w-.00828; }`;
 const FS = /* glsl */`${COMMON}
 in vec3 vP, vN, vL, vT; in vec2 vU; in float vX, vH; uniform vec3 uFP; uniform vec3 uHairC, uWinA, uCityGlow; uniform vec4 uWin; uniform float uPreto;
 #define PRETO (uPreto>.5)
@@ -141,7 +144,7 @@ export async function makeBody() {
     const rad = new Float32Array(n); for (let i = 0; i < n; i++) { const x = rp[i * 3], z = rp[i * 3 + 2] - r.cz, l = Math.hypot(x, z); let m = l; for (let k = 0; k < pt.length; k++) { if (pt[k] > .5) continue; const y = op[k * 3 + 1]; if (y < 1.0 || y > 1.085) continue; const a = op[k * 3], b = op[k * 3 + 2] - r.cz, q = Math.hypot(a, b); if ((a * x + b * z) / (q * l) > .994 && q < l + .05) m = Math.max(m, q); } rad[i] = m / l; }
     for (let j = 0; j < R; j++) for (let i = 0; i < n; i++) { const f = (rad[Math.max(0, i - 1)] + rad[i] * 2 + rad[Math.min(n - 1, i + 1)]) / 4, x = rp[i * 3] * f, z = (rp[i * 3 + 2] - r.cz) * f, l = Math.hypot(x, z), g = 1 + D[j] / l; P.push(x * g, 1.035 + H[j], z * g + r.cz); for (let k = 0; k < 4; k++) { S0.push(si[i * 4 + k]); W0.push(sw[i * 4 + k]); } UV.push(i / (n - 1), j / (R - 1)); if (j < R - 1 && i < n - 1) { const a = j * n + i, c = a + n; ix.push(a, a + 1, c, a + 1, c + 1, c); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setAttribute('aSI', new T.Float32BufferAttribute(S0, 4)); g.setAttribute('aSW', new T.Float32BufferAttribute(W0, 4)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-  const M = data.meshes; const MO = data.mb.toFixed(4); add(geo(M.skin), mk(0, sk, 0, { ...S, EXTRA: 1, MORPH: MO })); add(geo(M.outfit), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(geo(M.fill), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(geo(M.shoes), mk(2, sh, 0, S)); const hg = geo(M.hair); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1 }, T.DoubleSide)); const lg = geo(M.lashes); add(belt(), mk(6, white, 0, { SKIN: 1 }, T.DoubleSide)); add(geo(M.eyes), mk(4, e, 0, S));  add(coat.geo, mk(5, white, 0, {}, T.DoubleSide)); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1, PONTAS: 1 }, T.DoubleSide), 1); add(lg, mk(3, ls, 0, { ...S, FIO: 1, MORPH: MO, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1); add(geo(M.brows), mk(3, bw, 0, { ...S, FIO: 1, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1);
+  const M = data.meshes, pun = punhos(rig, data); const MO = data.mb.toFixed(4); add(geo(M.skin), mk(0, sk, 0, { ...S, EXTRA: 1, MORPH: MO })); add(geo(M.outfit), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(geo(M.fill), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(pun, mk(1, o, on, S, T.DoubleSide)); add(geo(M.shoes), mk(2, sh, 0, S)); const hg = geo(M.hair); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1 }, T.DoubleSide)); const lg = geo(M.lashes); add(belt(), mk(6, white, 0, { SKIN: 1 }, T.DoubleSide)); add(geo(M.eyes), mk(4, e, 0, S));  add(coat.geo, mk(5, white, 0, {}, T.DoubleSide)); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1, PONTAS: 1 }, T.DoubleSide), 1); add(lg, mk(3, ls, 0, { ...S, FIO: 1, MORPH: MO, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1); add(geo(M.brows), mk(3, bw, 0, { ...S, FIO: 1, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1);
   const longo = new Coat(rig, data, .74, .70, 5, .08), abas = [meshes.find((m) => m.geometry === coat.geo), add(longo.geo, mk(5, white, 0, {}, T.DoubleSide))], oc = add(geo(M.oculos), mk(7, white, 0, { ...S, EXTRA: 1 }, T.DoubleSide));
   /** 0: sobretudo amarelo; 1: preto mate, por fora e por dentro, duas abas atrás e óculos angulares */
   const vestir = (i) => { const p = i === 1; face.uPreto.value = p ? 1 : 0; face.uHairC.value.set(...(p ? [.026, .020, .017] : [.050, .034, .024])); face.assenta = 1; abas[0].visible = !p; abas[1].visible = p; oc.visible = p; const c = p ? longo : coat; c.first = true; return c; }; vestir(0);
