@@ -59,8 +59,9 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 
 - `src/render.js`: a reconstrução temporal (`TAAU_FS`), os níveis de resolução (`escala`) e a preparação dos shaders (`aquece`)
 - `src/main.js`: `Q` (qualidades) e `NV` (níveis que o Auto percorre: pontos desenhados e tamanho da imagem reconstruída, em fração do ecrã)
-- `src/teste.js`: o teste da Pausa
-- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento`, `referencias`, `chamadas` (ordens WebGL por imagem), `perfil` (processador por função) e `auto` (o Auto com relógios simulados)
+- `src/visao.js`: o que se vê: pirâmide da câmara e um mapa de profundidade de 96×60, feito no processador com os prédios grandes. `CityView.ve` escolhe os quarteirões em cada imagem; carros, pontes, comboios e interiores perguntam a `escondida`
+- `src/teste.js`: o teste da Pausa. Tira cada parte à vez e compara com a imagem completa, medida logo antes e logo depois
+- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento`, `referencias`, `chamadas` (ordens WebGL por imagem), `perfil` (processador por função), `auto` (o Auto com relógios simulados), `comparar` (duas versões, as mesmas vistas, ponto por ponto) e `tapado` (em voo, cada imagem com e sem o mapa de prédios)
 
 Regras para mexer no motor:
 
@@ -70,7 +71,8 @@ Regras para mexer no motor:
 4. Comparar imagens paradas e em movimento com a versão anterior. Rastos só se veem em movimento.
 5. O que se mexe sem deixar profundidade (chuva, neve, riscos de vento) vai para `P.fx`, fora da reconstrução.
 6. Cada alvo limpa-se antes de se pintar por cima: nas placas gráficas por blocos, como a do iPad, isso evita ler da memória a imagem antiga. `chamadas` tem de dar `passagensSemLimpar: 0`.
-7. O que manda são os números do iPad. Aqui a cidade parece pesar três quartos do tempo; o primeiro teste num iPad mini, ainda com muito ruído, apontou antes para um custo fixo, igual em qualquer cidade.
+7. O que manda são os números do iPad. O segundo teste num iPad mini mostrou que desenhar mais ou menos pontos quase não conta: pesam a geometria e as ordens de desenho da cidade (6 a 8 ms) e os passos à resolução do ecrã (3 a 5 ms).
+8. Uma peça que saia da caixa do seu quarteirão (`cobre`) desaparece cedo demais. Ao mexer na geometria dos prédios, correr `tapado`: só pode dar pontos isolados, que são luzes distantes a passar por frestas da malha e que assim deixam de se ver.
 
 ## Onde mexer
 

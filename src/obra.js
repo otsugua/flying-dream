@@ -1,4 +1,5 @@
 // Desenho do rio, das pontes e do metro: materiais, água, esteira de quem voa rente e lotes de peças repetidas
+import { escondida } from './visao.js';
 import * as T from 'three';
 import { CITY_FS, COMMON } from './glsl.js'; import { VS, FS, letras } from './rua.js'; import { rng, clamp } from './util.js';
 import { VIA } from './rio.js';
@@ -65,7 +66,7 @@ export class Lote {
   }
   limpa() { this.k = 0; }
   poe(a, b, c, d, e, f, g, h) { if (this.k >= this.n) return; const D = this.D, i = this.k++ * 8; D[i] = a; D[i + 1] = b; D[i + 2] = c; D[i + 3] = d; D[i + 4] = e; D[i + 5] = f; D[i + 6] = g; D[i + 7] = h; }
-  ve(F, c) { const D = this.D, A = this.at[0].array, B = this.at[1].array; let j = 0; for (let i = 0; i < this.k; i++) { const o = i * 8, x = D[o] + this.cx, y = D[o + 1] + this.cy, z = D[o + 2] + this.cz; let v = this.longe > 1e8 || (x - c.x) ** 2 + (z - c.z) ** 2 < this.longe ** 2; for (let q = 0; q < 5 && v; q++) v = F[q].normal.x * x + F[q].normal.y * y + F[q].normal.z * z + F[q].constant > -this.raio; if (!v) continue; for (let q = 0; q < 4; q++) { A[j * 4 + q] = D[o + q]; B[j * 4 + q] = D[o + 4 + q]; } j++; }
+  ve(F, c) { const D = this.D, A = this.at[0].array, B = this.at[1].array; let j = 0; for (let i = 0; i < this.k; i++) { const o = i * 8, x = D[o] + this.cx, y = D[o + 1] + this.cy, z = D[o + 2] + this.cz; let v = this.longe > 1e8 || (x - c.x) ** 2 + (z - c.z) ** 2 < this.longe ** 2; for (let q = 0; q < 5 && v; q++) v = F[q].normal.x * x + F[q].normal.y * y + F[q].normal.z * z + F[q].constant > -this.raio; if (!v || escondida(x, y, z, this.raio)) continue; for (let q = 0; q < 4; q++) { A[j * 4 + q] = D[o + q]; B[j * 4 + q] = D[o + 4 + q]; } j++; }
     this.m.geometry.instanceCount = j; this.m.visible = j > 0; if (j) for (const a of this.at) { a.clearUpdateRanges(); a.addUpdateRange(0, j * 4); a.needsUpdate = true; } }
 }
 // ---- água

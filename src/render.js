@@ -180,7 +180,7 @@ export class Pipeline {
   /** tamanho da imagem reconstruída, em fração do ecrã. A história continua: lê-se a do tamanho anterior na primeira imagem */
   poeSaida(o) {
     const w = Math.max(2, Math.round(this.ow * o)), h = Math.max(2, Math.round(this.oh * o)), k = w + 'x' + h; this.saida = o; let n = this.saidas.get(k);
-    if (!n) { const L = [], bl = [], bu = []; n = { L, rtT: [this.alvo(w, h, L), this.alvo(w, h, L)], bl, bu, rtR: this.alvo(w >> 3, h >> 3, L) }; let a = w >> 1, b = h >> 1; for (let i = 0; i < 6; i++) { bl.push(this.alvo(a, b, L)); if (i < 5) bu.push(this.alvo(a, b, L)); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); } this.saidas.set(k, n); if (this.saidas.size > 2) { const [v, x] = [...this.saidas].find(([, x]) => x !== n && !x.rtT.includes(this.hist)); for (const t of x.L) t.dispose(); this.saidas.delete(v); } }
+    if (!n) { const L = [], bl = [], bu = []; n = { L, rtT: [this.alvo(w, h, L), this.alvo(w, h, L)], bl, bu, rtR: this.alvo(w >> 3, h >> 3, L) }; let a = w >> 2, b = h >> 2; for (let i = 0; i < 5; i++) { bl.push(this.alvo(a, b, L)); if (i < 4) bu.push(this.alvo(a, b, L)); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); } this.saidas.set(k, n); if (this.saidas.size > 2) { const [v, x] = [...this.saidas].find(([, x]) => x !== n && !x.rtT.includes(this.hist)); for (const t of x.L) t.dispose(); this.saidas.delete(v); } }
     if (this.rtT === n.rtT) return; this.rtT = n.rtT; this.bl = n.bl; this.bu = n.bu; this.rtR = n.rtR; this.hist ||= n.rtT[0]; this.mTemp.uniforms.uOut.value.set(w, h); this.mFinal.uniforms.uNitidez.value = o < .99 ? .34 : .22;
   }
   /** s: pontos desenhados, em fração do ecrã; o: tamanho reconstruído. Cada nível guarda as suas imagens, por isso voltar a um já usado não custa nada */
@@ -216,6 +216,7 @@ export class Pipeline {
     this.frame.value = (this.frame.value + 1) % 4096; const e = c.matrixWorld.elements; this.lightU.uRight.value.set(e[0], e[1], e[2]); this.lightU.uUp.value.set(e[4], e[5], e[6]); this.lightU.uPx.value = this.mComp.uniforms.uPix.value = 2 * Math.tan(c.fov * Math.PI / 360) / this.ph;
     this.mCloud.uniforms.uSteps.value.x = Math.round(this.quality.steps * (1 - .25 * U.uCyber.value.x)); this.antes?.();
     R.setRenderTarget(this.rtS); R.setClearColor(0, 1); R.clear(true, true, false); R.render(this.scene, c); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
+    { const gl = R.getContext(); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // ninguém volta a ler esta profundidade: não gastar memória a guardá-la
     this.tS.value = this.rtS.texture; this.pass(this.mCloud, this.rtC);
     const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; const D = this._d ||= new T.Vector3(); D.copy(c.position).sub(this.prevCam); if (shift) D.add(shift); const novo = this.novo || D.lengthSq() > 1e4; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(D); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;
     this.pass(this.mTaa, this.rtH[1]); this.rtH.reverse(); this.tC.value = this.rtH[0].texture;
@@ -226,8 +227,9 @@ export class Pipeline {
       this.pass(this.mTemp, this.rtT[1]); this.rtT.reverse(); this.hist = this.rtT[0]; this.novo = false; this.prevVP.copy(vpN); this.prevCam.copy(c.position); }
     // chuva, neve e riscos: por cima, sem se juntarem entre imagens
     const temF = this.fx.children.some((q) => q.visible); if (temF) { R.setRenderTarget(this.rtF); R.setClearColor(0, 0); R.clear(true, false, false); R.render(this.fx, c); }
-    let src = this.rtT[0]; for (let i = 0; i < 6; i++) { const m = this.mDown.uniforms; m.tSrc.value = src.texture; m.uTx.value.set(1 / src.width, 1 / src.height); m.uFirst.value = i ? 0 : 1; this.pass(this.mDown, this.bl[i]); src = this.bl[i]; }
-    let up = this.bl[5]; for (let i = 4; i >= 0; i--) { const m = this.mUp.uniforms; m.tSrc.value = up.texture; m.tBase.value = this.bl[i].texture; m.uTx.value.set(1 / up.width, 1 / up.height); m.uK.value = .62; this.pass(this.mUp, this.bu[i]); up = this.bu[i]; }
+    // brilho: começa logo num quarto da resolução (cada leitura junta 2x2 pontos, por isso não salta nenhum)
+    let src = this.rtT[0]; for (let i = 0; i < 5; i++) { const m = this.mDown.uniforms, e = i ? 1 : 2; m.tSrc.value = src.texture; m.uTx.value.set(e / src.width, e / src.height); m.uFirst.value = i ? 0 : 1; this.pass(this.mDown, this.bl[i]); src = this.bl[i]; }
+    let up = this.bl[4]; for (let i = 3; i >= 0; i--) { const m = this.mUp.uniforms; m.tSrc.value = up.texture; m.tBase.value = this.bl[i].texture; m.uTx.value.set(1 / up.width, 1 / up.height); m.uK.value = i ? .62 : .385; this.pass(this.mUp, this.bu[i]); up = this.bu[i]; }
     const s = U.uSunDir.value.clone().applyMatrix4(vp), z = -(U.uSunDir.value.dot(new T.Vector3(e[8], e[9], e[10]))); const sp = this.mRays.uniforms.uSp.value; if (z > .05) { const q = new T.Vector4(U.uSunDir.value.x, U.uSunDir.value.y, U.uSunDir.value.z, 0).applyMatrix4(vp); sp.set(q.x / q.w * .5 + .5, q.y / q.w * .5 + .5, Math.min(1, (z - .05) * 2)); } else sp.set(.5, .5, 0); void s;
     this.mRays.uniforms.tSrc.value = this.rtHdr.texture; this.pass(this.mRays, this.rtR);
     const f = this.mFinal.uniforms; f.tHdr.value = this.rtT[0].texture; f.uTemF.value = temF ? 1 : 0; f.tFx.value = this.rtF.texture; f.tBloom.value = this.bu[0].texture; f.tRays.value = this.rtR.texture; f.uSpeed.value = this.speed; f.uFade.value = this.fade; f.uAspect.value = this.ow / this.oh; this.pass(this.mFinal, null);
