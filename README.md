@@ -32,6 +32,8 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 **Fachadas:** voa contra uma parede sem acelerar e corres por ela. Parado, ficas agarrado; Subir salta, Descer larga.
 
+**A rua reage:** um carro abana e dá sinal se pousares nele, os toldos fazem-te saltar, o vapor abre-se à tua passagem e os néons e semáforos refletem-se no chão molhado.
+
 **A cidade reage:** papéis e folhas levantam-se, os pombos fogem (ou acompanham-te, se voares com calma), os cordões de luzes e as bandeiras balançam, as poças ondulam e os vidros tremem.
 
 **Meteorologia:** limpo, nublado, nevoeiro, chuva, tempestade e neve, em qualquer ambiente. Em "Vai mudando" (o que vem de origem) o tempo muda sozinho. A chuva molha as ruas e as fachadas; a neve acumula-se, guarda pegadas e derrete. Com "Reduzir movimento" ligado no iPad, os clarões são mais fracos.
@@ -42,10 +44,11 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 
 - `src/tempo.js`: meteorologia (`TEMPOS`: nuvens, escuridão, chuva, neve, nevoeiro, trovoada e vento de cada tempo)
 - `src/texturas.js`: os 12 materiais (betão, tijolo, pedra, metal, asfalto...), gerados ao arrancar
+- `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto com forro âmbar e óculos escuros; escolhe-se em Pausa, Roupa)
+- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto, por fora e por dentro, com bainha debruada a cinzento e óculos escuros; escolhe-se em Pausa, Roupa)
 - `src/main.js`: câmara e ciclo do jogo
 - `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu

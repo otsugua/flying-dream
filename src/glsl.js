@@ -108,6 +108,8 @@ vec4 room(ivec2 id, int s, float seed){ // rgb emissão, a = acesa
   vec3 col=c<.5?uWinA:c<.86?uWinB:uWinC; if(h.z>.8) col=uWinB; else if(h.z<.1) col=uWinA; 
   return vec4(col*k*on,on);
 }
+uniform vec4 uLuz[8], uLuzC[8]; // néons, semáforos e piscas: posição+força, cor+meia altura
+void luzes(vec3 P, vec3 N, vec3 R, float ru, out vec3 dif, out vec3 esp){ dif=esp=vec3(0.); for(int i=0;i<8;i++){ float k=uLuz[i].w; if(k<=0.) break; vec3 q=uLuz[i].xyz-P; float d2=dot(q,q); dif+=uLuzC[i].rgb*k*max(dot(N,q)/sqrt(d2)+.15,0.)*2.1/(d2+2.5); float t=max(dot(q.xz,R.xz),0.)/max(dot(R.xz,R.xz),.002); vec3 x=R*t-q; float dy=max(abs(x.y)-uLuzC[i].w,0.); float s=.05+ru*.5+t*t*(.0008+ru*.010); esp+=uLuzC[i].rgb*k*exp(-dot(x.xz,x.xz)/s-dy*dy/(s*6.+.5))*1.6; } }
 vec3 skyRefl(vec3 r){ // reflexo: céu + silhueta vaga da cidade
   vec3 c=hazeColor(normalize(vec3(r.x,abs(r.y)+.02,r.z)));
   float az=atan(r.x,r.z)*9.; float h=.05+.30*n2(vec2(az*1.7,5.3)); float sk=smoothstep(h+.10,h-.08,r.y); 
@@ -258,6 +260,7 @@ void main(){
   vec3 on=wet>.01&&dist<60.?ondas(p,f)*wet:vec3(0.); if(uTempo.x>.01&&dist<34.) on+=vec3(gotas(p),0.).xzy*wet*1.5*smoothstep(.09,.02,f); vec3 R=reflect(V,normalize(N+vec3(ta.x,0.,ta.y)*mix(.16,.035,wet)*(1.-kn)+on*.30)); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
   col+=skyRefl(R)*fr*(.25+.75*wet)*(1.-kn*.9); 
   { // reflexo molhado dos candeeiros
+    if(dist<85.&&uLuz[0].w>0.){ vec3 dl, sl; luzes(vP,Ng,normalize(R+vec3(ta.y,0.,ta.x)*(.10+.10*wet)+vec3(tc.x,0.,tc.y)*.06),mix(.30,.03,wet),dl,sl); col+=alb*dl*1.5+sl*(wet*wet*.9+.03)*(1.-kn)*(fr*2.0+.05)*(.45+.75*ta.z)*smoothstep(85.,60.,dist); }
     float rl=0.; vec3 q=vP+R*(7.6/max(R.y,.05)); rl=exp(-pow(abs(mod(q.z,32.)-16.)*.55,2.))*exp(-pow((abs(mod(q.x+64.,128.)-64.)-9.6)*.8,2.)); col+=uLampCol*rl*(wet*.9+.12)*(1.-kn)*fr*6.; }
   o=vec4(col*uTint,packD(dist));
 }

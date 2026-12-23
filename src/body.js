@@ -71,7 +71,7 @@ void main(){
   { float g=texture(uMap,vU).g; vec3 nm=texture(uNrm,vU).xyz*2.-1.; if(back) N=-N; N=bump(N,nm,PRETO?.85:1.1); float d=pow(g,2.2)*2.2;
     if(vK==0){ alb=uCoat*clamp(d*1.15,.18,1.7); if(back){ alb*=.32; } } else if(vK==1){ alb=vec3(.56,.52,.45)*clamp(.35+d*.55,.2,1.2); if((abs(vL.x)>.10||vL.z<.05)&&vL.y<1.41){ alb=uCoat*.9; rim=.3; } } else { rim=.45; alb=vec3(.045,.050,.066)*clamp(.4+d*.9,.3,2.); } 
     float wv=n2(vU*vec2(900.,900.)); alb*=.88+.24*wv; if(vK<2){ float ap=smoothstep(.15,.05,length(vec2((abs(vL.x)-.19)*.8,vL.y-1.31))); rim*=1.-.95*ap; ao*=1.-.4*ap; }
-    if(PRETO){ if(vK==0){ alb=back?uCoat*.48:vec3(.0135,.0135,.0155)*clamp(.45+d*.5,.35,1.5); couro=back?0.:.42; rough=.60; } else if(vK==1){ bool fora=(abs(vL.x)>.10||vL.z<.05)&&vL.y<1.41; alb=vec3(.0085,.0085,.0095)*(.7+.6*wv); rim=fora?.2:.45; rough=.85; } else { alb=vec3(.0105,.0105,.0125)*clamp(.5+d*.5,.4,1.4); rim=.55; rough=.75; couro=.18; } } }
+    if(PRETO){ if(vK==0){ alb=back?vec3(.0165,.0165,.0190)*(.8+.3*wv):vec3(.0135,.0135,.0155)*clamp(.45+d*.5,.35,1.5); couro=back?0.:.42; rough=.60; if(back) rim*=.10; } else if(vK==1){ bool fora=(abs(vL.x)>.10||vL.z<.05)&&vL.y<1.41; alb=vec3(.0085,.0085,.0095)*(.7+.6*wv); rim=fora?.2:.45; rough=.85; } else { alb=vec3(.0105,.0105,.0125)*clamp(.5+d*.5,.4,1.4); rim=.55; rough=.75; couro=.18; } } }
 #elif KIND==2
   { alb=pow(texture(uMap,vU).rgb,vec3(2.2))*.62; rough=.4; if(PRETO){ alb=vec3(.010)+dot(alb,vec3(.33))*.06; rough=.30; couro=.8; } }
 #elif KIND==3
@@ -97,12 +97,12 @@ void main(){
 #else
   { if(back) N=-N; float wv=n2(vU*vec2(620.,380.)); float c=vU.x*36.; alb=uCoat*1.42*(.80+.3*wv)*mix(.86,1.,n2(vU*vec2(14.,3.))); 
     float hem=smoothstep(.985,.975,vU.y)*smoothstep(.0,.012,vU.x)*smoothstep(1.,.988,vU.x); alb*=mix(.72,1.,hem); alb*=mix(.62,1.,smoothstep(.005,.022,vU.y)); if(back) alb*=.30; ao=back?.55:1.;
-    if(PRETO){ alb=back?uCoat*.66*(.8+.3*wv)*mix(.5,1.,hem):vec3(.0135,.0135,.0155)*(.8+.3*wv)*mix(.6,1.,hem); rough=.60; couro=back?0.:.42; } }
+    if(PRETO){ alb=back?vec3(.0175,.0175,.0205)*(.72+.45*step(.5,fract((vU.x+abs(fract(vU.y*14.)-.5)*.10)*90.))*.5+.2*wv)*mix(.6,1.,hem):vec3(.0135,.0135,.0155)*(.8+.3*wv); alb=mix(vec3(.115,.120,.130),alb,smoothstep(.0,1.,hem)); rough=.60; couro=back?0.:.42; if(back) rim*=.10; } }
 #endif
   if(couro>.5){ float g=n2(vU*vec2(260.,210.)), v2=n2(vU*vec2(31.,17.)+7.); vec3 q=vec3(n2(vP.yz*9.+vU*20.),n2(vP.zx*9.+vU*23.+3.),n2(vP.xy*9.+vU*19.+9.))-.5; N=normalize(N+q*.05+(g-.5)*.05*V.yzx+(v2-.5)*.06*V.zxy); }
   vec3 c=lit(alb,N,vP,ao,wrap); float vis=mix(smoothstep(10.,190.,vP.y),1.,.35);
-  float fr=pow(1.-max(dot(N,V),0.),3.2); if(PRETO&&KIND!=0) fr*=.62; vec3 L=normalize(uSunDir); float tr=pow(max(dot(-V,L),0.),2.);
-  c+=uRim*fr*(.10+.55*tr*vis+.28*max(N.y,0.)+.30*max(dot(N,L)*.5+.5,0.)*vis)*rim*ao;
+  float fr=pow(1.-max(dot(N,V),0.),3.2); vec3 rimC=uRim; if(PRETO&&KIND!=0){ fr*=.34; rimC=mix(vec3(dot(uRim,vec3(.3,.55,.15))),uRim,.35); } vec3 L=normalize(uSunDir); float tr=pow(max(dot(-V,L),0.),2.);
+  c+=rimC*fr*(.10+.55*tr*vis+.28*max(N.y,0.)+.30*max(dot(N,L)*.5+.5,0.)*vis)*rim*ao;
   c+=alb*uFill*(.35+.65*max(dot(N,V),0.))*ao;
   vec3 H=normalize(V+L); float sp=pow(max(dot(N,H),0.),mix(90.,10.,rough))*(1.-rough)*.9*(couro>0.?.22:1.); c+=uSunCol*sp*vis*ao; c+=uAmbUp*fr*(1.-rough)*.6;
   if(couro>0.){ float f=.045+.34*pow(1.-max(dot(N,V),0.),4.); c+=ceu(reflect(-V,N),false)*f*couro*ao; c+=uSunCol*pow(max(dot(N,H),0.),42.)*.13*couro*vis*ao; }
@@ -140,7 +140,7 @@ export async function makeBody() {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setAttribute('aSI', new T.Float32BufferAttribute(S0, 4)); g.setAttribute('aSW', new T.Float32BufferAttribute(W0, 4)); g.setIndex(ix); g.computeVertexNormals(); return g; };
   const M = data.meshes; const MO = data.mb.toFixed(4); add(geo(M.skin), mk(0, sk, 0, { ...S, EXTRA: 1, MORPH: MO })); add(geo(M.outfit), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(geo(M.fill), mk(1, o, on, { ...S, PART: 1 }, T.DoubleSide)); add(geo(M.shoes), mk(2, sh, 0, S)); const hg = geo(M.hair); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1 }, T.DoubleSide)); const lg = geo(M.lashes); add(belt(), mk(6, white, 0, { SKIN: 1 }, T.DoubleSide)); add(geo(M.eyes), mk(4, e, 0, S));  add(coat.geo, mk(5, white, 0, {}, T.DoubleSide)); add(hg, mk(3, h, 0, { ...S, EXTRA: 1, FIO: 1, PONTAS: 1 }, T.DoubleSide), 1); add(lg, mk(3, ls, 0, { ...S, FIO: 1, MORPH: MO, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1); add(geo(M.brows), mk(3, bw, 0, { ...S, FIO: 1, LASH: 1, PONTAS: 1 }, T.DoubleSide), 1);
   const longo = new Coat(rig, data, .74, .70, 5, .08), abas = [meshes.find((m) => m.geometry === coat.geo), add(longo.geo, mk(5, white, 0, {}, T.DoubleSide))], oc = add(geo(M.oculos), mk(7, white, 0, { ...S, EXTRA: 1 }, T.DoubleSide));
-  /** 0: sobretudo amarelo; 1: preto mate com forro âmbar, duas abas atrás e óculos angulares */
-  const vestir = (i) => { const p = i === 1; face.uPreto.value = p ? 1 : 0; face.uHairC.value.set(...(p ? [.014, .012, .011] : [.050, .034, .024])); face.assenta = p ? .45 : 1; abas[0].visible = !p; abas[1].visible = p; oc.visible = p; const c = p ? longo : coat; c.first = true; return c; }; vestir(0);
+  /** 0: sobretudo amarelo; 1: preto mate, por fora e por dentro, duas abas atrás e óculos angulares */
+  const vestir = (i) => { const p = i === 1; face.uPreto.value = p ? 1 : 0; face.uHairC.value.set(...(p ? [.026, .020, .017] : [.050, .034, .024])); face.assenta = 1; abas[0].visible = !p; abas[1].visible = p; oc.visible = p; const c = p ? longo : coat; c.first = true; return c; }; vestir(0);
   return { rig, coat, group, meshes, face, vestir };
 }

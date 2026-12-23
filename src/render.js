@@ -125,7 +125,7 @@ export class Pipeline {
     const R = this.R, c = this.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); R.info.reset();
     U.uCam.value.copy(c.position); const rot = new T.Matrix4().extractRotation(c.matrixWorld), vp = new T.Matrix4().multiplyMatrices(c.projectionMatrix, new T.Matrix4().copy(rot).transpose()); this.inv.value.copy(vp).invert();
     this.frame.value = (this.frame.value + 1) % 4096; const e = c.matrixWorld.elements; this.lightU.uRight.value.set(e[0], e[1], e[2]); this.lightU.uUp.value.set(e[4], e[5], e[6]); this.lightU.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / this.ph;
-    this.mCloud.uniforms.uSteps.value.x = this.quality.steps;
+    this.mCloud.uniforms.uSteps.value.x = this.quality.steps; this.antes?.();
     R.setRenderTarget(this.rtS); R.setClearColor(0, 1); R.clear(true, true, false); R.render(this.scene, c); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
     this.tS.value = this.rtS.texture; this.pass(this.mCloud, this.rtC);
     const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(c.position).sub(this.prevCam); if (shift) t.uCamD.value.add(shift); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;

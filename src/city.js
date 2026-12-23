@@ -1,5 +1,6 @@
 // Gerador procedural da cidade: quarteirões determinísticos por coordenada, infinitos em todas as direções.
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
+import { mobilia } from './mobilia.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -147,7 +148,7 @@ export function block(ix, iz) {
 const viz = new Map(); let near = [], nk = '';
 function gather(x, z) { // sólidos num raio de ~1 quarteirão
   const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
-  if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near.push(...block(ix + a, iz + b).solids); viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
+  if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const q = block(ix + a, iz + b); near.push(...q.solids, ...mobilia(ix + a, iz + b, q).sol); } viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
   return near;
 }
 // distância 2D assinada ao contorno (caixa arredondada, com afunilamento à altura y)
