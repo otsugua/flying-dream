@@ -1,7 +1,7 @@
 // Gerador procedural da cidade: quarteirões determinísticos por coordenada, infinitos em todas as direções.
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
-import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
+import { ocoEm, fazOco } from './ocos.js'; import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -94,7 +94,9 @@ export function makeBlock(ix, iz) {
     for (const x of [16, 48, 80, 112]) { if (k === 5) lamp(ix * PX + x, iz * PZ + 7.2, 0, 1); if (k === 7) lamp(ix * PX + x, iz * PZ + PZ - 7.2, 0, -1); }
     solMetro(0, ix, iz, solids); return { ix, iz, parts: new Float32Array(0), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees), rio: m };
   }
-  if (near0) { // torres gémeas do ponto de partida, ligadas por uma ponte sobre a avenida
+  const oco = ocoEm(0, ix, iz); let ob = null;
+  if (oco) ob = fazOco(oco, { add, S, solids, trees, lights, cx, cz, W, D, modo: 0, ix, iz });
+  else if (near0) { // torres gémeas do ponto de partida, ligadas por uma ponte sobre a avenida
     const sx = ix === 0 ? 1 : -1, tx = sx * (AV / 2 + 21), tz = -ST / 2 - 26;
     add(tx, 0, tz, 42, 236, 46, { s: S.PIERS, seed: .31, p: .7 }); add(tx, 236, tz, 28, 22, 30, { s: S.PIERS, seed: .31, p: .5 }); mast(tx, 258, tz, 34); corners(tx, 236, tz, 42, 46);
     add(tx, 0, tz + 1, 44, 142, 50, { s: S.PIERS, seed: .31, p: .7 }); // ressalto escuro que enquadra a avenida
@@ -129,7 +131,7 @@ export function makeBlock(ix, iz) {
       let H = lerp(20, 58, R()) + dt * 40 * R();
       if (q < .16 + dt * .5) H = lerp(80, 210, Math.pow(R(), 1.3)) * lerp(.75, 1.25, dt);
       if (q < dt * .13) H = lerp(210, 345, R());
-      if (open) H = Math.min(H, 60 + iz * 34 + R() * 26);
+      if (open) H = Math.min(H, (ix === 0 && iz === 0 ? 22 : 60) + iz * 34 + R() * (ix === 0 && iz === 0 ? 14 : 26)); // à esquerda vê-se do terraço o caminho para a estufa e a torre oca
       building(x + w / 2, z + d / 2, w - g, d - g, H);
     }
   }
@@ -142,7 +144,7 @@ export function makeBlock(ix, iz) {
     add(x + dx * 2.1, y + 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, y + 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
   }
   if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
-  solMetro(0, ix, iz, solids); return { ix, iz, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+  solMetro(0, ix, iz, solids); return { ix, iz, oco: ob, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
 }
 
 // ---- colisões: campo de distância à volta de um ponto
@@ -151,7 +153,7 @@ export let modo = 0; // 0: a cidade de sempre; 1: elétrica
 export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
-function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, oco: b.oco, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 /** já está feito? serve para espalhar o trabalho por várias imagens */
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {

@@ -57,15 +57,18 @@ export class Player {
     if (this.pos.y > 20000) v.y = Math.min(v.y, (24000 - this.pos.y) * .25);
     { const lim = limite(this.pos.y), s = v.length(); if (s > lim) v.multiplyScalar(lerp(1, lim / s, damp(6, dt))); }
     // integração com colisão
+    if (this.fugaT > 0) { this.fugaT -= dt; const k = damp(9, dt); v.x += (this.fuga[0] * 8 - v.x) * k; v.z += (this.fuga[1] * 8 - v.z) * k; }
     const livre = this.pos.y > 760, steps = livre ? 1 : Math.max(1, Math.ceil(v.length() * dt / .4)), upr = Math.cos(this.theta) > 0 ? Math.cos(this.theta) : 0, clr = lerp(.51, this.stand, upr); let hit = 0;
     for (let i = 0; i < steps; i++) {
       this.pos.addScaledVector(v, dt / steps); if (livre) { this.near = 99; break; } const d = sdf(this.pos.x, this.pos.y, this.pos.z, n, 30); if (i === steps - 1) this.near = d;
-      if (d < .5) { this.pos.addScaledVector(n, .5 - d); const mv = perto.s && perto.s.mv; if (mv) { const q = (v.x - mv.vel.x) * n.x + (v.y - mv.vel.y) * n.y + (v.z - mv.vel.z) * n.z; if (q < 0) v.addScaledVector(n, -q); } const vn = v.dot(n); if (vn < 0) { hit = Math.max(hit, -vn); if (n.y > .7) this.touch = -vn; v.addScaledVector(n, -vn * 1.02); } }
+      if (d < .5) { this.pos.addScaledVector(n, .5 - d); const mv = perto.s && perto.s.mv; if (mv) { const q = (v.x - mv.vel.x) * n.x + (v.y - mv.vel.y) * n.y + (v.z - mv.vel.z) * n.z; if (q < 0) v.addScaledVector(n, -q); } const vn = v.dot(n); if (vn < 0) { hit = Math.max(hit, -vn); if (n.y > .7) this.touch = -vn; v.addScaledVector(n, -vn * 1.02); if (n.y < -.6 && w.y > 2 && !(this.fugaT > 0)) this.contorna(); } }
       const fl = floorAt(this.pos.x, this.pos.z, this.pos.y - .15, .15), gap = this.pos.y - clr - fl;
       if (gap <= 0.02) { const dir = v.length() > .1 ? v.y / v.length() : 0, vy = v.y, mv = piso.s && piso.s.mv, agua = piso.agua, vr = mv ? n.copy(v).sub(mv.vel).length() : v.length(); const land = !agua && (uy < 0 || (vy <= .4 && vr < 9) || dir < -.42 || this.touch > 12) && !(I.up > .1) && this.air > .25; this.touch = 0; if (land) { this.pos.y = fl + clr; if (mv) v.sub(mv.vel); this.land(fl, vy, mv ? vr : sp0); return; } if (agua && vy < -5) this.ev('agua', clamp(-vy / 40, .15, 1)); this.pos.y = fl + clr; if (v.y < 0) v.y = 0; }
     }
     if (hit > 9) this.ev('hit', clamp(hit / 50)); this.touch = 0;
   }
+  /** a subir contra uma varanda ou uma laje: procura o lado aberto mais perto e contorna a borda */
+  contorna() { const p = this.pos; let m = .7, b = null; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = Math.sin(a), z = Math.cos(a), d = Math.min(sdf(p.x + x * 3.4, p.y + 1.6, p.z + z * 3.4, null, 6), sdf(p.x + x * 1.7, p.y - .1, p.z + z * 1.7, null, 6) + .3); if (d > m) { m = d; b = [x, z]; } } if (b) { this.fuga = b; this.fugaT = .55; } }
   // ---------------------------------------------------------------- fachada
   entra(n, d) { this.mode = 'wall'; this.wn = n.clone().setY(0).normalize(); this.wd = d; this.salta = null; this.wUp0 = true; const v = this.vel, s = clamp(v.length(), 4, 14); v.addScaledVector(this.wn, -v.dot(this.wn)); if (v.length() < 3) v.y += 4; v.setLength(s); this.wf = v.clone().normalize(); this.wK = 0; this.phase = .1; this.cai = 0; this.ev('parede', clamp(s / 14)); }
   sai(x, y, k = .55) { const v = this.vel; v.addScaledVector(this.wn, x); v.y += y; this.mode = 'air'; this.air = 0; this.descanso = k; this.yaw = Math.atan2(v.x, v.z); this.theta = 0; }

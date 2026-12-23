@@ -43,6 +43,10 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 **Elétrica:** o quarto ambiente é outra cidade, com desenho próprio: torres empilhadas, pontes habitadas, ecrãs, hologramas e naves vazias que se desviam de quem voa. As letras, os anúncios e os veículos são inventados. Ao mudar de cidade o ecrã escurece um instante.
 
+**Céu:** já não há teto a 1600 metros. Acima das nuvens o ar fica rarefeito e silencioso, voas muito mais depressa e, lá no alto (o limite é 24 km), aparecem as estrelas e a curva do planeta. Ao passares a velocidade do som ouve-se o estrondo e forma-se um cone de vapor. Na descida o ar mais denso trava-te, e chegas à rua à velocidade normal.
+
+**Edifícios para atravessar:** há três tipos, espalhados pelas duas cidades. A torre oca tem portais em baixo, portões altos, varandas, duas passagens e o topo aberto; a estufa tem as pontas, os lados e uma abertura no telhado; o parque de estacionamento tem seis pisos, rampas e um poço ao meio. Os três primeiros ficam perto do terraço inicial: a estufa e a torre em frente, à esquerda, e o parque à direita. Na estufa e no parque não chove nem neva.
+
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
 **Meteorologia:** limpo, nublado, nevoeiro, chuva, tempestade e neve, em qualquer ambiente. Em "Vai mudando" (o que vem de origem) o tempo muda sozinho. A chuva molha as ruas e as fachadas; a neve acumula-se, guarda pegadas e derrete. Com "Reduzir movimento" ligado no iPad, os clarões são mais fracos.
@@ -57,6 +61,8 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 - `src/texturas.js`: os 12 materiais (betão, tijolo, pedra, metal, asfalto...), gerados ao arrancar
 - `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
 - `src/rio.js`: traçado do rio, tipos de ponte, linhas, estações e horário do metro (é daqui que saem as colisões e o desenho); `src/obrageo.js`: as formas; `src/obra.js`: materiais, água e esteira; `src/metro.js`: comboios em movimento e quem vai às costas deles
+- `src/ceu.js`: o que muda com a altitude (`CIMA`: cores do céu alto de cada ambiente; `BASE`, `TOPO`, `TETO`, `SOM`), barreira do som e rastos; o mar de nuvens está em `src/render.js`
+- `src/ocos.js`: edifícios para atravessar, onde ficam (`PERTO`, `ocoEm`), medidas e colisões; `src/ocogeo.js`: as formas; `src/interiores.js`: o desenho e o vidro
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)

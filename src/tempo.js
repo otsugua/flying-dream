@@ -1,4 +1,5 @@
 // Meteorologia: céu, chuva, neve, trovoada, nevoeiro e vento. Atua por cima da paleta de cada ambiente
+import { coberto } from './ocos.js';
 import * as T from 'three';
 import { COMMON } from './glsl.js';
 import { U } from './moods.js';
@@ -14,10 +15,11 @@ export const TEMPOS = [
   { id: 'neve', nome: 'Neve', p: { n: .90, e: .06, c: 0, s: 1, f: .22, t: 0, v: .4 }, d: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2' },
 ];
 const QUEDA = (neve) => /* glsl */`${COMMON}
+uniform vec4 uTeto; bool seco(vec3 w){ vec2 q=abs(w.xz-uTeto.xy); return uTeto.z<1.5?false:uTeto.z<2.5?q.x<23.&&q.y<33.&&!(q.x<5.&&q.y<6.)&&w.y<-5.35+sqrt(720.92-q.x*q.x):q.x<38.&&q.y<24.&&!(q.x<8.&&q.y<7.)&&w.y<28.; }
 uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uOff, uRel, uB, uRight, uUp; uniform float uPx, uF; in vec2 aQ; in vec4 iS; out vec2 vQ; out float vA, vDist; out vec3 vC;
 void main(){ vec3 p=mod(iS.xyz*uB-uOff,uB)-uB*.5; ${neve ? 'p.xz+=vec2(sin(uTime*(.7+iS.w)+iS.x*40.),cos(uTime*(.6+iS.w*.8)+iS.z*40.))*.28;' : ''} vec3 w=uCam+p; float d=length(p); vec3 v=p/max(d,.01); float sp=length(uRel); vec3 dr=uRel/max(sp,.01), s=normalize(cross(dr,v)+1e-4);
  ${neve ? 'float r=max(.010+.016*iS.w,d*uPx*1.1), L=max(r,sp*.007); w+=(sp>5.?dr*aQ.y*L+s*aQ.x*r:(uRight*aQ.x+uUp*aQ.y)*r); vA=min(1.,(.010+.016*iS.w)/r*1.5)*mix(1.,.55,clamp((L-r)/.2,0.,1.));' : 'float r=max(.0045,d*uPx*.75), L=(.20+.26*iS.w)*(.6+sp*.035); w+=dr*aQ.y*L+s*aQ.x*r; vA=pow(.0045/r,.6)*(.45+.55*iS.w);'}
- vec3 e=abs(p)/(uB*.5); vA*=uF*smoothstep(1.,.75,max(e.x,max(e.y,e.z)))*smoothstep(.5,1.6,d); vDist=d; vQ=aQ; vC=${neve ? '(uHorizon*.55+uAmbUp*1.7+uSunCol*.16+uBounce*.8)' : '(uHorizon*.55+uAmbUp*.9+uBounce*.5)'}+uLampCol*lampField(w)*${neve ? '1.2' : '.9'}+uTempo.w*vec3(.5,.55,.7); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+ vec3 e=abs(p)/(uB*.5); vA*=uF*smoothstep(1.,.75,max(e.x,max(e.y,e.z)))*smoothstep(.5,1.6,d); if(seco(w)) vA=0.; vDist=d; vQ=aQ; vC=${neve ? '(uHorizon*.55+uAmbUp*1.7+uSunCol*.16+uBounce*.8)' : '(uHorizon*.55+uAmbUp*.9+uBounce*.5)'}+uLampCol*lampField(w)*${neve ? '1.2' : '.9'}+uTempo.w*vec3(.5,.55,.7); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 const QUEDA_FS = (neve) => /* glsl */`${COMMON}
 in vec2 vQ; in float vA, vDist; in vec3 vC; uniform sampler2D tScene; uniform vec2 uRes; out vec4 o;
 void main(){ if(unpackD(texture(tScene,gl_FragCoord.xy/uRes).a)<vDist) discard; float a=${neve ? 'smoothstep(1.,.25,length(vQ))*.85' : '(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y)*.95'}*vA; o=vec4(vC*a,0.); }`;
@@ -60,7 +62,7 @@ export class Tempo {
     // chuva e neve à volta da câmara, com o vento e a velocidade de quem voa
     const v = this.pl.vel, wx = 2.2 * a.v + Math.sin(time * .37) * a.v, wz = 1.4 * a.v + Math.cos(time * .29) * a.v, p = c.position, m = (x, B) => ((x % B) + B) % B, cai = (M, vy, o, f, kv) => { M.visible = f > .01; if (!M.visible) return; o.x += wx * kv * dt; o.y += vy * dt; o.z += wz * kv * dt; const u = M.u, B = u.uB.value; o.set(m(o.x, B.x), m(o.y, B.y), m(o.z, B.z)); u.uOff.value.set(m(p.x + this.org.x - o.x, B.x), m(p.y - o.y, B.y), m(p.z + this.org.z - o.z, B.z)); u.uRel.value.set(wx * kv - v.x, vy - v.y, wz * kv - v.z); u.uF.value = Math.min(1, f * 1.6); M.geometry.instanceCount = M.n * clamp(.25 + f * .75) | 0; };
     cai(this.ch, -17, this.off[0], a.c, 1.5); cai(this.nv[0], -1.25, this.off[1], a.s, .5); this.nv[1].visible = this.nv[0].visible; if (this.nv[1].visible) { const u = this.nv[1].u, B = u.uB.value, o = this.off2 ||= new T.Vector3(); cai(this.nv[1], -1.45, o, a.s, .55); void B; }
-    this.sal.visible = a.c > .05; if (this.sal.visible) { const A = this.sA.array; let n = Math.min(12, (this.ac = (this.ac || 0) + a.c * 420 * dt) | 0); this.ac -= n; for (; n > 0; n--) { const r = 1.2 + 15 * Math.random() ** 1.4, an = Math.random() * 6.283, x = p.x + this.org.x + Math.sin(an) * r, z = p.z + this.org.z + Math.cos(an) * r, y = floorAt(x, z, p.y + .5, .02); if (p.y - y > 22) continue; const i = (this.si = (this.si + 1) % this.NS) * 4; A[i] = x - this.org.x; A[i + 1] = y; A[i + 2] = z - this.org.z; A[i + 3] = time; } this.sA.needsUpdate = true; }
+    this.sal.visible = a.c > .05; if (this.sal.visible) { const A = this.sA.array; let n = Math.min(12, (this.ac = (this.ac || 0) + a.c * 420 * dt) | 0); this.ac -= n; for (; n > 0; n--) { const r = 1.2 + 15 * Math.random() ** 1.4, an = Math.random() * 6.283, x = p.x + this.org.x + Math.sin(an) * r, z = p.z + this.org.z + Math.cos(an) * r, y = floorAt(x, z, p.y + .5, .02); if (p.y - y > 22 || coberto(x, y + .2, z)) continue; const i = (this.si = (this.si + 1) % this.NS) * 4; A[i] = x - this.org.x; A[i + 1] = y; A[i + 2] = z - this.org.z; A[i + 3] = time; } this.sA.needsUpdate = true; }
   }
   /** ajusta a paleta já interpolada do ambiente */
   aplica() {

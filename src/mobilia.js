@@ -20,7 +20,7 @@ export function fazMobilia(ix, iz, bl) {
   const o = { car: [], it: [], tol: [], neo: [], vap: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
   const sol = (x, z, yaw, y0, y1, hw, hd, q = .05) => o.sol.push({ x, z, y0, y1, hw, hd, r: q, t: 1, p: 0, c: Math.cos(yaw), s: Math.sin(yaw), R: Math.hypot(hw, hd) });
   const arv = bl.trees, livre = (x, z, d) => { for (let i = 0; i < arv.length; i += 5) if (Math.hypot(arv[i] - x, arv[i + 2] - z) < d) return false; return true; };
-  const carro = (x, z, yaw, t) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; o.car.push({ x, z, yaw, t, s: R(), id: k + '/' + o.car.length }); if (t === 5) sol(x, z, yaw, 0, c.top, c.hw, c.L / 2, .2); else { sol(x, z, yaw, 0, c.belt, c.hw, c.L / 2 - .04, .3); sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, c.belt - .1, c.top, c.hw * .74, (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), .1); } };
+  const carro = (x, z, yaw, t, y = 0) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; o.car.push({ x, y, z, yaw, t, s: R(), id: k + '/' + o.car.length }); if (t === 5) sol(x, z, yaw, 0, c.top, c.hw, c.L / 2, .2); else { sol(x, z, yaw, y, y + c.belt, c.hw, c.L / 2 - .04, .3); sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, y + c.belt - .1, y + c.top, c.hw * .74, (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), .1); } };
   const tipo = () => { const q = R(); return q < .34 ? 0 : q < .60 ? 1 : q < .80 ? 2 : q < .90 ? 3 : 4; };
   const item = (t, x, z, yaw) => { o.it.push({ t, x, z, yaw, s: R() }); const S = { 0: [.27, .27, .98, .25], 1: [.17, .17, .74, .15], 2: [.92, .28, .46], 3: [1.25, .75, .82], 4: [.10, .10, 1.35], 5: [.30, .27, 1.28], 6: [.72, .24, 1.12], 7: [.62, .62, .58], 11: [.09, .09, .92] }[t]; if (S) sol(x, z, yaw, 0, S[2], S[0], S[1], S[3] || .05); };
   const rio = bl.rio, kz = ((iz % 32) + 32) % 32; if (rio) { for (const [x, z, a] of rio.ban) item(IT.BANCO, x, z, a); for (const [x, z, a] of rio.flo) item(IT.FLOREIRA, x, z, a); for (const [x, z, a, s] of rio.qui) { o.it.push({ t: IT.QUIOSQUE, x, z, yaw: a, s }); sol(x, z, a, 0, 2.75, 1.45, 1.1); } for (const [x, z, a, s] of rio.esp) { o.it.push({ t: IT.ESPLANADA, x, z, yaw: a, s }); sol(x, z, 0, 0, .74, .34, .34, .3); } }
@@ -38,6 +38,7 @@ export function fazMobilia(ix, iz, bl) {
       const [x, z] = poe(T === IT.BANCO ? 12.05 : T === IT.BICIS ? d + .55 : T === IT.FLOREIRA ? d + .3 : d, t); if (!livre(x, z, 1.15)) continue; item(T, x, z, T === IT.BANCO ? paraRua + Math.PI : T === IT.BICIS ? paraRua : paraRua + (T === IT.CORREIO || T === IT.JORNAIS ? Math.PI : 0)); }
     if (av && (R() < .26 || (ix === 0 && iz === 0 && b === 0))) o.vap.push([...poe(5.35, 17), R()]); if (av && R() < .22) o.vap.push([...poe(5.35, 65), R()]);
   }
+  if (bl.oco) for (const [x, y, z, yaw, t] of bl.oco.car) carro(x, z, yaw, t, y);
   // pilaretes nas esquinas
   if (!rio) for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (R() < .45) for (let i = 0; i < 4; i++) { const x = X + (a > 0 ? 0 : PX) + a * (10.95 + (i > 1 ? 1.5 * (i - 1) : 0)), z = Z + (b > 0 ? 0 : PZ) + b * (6.42 + (i < 2 ? 1.5 * (i ? 0 : 1) + 1.6 : 0)); if (i === 1) continue; item(IT.PILARETE, x, z, 0); }
   // ---- fachadas de rua: toldos, letreiros e esplanadas, alinhados com os vãos das montras
