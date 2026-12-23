@@ -18,7 +18,9 @@ float cd(vec3 p, float lod, bool fine){
   return d;
 }`;
 const RAY = /* glsl */`uniform mat4 uInv; vec3 rayDir(vec2 uv){ vec4 a=uInv*vec4(uv*2.-1.,1.,1.); return normalize(a.xyz/a.w); }`; // uInv sem translação
-const CLOUD_FS = /* glsl */`${COMMON}${RAY}${CLOUD}
+// um valor inválido (NaN ou infinito) num só píxel espalhava-se pelo brilho e escurecia o ecrã; o teste é aos bits porque o Metal pode ignorar isnan
+const SAO = `vec3 sao(vec3 c){ uvec3 b=floatBitsToUint(c)&0x7f800000u; return b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u?vec3(0):c; }\n`;
+const CLOUD_FS = /* glsl */`${COMMON}${RAY}${CLOUD}${SAO}
 in vec2 vUv; out vec4 o; uniform sampler2D tScene; uniform float uFrame; uniform vec4 uSteps; uniform vec2 uCRes;
 void main(){
   vec3 ro=uCam, rd=rayDir(vUv); float sa=texture(tScene,vUv).a; if(sa>.86){ vec2 e=1.6/uCRes; sa=min(min(min(sa,texture(tScene,vUv+vec2(e.x,0.)).a),texture(tScene,vUv-vec2(e.x,0.)).a),min(texture(tScene,vUv+vec2(0.,e.y)).a,texture(tScene,vUv-vec2(0.,e.y)).a)); } float sc=min(unpackD(sa),2900.);
@@ -40,7 +42,7 @@ void main(){
       c=mix(hz,c,hazeT(ro,rd,t)); float a_=1.-exp(-d*uCloud.w*dt); L+=T*a_*c; T*=1.-a_; if(T<.012){ T=0.; break; }
     }
   }
-  o=vec4(L,T);
+  L=sao(L); o=vec4(L,T>=0.&&T<=1.?T:1.);
 }`;
 const TAA_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist, tScene; uniform mat4 uPrevVP; uniform vec3 uCamD; uniform vec2 uRes; uniform float uBlend;
@@ -66,12 +68,12 @@ void main(){
   float r=hi.a-lo.a, m=.12*r; if(r>.10*hi.a+.004&&s.a>lo.a+m&&s.a<hi.a-m) o=vec4(mix(comp(lo,rd),comp(hi,rd),(s.a-lo.a)/r),s.a); else o=vec4(comp(s,rd),s.a);
 }`;
 const DOWN_FS = `in vec2 vUv; out vec4 o; uniform sampler2D tSrc; uniform vec2 uTx; uniform float uFirst;
-vec3 S(vec2 d){ vec3 c=min(texture(tSrc,vUv+d*uTx).rgb,vec3(40.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c/=1.+l*.18; } return c; }
+vec3 S(vec2 d){ vec3 c=texture(tSrc,vUv+d*uTx).rgb; if(uFirst>.5) c=sao(c); c=min(c,vec3(40.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c/=1.+l*.18; } return c; }
 void main(){ vec3 c=S(vec2(0))*4.+S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); c+=(S(vec2(-2,0))+S(vec2(2,0))+S(vec2(0,2))+S(vec2(0,-2)))*.5; o=vec4(c/10.,1.); }`;
 const UP_FS = `in vec2 vUv; out vec4 o; uniform sampler2D tSrc, tBase; uniform vec2 uTx; uniform float uK;
 void main(){ vec3 c=vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.); c+=texture(tSrc,vUv+vec2(x,y)*uTx).rgb*w; } o=vec4(mix(texture(tBase,vUv).rgb,c/16.,uK),1.); }`;
 const RAYS_FS = `in vec2 vUv; out vec4 o; uniform sampler2D tSrc; uniform vec3 uSp; uniform float uFrame;
-void main(){ vec2 d=(uSp.xy-vUv)/22.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec2 u=vUv+d*j; vec3 c=vec3(0); float w=1.; for(int i=0;i<20;i++){ vec4 s=texture(tSrc,u); c+=min(s.rgb,vec3(6.))*(1.-smoothstep(.012,.05,s.a))*w; w*=.94; u+=d; } o=vec4(c/20.*uSp.z,1.); }`;
+void main(){ vec2 d=(uSp.xy-vUv)/22.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec2 u=vUv+d*j; vec3 c=vec3(0); float w=1.; for(int i=0;i<20;i++){ vec4 s=texture(tSrc,u); c+=min(sao(s.rgb),vec3(6.))*(1.-smoothstep(.012,.05,s.a))*w; w*=.94; u+=d; } o=vec4(c/20.*uSp.z,1.); }`;
 const FINAL_FS = /* glsl */`
 in vec2 vUv; out vec4 o; uniform sampler2D tHdr, tBloom, tRays; uniform vec4 uGrade, uBloom, uFx; uniform vec3 uLift, uGain; uniform float uTime, uSpeed, uFade, uAspect; uniform vec2 uRes;
 vec3 tm(vec3 x){ const float A=.22,B=.30,C=.10,D=.20,E=.012,F=.30; x*=1.9; vec3 n=((x*(A*x+C*B)+D*E)/(x*(A*x+B)+D*F))-E/F; const float W=9.; const float wd=((W*(A*W+C*B)+D*E)/(W*(A*W+B)+D*F))-E/F; return n/wd; }
@@ -81,7 +83,7 @@ void main(){
   float ca=.0011+uSpeed*.0016*r2*2.; vec2 dv=c*ca*2.;
   if(uSpeed>.02){ col=vec3(0); float j=hs(gl_FragCoord.xy+fract(uTime)*61.); for(int i=0;i<7;i++){ float k=(float(i)+j)/7.; vec2 u=vUv-c*k*uSpeed*.036*smoothstep(.05,.6,r2); col+=vec3(texture(tHdr,u+dv).r,texture(tHdr,u).g,texture(tHdr,u-dv).b); } col/=7.; }
   else col=vec3(texture(tHdr,vUv+dv).r,texture(tHdr,vUv).g,texture(tHdr,vUv-dv).b);
-  col=max(col,0.); vec3 bl=texture(tBloom,vUv).rgb; col=mix(col,bl,uBloom.x)+bl*bl/(1.+bl)*.25*uBloom.y; col+=texture(tRays,vUv).rgb*uFx.x;
+  col=max(sao(col),0.); vec3 bl=texture(tBloom,vUv).rgb; col=mix(col,bl,uBloom.x)+bl*bl/(1.+bl)*.25*uBloom.y; col+=texture(tRays,vUv).rgb*uFx.x;
   col*=uGrade.x; col=tm(col); 
   float l=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(l),col,uGrade.y); col=col*uGain+uLift*(1.-col); 
   col=mix(col,col*col*(3.-2.*col),uGrade.w);
@@ -107,9 +109,9 @@ export class Pipeline {
     this.mCloud = mat(CLOUD_FS, { ...U, ...W, uInv: this.inv, tScene: this.tS, uCRes: this.cres, uFrame: this.frame, uSteps: V(new T.Vector4(26, 0, 0, 0)) });
     this.mTaa = mat(TAA_FS, { ...U, uInv: this.inv, tCur: V(null), tHist: V(null), tScene: this.tS, uPrevVP: V(new T.Matrix4()), uCamD: V(new T.Vector3()), uRes: this.cres, uBlend: V(0) });
     this.mComp = mat(COMP_FS, { ...U, uInv: this.inv, tScene: this.tS, tCloud: this.tC, uCRes: this.cres, uRes: this.res });
-    this.mDown = mat(DOWN_FS, { tSrc: V(null), uTx: V(new T.Vector2()), uFirst: V(0) }); this.mUp = mat(UP_FS, { tSrc: V(null), tBase: V(null), uTx: V(new T.Vector2()), uK: V(.6) });
-    this.mRays = mat(RAYS_FS, { tSrc: V(null), uSp: V(new T.Vector3()), uFrame: this.frame });
-    this.mFinal = mat(FINAL_FS, { ...U, tHdr: V(null), tBloom: V(null), tRays: V(null), uSpeed: V(0), uFade: V(1), uAspect: V(1), uRes: this.res });
+    this.mDown = mat(SAO + DOWN_FS, { tSrc: V(null), uTx: V(new T.Vector2()), uFirst: V(0) }); this.mUp = mat(UP_FS, { tSrc: V(null), tBase: V(null), uTx: V(new T.Vector2()), uK: V(.6) });
+    this.mRays = mat(SAO + RAYS_FS, { tSrc: V(null), uSp: V(new T.Vector3()), uFrame: this.frame });
+    this.mFinal = mat(SAO + FINAL_FS, { ...U, tHdr: V(null), tBloom: V(null), tRays: V(null), uSpeed: V(0), uFade: V(1), uAspect: V(1), uRes: this.res });
     this.lightU = { tScene: this.tS, tCloud: this.tC, uRes: this.res, uRight: V(new T.Vector3()), uUp: V(new T.Vector3()), uPx: V(.001) };
     this.quality = { cloud: 3, steps: 26, samples: 4 }; this.scale = 1; this.fade = 1; this.speed = 0;
   }
