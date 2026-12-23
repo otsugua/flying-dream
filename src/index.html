@@ -62,7 +62,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:26px 44px}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 18px;font-size:16px}dt{opacity:.72}dd{margin:0}
 .row{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:16px}
-.seg{display:flex;background:rgba(246,241,230,.12);border-radius:24px;padding:3px}
+.seg{display:flex;margin:4px 0;background:rgba(246,241,230,.12);border-radius:24px;padding:3px}
 .seg label{position:relative}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .seg span{display:block;padding:10px 16px 6px;border-radius:22px}.seg input:checked+span{background:var(--ink);color:#14130f}.seg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .sw{position:relative;width:56px;height:34px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
@@ -95,6 +95,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <div id="moods"></div>
 <div class="cols">
 <div>
+<div class="row"><span>Roupa</span><div class="seg" role="radiogroup" aria-label="Roupa"><label><input type="radio" name="roupa" value="0"><span>Amarela</span></label><label><input type="radio" name="roupa" value="1"><span>Preta</span></label></div></div>
 <div class="row"><span>Imagem</span><div class="seg"><label><input type="radio" name="q" value="suave"><span>Leve</span></label><label><input type="radio" name="q" value="auto"><span>Auto</span></label><label><input type="radio" name="q" value="alta"><span>Máxima</span></label></div></div>
 <label class="row"><span>Sensibilidade</span><input id="sens" type="range" min=".4" max="2" step=".05"></label>
 <label class="row"><span>Som</span><span class="sw"><input id="snd" type="checkbox"><i></i></span></label>

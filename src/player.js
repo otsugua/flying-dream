@@ -18,6 +18,7 @@ export class Player {
     this.pos.y = this.feet + this.stand; const n = this.rig.n; this.sq = this.tgt.map((_, i) => this.poses.stand[i].clone()); this.sv = this.tgt.map(() => V()); this.gr = this.rig.B.map((b, i) => (this.rig.isF[i] ? null : grupo(b.n))); void n;
     this.hT = new Float32Array(40); this.hx = Array.from({ length: 40 }, (_, i) => [this.poses.stand.hand[i], 0]); this.pend = [[0, 0], [0, 0], [0, 0]]; this.cmp = [0, 0]; this.cmpT = 0; this.lx = [0, 0]; this.yr = 0; this.wWalk = 0; this.wReach = 0; this.aw = 0; this.sd = 0; this.bS = 0; this.eff = 0; this.brP = 0; this.vp = [0, 0]; this.hp = [V(), V()]; this.pes = [0, 1].map(() => ({ on: false, x: 0, z: 0, ox: 0, oz: 0, oy: 0, st: 0, fx: 0, fz: 0 })); this.blT = 2; this.bl = 0; this.sac = [0, 0, 0]; this.ia = V(); this.iq = new T.Quaternion();
   }
+  roupa(i) { this.coat = this.vestir(i); }
   update(dt, I, cy, cp) {
     this.t += dt; const pv = this.pv.copy(this.vel); this.boosting = false;
     if (this.mode === 'ground') this.ground(dt, I, cy); else this.fly(dt, I, cy, cp);
@@ -142,7 +143,7 @@ export class Player {
     // velocidade de cada mão ao longo da normal da palma, para o pulso e os dedos no quadro seguinte
     for (const [i, s] of ['Left', 'Right'].entries()) { const k = ix[s + 'Hand'], d = V().copy(rig.P[k]).sub(this.hp[i]).divideScalar(Math.max(dt, 1e-3)); this.hp[i].copy(rig.P[k]); const n = V(0, -1, 0).applyQuaternion(rig.G[k]); this.vp[i] += (clamp(-d.dot(n), -4, 4) - this.vp[i]) * damp(14, dt); }
     // ---- casaco e cabelo
-    const wn = this.wind.set(Math.sin(t * .23) * .8 + .5, .25, Math.cos(t * .19) * .7 - 1.5); wn.x -= v.x; wn.y -= v.y; wn.z -= v.z; const wl = wn.length(), c = wl > .01 ? (wl / (1 + wl / 24)) / wl : 0; wn.multiplyScalar(c); fc.uHairW.value.set(wn.x * .0015, wn.y * .0015, wn.z * .0015, fl); { const bu = V(0, 1, 0).applyQuaternion(Q), u = wn.dot(bu); if (u > 2.6) wn.addScaledVector(bu, 2.6 + (u - 2.6) * .12 - u); } const cc = V().copy(this.acc).multiplyScalar(-.35); if (cc.length() > 22) cc.setLength(22); this.coat.step(dt, wn, cc, air ? -99 : this.feet - this.pos.y + .02);
+    const wn = this.wind.set(Math.sin(t * .23) * .8 + .5, .25, Math.cos(t * .19) * .7 - 1.5); wn.x -= v.x; wn.y -= v.y; wn.z -= v.z; const wl = wn.length(), c = wl > .01 ? (wl / (1 + wl / 24)) / wl : 0; wn.multiplyScalar(c); { const k = .0015 * (fc.assenta ?? 1); fc.uHairW.value.set(wn.x * k, wn.y * k, wn.z * k, fl); } { const bu = V(0, 1, 0).applyQuaternion(Q), u = wn.dot(bu); if (u > 2.6) wn.addScaledVector(bu, 2.6 + (u - 2.6) * .12 - u); } const cc = V().copy(this.acc).multiplyScalar(-.35); if (cc.length() > 22) cc.setLength(22); this.coat.step(dt, wn, cc, air ? -99 : this.feet - this.pos.y + .02);
     this.group.position.copy(this.pos);
   }
   /** pés presos ao chão enquanto apoiam; parado, dá um passo se o apoio ficar longe; o embate dobra os joelhos */

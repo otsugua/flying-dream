@@ -31,7 +31,7 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: pele, cabelo, olhos e roupa
+- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto com forro âmbar e óculos escuros; escolhe-se em Pausa, Roupa)
 - `src/main.js`: câmara e ciclo do jogo
 - `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu

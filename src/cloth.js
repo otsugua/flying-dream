@@ -2,12 +2,12 @@
 import * as T from 'three';
 import { clamp } from './util.js';
 export class Coat {
-  constructor(rig, data) {
+  constructor(rig, data, len = .70, abre = 1, racha = 9, prega = .05) {
     this.rig = rig; const r = data.ring, n = r.n, rp = data.get(r.pos), si = data.get(r.si), sw = data.get(r.sw), half = (n - 1) / 2;
     // racha atrás: a coluna central é duplicada
-    const cols = []; for (let i = 0; i < n; i++) { cols.push(i); if (i === half) cols.push(i); } const NC = this.NC = cols.length, NR = this.NR = 17, L = this.L = .70, slit = this.slit = 9; this.mid = half;
+    const cols = []; for (let i = 0; i < n; i++) { cols.push(i); if (i === half) cols.push(i); } const NC = this.NC = cols.length, NR = this.NR = 17, L = this.L = len, slit = this.slit = racha; this.mid = half;
     const N = this.N = NC * NR; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.nr = new Float32Array(N * 3); this.rest = new Float32Array(N * 3); this.tgt = new Float32Array(N * 3); this.out = new Float32Array(NC * 3); const w = [1.035 + .02, 1.035 - .01];
-    for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const c = cols[i], a = Math.min(j, 1), k = (a * n + c) * 3, t = Math.max(0, j - 1) / (NR - 2), x = rp[k], z = rp[k + 2] - r.cz, l = Math.hypot(x, z), f = 1 + (.06 * t + .085 * t * t) / l + .05 * Math.sin(c * 1.35) * t * .22 / l, q = (j * NC + i) * 3; const ov = (i === half ? -.03 : i === half + 1 ? .03 : 0) * (j >= slit ? Math.min(1, (j - slit + 1) / 4) : 0); this.rest[q] = x * f + ov; this.rest[q + 1] = j < 2 ? w[j] : w[1] - L * t; this.rest[q + 2] = z * f + r.cz; }
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const c = cols[i], a = Math.min(j, 1), k = (a * n + c) * 3, t = Math.max(0, j - 1) / (NR - 2), x = rp[k], z = rp[k + 2] - r.cz, l = Math.hypot(x, z), f = 1 + (.06 * t + .085 * t * t) * abre / l + prega * Math.sin(c * 1.35) * t * .22 / l, q = (j * NC + i) * 3; const ov = (i === half ? -.03 : i === half + 1 ? .03 : 0) * (j >= slit ? Math.min(1, (j - slit + 1) / 4) : 0); this.rest[q] = x * f + ov; this.rest[q + 1] = j < 2 ? w[j] : w[1] - L * t; this.rest[q + 2] = z * f + r.cz; }
     this.pin = []; for (let j = 0; j < 2; j++) for (let i = 0; i < NC; i++) { const k = (j * n + cols[i]) * 4; this.pin.push([0, 1, 2, 3].map((m) => [si[k + m], sw[k + m]]).filter((e) => e[1] > .01)); }
     const C = []; const add = (a, b, k) => { const x = this.rest, d = Math.hypot(x[a * 3] - x[b * 3], x[a * 3 + 1] - x[b * 3 + 1], x[a * 3 + 2] - x[b * 3 + 2]); C.push([a, b, d, k]); }; const id = (i, j) => j * NC + i, split = (i, j) => i === half && j >= slit;
     for (let j = 1; j < NR; j++) for (let i = 0; i < NC; i++) { add(id(i, j - 1), id(i, j), 1); if (i < NC - 1 && !split(i, j)) { if (i === half) C.push([id(i, j), id(i + 1, j), 0, 1]); else { add(id(i, j), id(i + 1, j), 1); add(id(i, j - 1), id(i + 1, j), .35); add(id(i + 1, j - 1), id(i, j), .35); } } if (j > 1) add(id(i, j - 2), id(i, j), .28); if (i < NC - 2 && i !== half && i !== half - 1) add(id(i, j), id(i + 2, j), .10); }

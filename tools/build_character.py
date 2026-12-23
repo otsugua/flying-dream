@@ -107,6 +107,37 @@ sk=np.unique(fv[:][(fv<13380).all(1)&(c[:,1]-ground>1.45)]); hW[:]=0; hW[:,BI['H
 eW[:]=0; eW[:,BI['Head']]=1; emit('eyes',eP,eW,ea['faceVerts'].reshape(-1,4),ea['faceUVs'].reshape(-1,4),ea['uvs'])
 meta['eye']=[[round(float(v),5) for v in eP[eP[:,0]*sg>0].mean(0)-[0,ground,0]] for sg in (1,-1)]; meta['mb']=MB
 la,lP,lW=fitw('eyelashes_eyelashes01'); m.V=V1; l1=fitw('eyelashes_eyelashes01')[1]; m.V=V0; lW[:]=0; lW[:,BI['Head']]=1; emit('lashes',lP,lW,la['faceVerts'].reshape(-1,4),la['faceUVs'].reshape(-1,4),la['uvs'],morph=l1-lP)
+# --- óculos de sol: lentes angulares, barra direita por cima e hastes sobre as orelhas, à medida desta cabeça
+def oculos(ey):
+    P=[];Q=[];X_=[];UV=[]
+    sup=lambda x,y: .1628-3.7*x*x-2.4*(y-ey)**2+.06*(y-ey) # superfície comum às duas lentes
+    def lente(sg,cx=.0338,cy=ey-.0010,a=.0252,b=.0160,n=4.6,seg=36,R_=6):
+        o=len(P); rim=[]
+        for r in range(R_+1):
+            for k in range(seg):
+                t=2*np.pi*k/seg; c,s_=np.cos(t),np.sin(t); f=(abs(c)**n+abs(s_)**n)**(-1/n)*r/R_; x=cx+a*c*f*(1-.20*max(0.,-s_*f)); y=cy+b*s_*f*(1.-.12*c*f*(s_<0))+.0016*c*f; P.append([sg*x,y,sup(x,y)]); UV.append([.5+.5*c*f,.5+.5*s_*f]); X_.append(1.)
+                if r==R_: rim.append(P[-1])
+        for r in range(R_):
+            for k in range(seg): k2=(k+1)%seg; Q.append([o+r*seg+k,o+(r+1)*seg+k,o+(r+1)*seg+k2,o+r*seg+k2])
+        tubo(rim,.00095,.00095,True); return rim
+    def tubo(path,ru,rv,fecha=False,ns=6):
+        C=np.array(path,float); n=len(C); o=len(P); T_=np.roll(C,-1,0)-np.roll(C,1,0)
+        if not fecha: T_[0]=C[1]-C[0]; T_[-1]=C[-1]-C[-2]
+        T_/=np.linalg.norm(T_,axis=1,keepdims=True)
+        for i in range(n):
+            up=np.array([0,1.,0]) if not fecha else np.array([0,0,1.]); u=up-T_[i]*(up@T_[i]); u/=np.linalg.norm(u); v=np.cross(T_[i],u)
+            for k in range(ns): t=2*np.pi*k/ns; P.append(list(C[i]+u*np.cos(t)*ru+v*np.sin(t)*rv)); UV.append([i/n,k/ns]); X_.append(0.)
+        for i in range(n if fecha else n-1):
+            for k in range(ns): i2=(i+1)%n; k2=(k+1)%ns; Q.append([o+i*ns+k,o+i2*ns+k,o+i2*ns+k2,o+i*ns+k2])
+    curva=lambda pts,n=26: np.array([np.interp(np.linspace(0,1,n),np.linspace(0,1,len(pts)),[p[i] for p in pts]) for i in range(3)]).T
+    def suave(p):
+        for _ in range(3): p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4
+        return p
+    for sg in (1,-1):
+        lente(sg); h=[(sg*x,ey+y,z) for x,y,z in ((.0580,.0135,.1505),(.0645,.0135,.1455),(.0705,.0130,.1330),(.0735,.0130,.1100),(.0765,.0135,.0850),(.0795,.0135,.0620),(.0800,.0160,.0420),(.0790,.0135,.0260),(.0780,.0030,.0140),(.0770,-.0120,.0080))]; tubo(suave(curva(h)),.0026,.0011)
+    tubo([[x,ey+.0152+.0016*abs(x)/.034-.0012*max(0,1-abs(x)/.012),sup(x,ey+.0152)+.0008] for x in np.linspace(-.0585,.0585,41)],.0019,.0015)
+    return np.array(P),np.array(Q),np.array(UV),np.array(X_)
+gP,gQ,gU,gX=oculos(meta['eye'][0][1]); gW=np.zeros((len(gP),len(order))); gW[:,BI['Head']]=1; emit('oculos',gP+[0,ground,0],gW,gQ,gQ,gU,x=gX)
 ba,bP,bW=fitw('eyebrows_eyebrow008'); bW[:]=0; bW[:,BI['Head']]=1; emit('brows',bP,bW,ba['faceVerts'].reshape(-1,4),ba['faceUVs'].reshape(-1,4),ba['uvs'])
 # --- anel de cintura para as abas do casaco (raios contra o casaco)
 jq=q[part[q[:,0]]==0]; JT=np.concatenate([jq[:,[0,1,2]],jq[:,[0,2,3]]]); P0=oP-[0,ground,0]
