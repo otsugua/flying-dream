@@ -166,7 +166,8 @@ void main(){
   float ca=mix(.0011,.0007*smoothstep(.10,.9,r2),step(.001,uPosB.y))+uSpeed*.0016*r2*2.; vec2 dv=c*ca*2., e=1./uRes;
   float ra=smoothstep(.05,.6,r2)*uSpeed*.036, px=length(c*uRes)*ra;
   if(px>.6){ int n=px<8.?4:8; float fn=float(n); vec3 w=vec3(0.); col=vec3(0.); float j=hs(gl_FragCoord.xy+fract(uTime)*61.); for(int i=0;i<n;i++){ float k=(float(i)+j)/fn, s=float(i)/(fn-1.); vec3 q=i==0?vec3(.35,1.,.35):vec3(.25+1.5*(1.-s),1.,.25+1.5*s); vec2 u=vUv-c*k*ra+dv*(1.-2.*s); col+=texture(tHdr,u).rgb*q; w+=q; } col/=w;
-    float cn=smoothstep(.30,.02,r2*uSpeed); if(cn>.01){ const vec3 L=vec3(.25,.6,.15); vec3 m=texture(tHdr,vUv).rgb; float a=dot(texture(tHdr,vUv+vec2(e.x,0.)).rgb,L), b=dot(texture(tHdr,vUv-vec2(e.x,0.)).rgb,L), g=dot(texture(tHdr,vUv+vec2(0.,e.y)).rgb,L), d=dot(texture(tHdr,vUv-vec2(0.,e.y)).rgb,L), l0=dot(m,L), l1=clamp(l0+(l0*4.-a-b-g-d)*uNitidez*1.3,min(l0,min(min(a,b),min(g,d))),max(l0,max(max(a,b),max(g,d)))); col*=mix(1.,(l1+1e-4)/(l0+1e-4),cn); } }
+    float cn=smoothstep(.30,.02,r2*uSpeed); if(cn>.01){ const vec3 L=vec3(.25,.6,.15); vec3 m=texture(tHdr,vUv).rgb; float a=dot(texture(tHdr,vUv+vec2(e.x,0.)).rgb,L), b=dot(texture(tHdr,vUv-vec2(e.x,0.)).rgb,L), g=dot(texture(tHdr,vUv+vec2(0.,e.y)).rgb,L), d=dot(texture(tHdr,vUv-vec2(0.,e.y)).rgb,L), l0=dot(m,L), l1=clamp(l0+(l0*4.-a-b-g-d)*uNitidez*1.3,min(l0,min(min(a,b),min(g,d))),max(l0,max(max(a,b),max(g,d)))); col*=mix(1.,(l1+1e-4)/(l0+1e-4),cn); }
+    if(px<3.&&uPosB.y>0.) col=mix(nitido(vUv,e,uPosB.y),col,smoothstep(.6,3.,px)); }
   else if(uPosB.y>0.){ col=nitido(vUv,e,uPosB.y); if(ca*uRes.x*sqrt(r2)>.4){ col.r+=texture(tHdr,vUv+dv).r-texture(tHdr,vUv).r; col.b+=texture(tHdr,vUv-dv).b-texture(tHdr,vUv).b; col=max(col,0.); } }
   else { vec3 m=texture(tHdr,vUv).rgb; col=vec3(texture(tHdr,vUv+dv).r,m.g,texture(tHdr,vUv-dv).b);
     // nitidez contida: só até ao que já existe à volta, para não criar halos
@@ -187,6 +188,8 @@ void main(){
 }`;
 const mat = (fs, u, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'precision highp float;\n' + FSV, fragmentShader: (fs.includes('precision highp') ? '' : 'precision highp float; precision highp sampler3D;\n') + fs, uniforms: u, depthTest: false, depthWrite: false, blending: T.NoBlending, ...o });
 
+/** efeitos ligados de origem: quase não pesam */
+export const LEVES = { nitidez: .85, grao: 1, relevo: 1, cor: 1, halo: 1, riscas: .6, raios: 1 };
 export class Pipeline {
   constructor(canvas) {
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -210,6 +213,7 @@ export class Pipeline {
     this.lightU = { tScene: this.tS, tCloud: this.tC, uRes: this.res, uRight: V(new T.Vector3()), uUp: V(new T.Vector3()), uPx: V(.001) };
     this.quality = { cloud: 3, steps: 26 }; this.scale = .6; this.saida = 1; this.fade = 1; this.speed = 0; this.niveis = new Map(); this.saidas = new Map();
     // a composição é a primeira peça da cena das luzes: fica tudo numa só passagem
+    this.efeitos(LEVES);
     { const q = new T.Mesh(this.tri.geometry, this.mComp); q.frustumCulled = false; q.renderOrder = -1e6; this.glow.add(q); }
   }
   alvo(w, h, L, o = {}) { const t = new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...o }); L.push(t); return t; }
@@ -249,7 +253,7 @@ export class Pipeline {
   /** movimento de quem voa entre duas imagens: o ponto do corpo visto agora, onde estava antes. m: matriz 3x4 do osso da anca */
   segue(g, m, chao) { const c = this.corpo, A = this._a ||= new T.Matrix4(); A.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1); (this._g ||= new T.Matrix4()).makeTranslation(g.x, g.y, g.z); A.premultiply(this._g); c.B = A; c.p = g; c.chao = chao; }
   /** efeitos de imagem, cada um de 0 a 1 */
-  efeitos(o = {}) { const g = (k) => o[k] || 0; this.mComp.uniforms.uPos.value.set(g('cantos'), g('contacto'), g('reflexos'), 0); this.mFinal.uniforms.uPosB.value.set(g('relevo'), g('nitidez'), g('grao'), g('cor')); this.mFinal.uniforms.uPosC.value.set(g('halo'), g('riscas'), g('raios'), 0); }
+  efeitos(o = {}) { this.ef = o; const g = (k) => o[k] || 0; this.mComp.uniforms.uPos.value.set(g('cantos'), g('contacto'), g('reflexos'), 0); this.mFinal.uniforms.uPosB.value.set(g('relevo'), g('nitidez'), g('grao'), g('cor')); this.mFinal.uniforms.uPosC.value.set(g('halo'), g('riscas'), g('raios'), 0); }
   /** passagem de ecrã inteiro. Limpar antes não é para apagar: nas GPU por blocos evita ler da memória a imagem antiga */
   pass(m, target) { const R = this.R; this.tri.material = m; R.setRenderTarget(target); R.clear(true, false, false); R.render(this.fs, this.fcam); }
   render(shift) {

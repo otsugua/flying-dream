@@ -80,6 +80,7 @@ Regras para mexer no motor:
 9. Terceiro teste no iPad mini, já com a escolha por quarteirão: 60 fps no Dourado e 54 na Elétrica com chuva, com a qualidade normal. Os prédios deixaram de pesar; o maior custo é a reconstrução (3,4 ms), depois os pontos da cena (2,5 a 4 ms), a rua e as obras (1,5 a 1,8 ms) e o brilho (1,4 ms).
 
 10. Na serra manda a mesma ideia: uma ordem de desenho por tipo de árvore e nada do que está atrás de uma crista. `Serra.horizonte` guarda, em cada direção, até onde o relevo sobe, sempre por defeito: ao mexer no relevo ou na altura das árvores, comparar com e sem ele (`serra.atras = () => false`).
+11. Os efeitos de imagem ligam-se em `Pipeline.efeitos` (`LEVES`, em `src/render.js`), cada um de 0 a 1. O halo, as riscas, os raios e a claridade à volta de cada ponto juntam-se numa imagem a um quarto da resolução (`LUZ_FS`): feitos no ecrã inteiro custavam sete vezes mais.
 
 ## Onde mexer
 
