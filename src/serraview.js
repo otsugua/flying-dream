@@ -70,7 +70,7 @@ void main(){ vec3 b=(modelMatrix*vec4(iA.xyz,1.)).xyz; float d=length(b-uCam); v
 const ARV_FS = CAB + LUZ.replace(/float sombraS[^\n]*\n/, '').replace(/vec3 corArv[^\n]*\n/, '') + /* glsl */`
 in vec3 vN, vW, vC; in vec4 vQ; in vec3 vK; uniform sampler2D uFol; uniform float uGig, uNeveY;
 void main(){ gNe=vec3(0.); float ao=min(length(vN),1.); vec3 N=vN/max(ao,1e-3), V=vW-uCam; float dist=length(V); V/=dist; vec3 alb; float wrap=.45, tr=0.;
-  if(vQ.z<.5){ vec4 t=texture(uFol,vQ.xy); if(t.a<.42) discard; if(!gl_FrontFacing&&dot(N,V)>.0) N=normalize(N-V*dot(N,V)*1.2); alb=vC*(.30+1.55*t.r)*(1.+.35*t.g); tr=.55; }
+  if(vQ.z<.5){ vec4 t=texture(uFol,vQ.xy); if(t.a<mix(.42,.26,smoothstep(90.,700.,dist))) discard; if(!gl_FrontFacing&&dot(N,V)>.0) N=normalize(N-V*dot(N,V)*1.2); alb=vC*(.30+1.55*t.r)*(1.+.35*t.g); tr=.55; }
   else if(vQ.z<1.5){ float g=n2(vW.xz*1.9+vW.y*2.3)*.6+n2(vW.xy*4.7+vW.z*3.)*.4, k=smoothstep(420.,60.,dist); alb=vC*mix(1.02,.35+1.35*g,k); N=normalize(N+(vec3(n2(vW.zy*3.1),n2(vW.xy*3.7),n2(vW.xz*3.3))-.5)*1.1*k); tr=.35; }
   else { vec2 u=uGig>.5?vec2(vQ.x*5.+n2(vW.xz*.3+vW.y*.11)*.10,vQ.y*7.3):vec2(vQ.x,vQ.y*9.); vec4 b=mt(9.,u), b2=mt(9.,vec2(u.x*2.+.3,u.y*3.7+n2(vec2(u.x*3.,1.)))); vec3 T_=normalize(cross(vec3(0,1,0),N)+1e-4); alb=mix(vec3(.060,.046,.034),vec3(.125,.098,.072),b.z*.55)*(.35+.75*b2.z); if(uGig>.5){ float mu=smoothstep(.62,.30,vQ.y*3.2+n2(vW.xz*.9+vW.y*.35)*.55)*smoothstep(.25,.8,b.z*.5+N.y*.5+.25); alb=mix(alb,vec3(.040,.068,.014)*(.5+.8*b2.z),mu*.85); } N=normalize(N+T_*(b.x*1.1+b2.x*.5)+vec3(0,1,0)*(b.y*.6+b2.y*.4)); wrap=.12; }
   float ln=uNeveY, nv=smoothstep(ln-330.,ln+160.,vK.y)*smoothstep(.10,.62,N.y+.35*(n2(vW.xz*2.3+vW.y)-.5))*(vQ.z>1.5?.35:.92); alb=mix(alb,vec3(.62,.66,.71),nv*ao);
