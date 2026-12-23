@@ -81,7 +81,7 @@ ${COMMON}
 in vec3 vP; in vec3 vN; in vec3 vT; in vec2 vU; flat in vec4 vI; flat in vec4 vS; in vec2 vL; flat in vec3 vB;
 uniform vec4 uWin;     // intensidade, fração acesa, saturação, brilho interior
 uniform vec3 uWinA, uWinB, uWinC; uniform vec3 uTint; uniform float uDetail;
-uniform sampler2D uShMap; uniform mat4 uShMat; uniform vec4 uShP;
+uniform vec4 uPulse; uniform sampler2D uShMap; uniform mat4 uShMat; uniform vec4 uShP;
 out vec4 o;
 float pulse(float x, float w, float f){ // cobertura filtrada de uma janela centrada na célula
   float a=.5-w*.5; vec2 e=vec2(x-f*.5,x+f*.5); vec2 I=floor(e)*w+clamp(fract(e)-a,0.,w); return clamp((I.y-I.x)/f,0.,1.);
@@ -129,6 +129,7 @@ void main(){
     if(max(L.x,L.y)<=0.) rm=room(id,s,seed);
     else { ivec2 l0=ivec2(floor(L)); vec2 t=fract(L); vec4 a=room(ivec2(id.x>>l0.x,id.y>>l0.y),s,seed), b=room(ivec2(id.x>>(l0.x+1),id.y>>l0.y),s,seed);
       rm=mix(a,b,t.x); if(L.y>0.){ a=room(ivec2(id.x>>l0.x,id.y>>(l0.y+1)),s,seed); b=room(ivec2(id.x>>(l0.x+1),id.y>>(l0.y+1)),s,seed); rm=mix(rm,mix(a,b,t.x),t.y); } }
+    if(uPulse.w>0.){ float d=length(vP-uPulse.xyz)-uPulse.w, q=exp(-d*d/(d<0.?5200.:500.))*smoothstep(900.,350.,uPulse.w); rm.rgb=rm.rgb*(1.+1.6*q)+mix(uWinB,uWinA,.4)*q*.9*step(.42,h31(ivec3(id,23))); } // onda dos segredos
     if(shop){ rm.rgb=(h31(ivec3(id,7))<.62?mix(uWinB,uWinA,h31(ivec3(id,8))):vec3(0))*1.1; }
     float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); vec3 Rf=reflect(V,N);
     vec3 glassA=vec3(.02,.025,.03);

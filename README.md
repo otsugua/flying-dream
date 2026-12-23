@@ -21,16 +21,22 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 | Olhar | arrastar à direita | stick direito | arrastar o rato |
 | Subir, levantar voo | Subir | A / ✕ | espaço |
 | Descer, aterrar | Descer | B / ○ | C |
-| Acelerar | Acelerar, ou stick até ao limite | RT / R2 | Shift |
+| Acelerar | Acelerar, ou stick até ao limite | RT / R2, conforme a pressão | Shift |
+| Travar | | LT / L2, conforme a pressão | |
 | Pirueta | | LB, RB | Q, E |
 | Ambiente | botão redondo | Y / △ | M |
 | Pausa | botão pausa | Start | P |
 | Esconder botões | | View | H |
 
+## Segredos do sonho
+
+Há seis coisas impossíveis escondidas perto do início, e outras seis em cada região mais longe. A porta existe em todos os ambientes; a baleia é do Dourado; o cardume e a lua são da Noite azul; o jardim e a escada são da Névoa verde. Os que já encontraste ficam registados na Pausa, com pistas para os que faltam.
+
 ## Onde mexer
 
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
+- `src/segredos.js`: os seis segredos do sonho (forma, sítio, som e o que acontece quando se descobrem)
 - `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto com forro âmbar e óculos escuros; escolhe-se em Pausa, Roupa)
 - `src/main.js`: câmara e ciclo do jogo
 - `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)

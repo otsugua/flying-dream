@@ -27,14 +27,14 @@ export class Player {
   }
   // ---------------------------------------------------------------- voo
   fly(dt, I, cy, cp) {
-    const v = this.vel, n = V(), sp0 = v.length(), f = V(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), r = V(-Math.cos(cy), 0, Math.sin(cy)), mag = Math.min(1, Math.hypot(I.mx, I.my)), boost = I.boost && (mag > .2 || !I.touch);
-    const w = V().addScaledVector(f, boost && mag < .2 ? 1 : I.my).addScaledVector(r, I.mx); if (w.length() > 1) w.normalize(); this.air += dt;
-    this.boosting = boost; if (boost && !this.wasB) this.ev('boost'); this.wasB = boost;
-    const dy = w.length() > .01 ? w.y / w.length() : 0, max = (boost ? 82 : 27) * (1 + .5 * Math.max(0, -dy) - .16 * Math.max(0, dy)); w.multiplyScalar(max); const uy = I.up - I.down; w.y += uy * (boost ? 34 : 15); if (w.length() > max && w.length() > 1) w.multiplyScalar(Math.max(max, 15) / w.length());
-    const tl = w.length(), decel = sp0 - tl; this.braking = damp(6, dt) * ((tl < 3 && sp0 > 7 ? clamp(sp0 / 30) : 0) - (this.braking || 0)) + (this.braking || 0);
+    const v = this.vel, n = V(), sp0 = v.length(), f = V(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), r = V(-Math.cos(cy), 0, Math.sin(cy)), mag = Math.min(1, Math.hypot(I.mx, I.my)), gas = I.boost && (mag > .2 || !I.touch) ? I.gas || 1 : 0, boost = gas > .35, trava = I.brake || 0; this.gas = gas;
+    const w = V().addScaledVector(f, gas > 0 && mag < .2 ? 1 : I.my).addScaledVector(r, I.mx); if (w.length() > 1) w.normalize(); this.air += dt;
+    this.boosting = boost; this.gasS = (this.gasS || 0) + (gas - (this.gasS || 0)) * damp(4, dt); { const s = gas - this.gasS; if (s > .30 && gas > .4 && !this.wasB) { this.ev('boost', clamp(s * 1.15)); this.wasB = true; } if (gas < .25) this.wasB = false; } // só há arranque se o gatilho for apertado depressa
+    const dy = w.length() > .01 ? w.y / w.length() : 0, max = (gas > 0 ? lerp(lerp(4, 27, clamp(mag / .5)), 82, Math.pow(gas, 1.35)) : 27) * (1 - trava) * (1 + .5 * Math.max(0, -dy) - .16 * Math.max(0, dy)); w.multiplyScalar(max); const uy = I.up - I.down; w.y += uy * lerp(15, 34, gas) * (1 - .6 * trava); if (w.length() > max && w.length() > 1) w.multiplyScalar(Math.max(max, 15 * (1 - .6 * trava)) / w.length());
+    const tl = w.length(), decel = sp0 - tl; this.braking = damp(6, dt) * (Math.max(tl < 3 && sp0 > 7 ? clamp(sp0 / 30) : 0, trava * clamp(sp0 / 26)) - (this.braking || 0)) + (this.braking || 0);
     if (tl > .4) {
-      const s = lerp(sp0, tl, damp(tl > sp0 ? (boost ? 1.25 : 1.7) : .85, dt)); if (sp0 > 1.2) { const d = V().copy(v).divideScalar(sp0), e = w.clone().divideScalar(tl), a = d.angleTo(e), k = damp(lerp(4.6, 2.5, clamp(sp0 / 80)), dt); if (a > 3.0) d.lerp(r, .05); if (a > 1e-3) { const ax = V().crossVectors(d, e); if (ax.lengthSq() > 1e-8) d.applyAxisAngle(ax.normalize(), a * k); } v.copy(d.multiplyScalar(s * (1 - .25 * smooth(1.2, 3, a) * k * 4))); } else v.lerp(w, damp(3.2, dt));
-    } else { v.multiplyScalar(Math.exp(-dt * lerp(1.9, 1.0, clamp(sp0 / 60)))); if (sp0 < .6) v.multiplyScalar(Math.exp(-dt * 2)); } void decel;
+      const s = lerp(sp0, tl, damp(tl > sp0 ? lerp(1.7, 1.25, gas) : .85 + trava * 1.5, dt)); if (sp0 > 1.2) { const d = V().copy(v).divideScalar(sp0), e = w.clone().divideScalar(tl), a = d.angleTo(e), k = damp(lerp(4.6, 2.5, clamp(sp0 / 80)), dt); if (a > 3.0) d.lerp(r, .05); if (a > 1e-3) { const ax = V().crossVectors(d, e); if (ax.lengthSq() > 1e-8) d.applyAxisAngle(ax.normalize(), a * k); } v.copy(d.multiplyScalar(s * (1 - .25 * smooth(1.2, 3, a) * k * 4))); } else v.lerp(w, damp(3.2, dt));
+    } else { v.multiplyScalar(Math.exp(-dt * (lerp(1.9, 1.0, clamp(sp0 / 60)) + trava * 1.4))); if (sp0 < .6) v.multiplyScalar(Math.exp(-dt * 2)); } void decel;
     // desvio suave: ao aproximar-se de uma fachada a velocidade é encaminhada para a tangente
     const sp = v.length(); if (sp > 6) { const la = clamp(sp * .22, 2, 16), d = sdf(this.pos.x + v.x / sp * la, this.pos.y + v.y / sp * la, this.pos.z + v.z / sp * la, n), vn = v.dot(n); if (d < 5 && vn < 0 && !(n.y > .7 && (uy < 0 || dy < -.35))) { const k = damp(9 * (1 - d / 5) + 1, dt); v.addScaledVector(n, -vn * k * 1.05); if (Math.abs(n.y) < .5) { const hd = clamp(-vn / sp); v.y += sp * hd * hd * Math.min(1, k * 1.6) * (dy < -.4 || uy < 0 ? -1 : 1); } const s2 = v.length(); if (s2 > 1) v.multiplyScalar(lerp(1, sp / s2, .8)); } }
     if (this.pos.y > 1500) v.y = Math.min(v.y, (1600 - this.pos.y) * .2);
@@ -54,13 +54,13 @@ export class Player {
   // ---------------------------------------------------------------- chão
   ground(dt, I, cy) {
     const v = this.vel, mag = Math.min(1, Math.hypot(I.mx, I.my)); if (this.landT > 0) this.landT -= dt;
-    const lock = this.hard && this.landT > .35 ? 0 : 1, ma = mag < .08 ? 0 : mag; let sp = ma === 0 ? 0 : ma < .6 ? lerp(.8, 1.5, ma / .6) : lerp(1.5, 4.6, (ma - .6) / .4); if (I.boost && ma) sp = 7.6; sp *= lock * (this.takeT >= 0 ? .4 : 1);
+    const lock = this.hard && this.landT > .35 ? 0 : 1, ma = mag < .08 ? 0 : mag; let sp = ma === 0 ? 0 : ma < .6 ? lerp(.8, 1.5, ma / .6) : lerp(1.5, 4.6, (ma - .6) / .4); { const g = I.boost ? I.gas || 1 : 0; if (g && ma) sp = lerp(sp, 7.6, g); sp *= 1 - .75 * (I.brake || 0); } sp *= lock * (this.takeT >= 0 ? .4 : 1);
     if (ma) { const a = cy + Math.atan2(-I.mx, I.my); this.want = a; this.yaw += wrapPi(a - this.yaw) * damp(lerp(9, 6, clamp(sp / 7)), dt) * lock; }
     const fx = Math.sin(this.yaw) * sp, fz = Math.cos(this.yaw) * sp, k = damp(sp > .1 ? 7 : 9, dt); v.x += (fx - v.x) * k; v.z += (fz - v.z) * k; v.y = 0; if (Math.hypot(v.x, v.z) < .03) v.x = v.z = 0;
     this.pos.x += v.x * dt; this.pos.z += v.z * dt; const n = V(); for (let i = 0; i < 2; i++) { const d = sdf(this.pos.x, this.feet + 1.05, this.pos.z, n, 8); if (d < .3 && Math.abs(n.y) < .5) { this.pos.x += n.x * (.3 - d); this.pos.z += n.z * (.3 - d); } }
     const fl = floorAt(this.pos.x, this.pos.z, this.feet + .78, .06); if (fl < this.feet - .8) { this.go(.8, 1.05); this.stepOff = 1; return; }
     this.feet += (fl - this.feet) * damp(16, dt); this.pos.y = this.feet + this.stand;
-    if (I.up > .5 && this.takeT < 0 && lock) { this.takeT = 0; } if (this.takeT >= 0) { this.takeT += dt; if (this.takeT > .17) { this.go(I.boost ? 34 : 11, 1.5); this.ev('takeoff', I.boost ? 1 : .4); } }
+    if (I.up > .5 && this.takeT < 0 && lock) { this.takeT = 0; } if (this.takeT >= 0) { this.takeT += dt; if (this.takeT > .17) { const g = I.boost ? I.gas || 1 : 0; this.go(lerp(11, 34, g), 1.5); this.ev('takeoff', lerp(.4, 1, g)); } }
   }
   go(vy, k) { this.mode = 'air'; this.vel.x *= k; this.vel.z *= k; this.vel.y = vy; this.air = 0; this.takeT = -1; this.landT = 0; }
   // ---------------------------------------------------------------- animação
