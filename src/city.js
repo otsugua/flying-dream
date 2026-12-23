@@ -1,0 +1,190 @@
+// Gerador procedural da cidade: quarteirões determinísticos por coordenada, infinitos em todas as direções.
+import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
+export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
+export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
+export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
+
+export function downtown(x, z) {
+  const n = vnoise(x / 620 + 7.3, z / 620 + 2.1, 11) * .65 + vnoise(x / 260, z / 260, 12) * .35;
+  const c = Math.exp(-(x * x + z * z) / (900 * 900));
+  return clamp(smooth(.3, .72, n) * .85 + c * .45);
+}
+
+export function makeBlock(ix, iz) {
+  const R = rng((hash2(ix, iz, 1) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R();
+  const X0 = ix * PX + AV / 2, Z0 = iz * PZ + ST / 2, W = PX - AV, D = PZ - ST, cx = X0 + W / 2, cz = Z0 + D / 2;
+  const parts = [], props = [], solids = [], lights = [], trees = [];
+  const add = (x, y, z, w, h, d, o = {}) => {
+    const a = [x, y, z, o.yaw || 0, w, h, d, o.r || 0, o.t ?? 1, o.s ?? S.PLAIN, o.seed ?? R(), o.p || 0];
+    (o.prop ? props : parts).push(...a);
+    if (!o.ghost) { const yaw = o.yaw || 0; solids.push({ x, z, y0: y, y1: y + h, hw: w / 2, hd: d / 2, r: Math.min(o.r || 0, w / 2, d / 2), t: o.t ?? 1, p: o.p || 0, c: Math.cos(yaw), s: Math.sin(yaw), R: Math.hypot(w, d) / 2 }); }
+    return y + h;
+  };
+  const beacon = (x, y, z, k = 1) => { lights.push(x, y, z, 1, .09, .04, 2.2 * k, R()); };
+  // quiosques, máquinas e depósitos nas coberturas
+  function roofStuff(x, z, w, d, y, low) {
+    const n = Math.floor(clamp(w * d / 170, 1, 6));
+    const k = Math.min(w, d);
+    if (k < 9) return;
+    const mw = r(.25, .42) * w, md = r(.25, .42) * d, mh = r(3, 5.5), mx = x + r(-.18, .18) * w, mz = z + r(-.18, .18) * d;
+    add(mx, y, mz, mw, mh, md, { s: S.LOUVER, p: .3 });
+    if (R() < .55) add(mx + r(-.2, .2) * mw, y + mh, mz, r(1.5, 3), r(1.4, 2.4), r(1.5, 3), { s: S.METAL, prop: 1 });
+    for (let i = 0; i < n; i++) {
+      const px = x + r(-.42, .42) * (w - 4), pz = z + r(-.42, .42) * (d - 4);
+      if (Math.abs(px - mx) < mw / 2 + 2 && Math.abs(pz - mz) < md / 2 + 2) continue;
+      const q = R();
+      if (low && q < .4) { // depósito de água
+        const rr = r(1.5, 2.1), hh = r(2.8, 3.6), leg = 2.6;
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(px + a * rr * .62, y, pz + b * rr * .62, .18, leg, .18, { s: S.METAL, prop: 1, ghost: 1 });
+        add(px, y + leg, pz, rr * 2, hh, rr * 2, { r: rr, s: S.WOOD, prop: 1 }); add(px, y + leg + hh, pz, rr * 2.12, 1.1, rr * 2.12, { r: rr * 1.06, t: .06, s: S.WOOD, prop: 1, ghost: 1 });
+      } else if (q < .8) { const a = r(1.4, 3.2), b = r(1.2, 2.4); add(px, y, pz, a, r(1, 1.8), b, { s: S.METAL, prop: 1 }); if (R() < .5) add(px + a + .5, y, pz, a, r(1, 1.8), b, { s: S.METAL, prop: 1 }); }
+      else { add(px, y, pz, .7, r(1.4, 2.2), .7, { r: .35, s: S.METAL, prop: 1 }); }
+    }
+  }
+  const mast = (x, y, z, h) => { add(x, y, z, .9, h * .45, .9, { r: .45, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x, y + h * .45, z, .42, h * .55, .42, { r: .21, t: .3, s: S.METAL, prop: 1, ghost: 1 }); beacon(x, y + h, z); };
+  const corners = (x, y, z, w, d) => { for (const [a, b] of [[-1, -1], [1, 1], [1, -1], [-1, 1]]) beacon(x + a * (w / 2 - .4), y + .9, z + b * (d / 2 - .4), .55); };
+
+  function building(x, z, w, d, H) {
+    const seed = R(), q = R(), k = Math.min(w, d);
+    if (H < 62) {
+      const s = q < .42 ? S.BRICK : q < .7 ? S.GRID : q < .88 ? S.RIBBON : S.PIERS;
+      let y = add(x, 0, z, w, H, d, { s, seed, p: .5 });
+      if (H > 34 && R() < .4 && k > 18) { const f = r(.55, .8); y = add(x, y, z, w * f, r(8, 16), d * f, { s, seed, p: .5 }); roofStuff(x, z, w * f, d * f, y, 1); } else roofStuff(x, z, w, d, y, 1);
+      return;
+    }
+    if (H < 125 || k < 20) {
+      const s = q < .3 ? S.GRID : q < .55 ? S.PIERS : q < .78 ? S.RIBBON : S.GLASS;
+      if (R() < .5) { const y = add(x, 0, z, w, H, d, { s, seed, p: .5, r: s === S.GLASS && R() < .5 ? r(2, 5) : 0 }); roofStuff(x, z, w, d, y); }
+      else {
+        const h1 = H * r(.45, .7), f = r(.68, .86); add(x, 0, z, w, h1, d, { s, seed, p: .5 });
+        const y = add(x + r(-.5, .5) * w * (1 - f), h1, z + r(-.5, .5) * d * (1 - f), w * f, H - h1, d * f, { s, seed, p: .5 }); roofStuff(x, z, w * f * .8, d * f * .8, y);
+      }
+      return;
+    }
+    // arranha-céus
+    const t = R();
+    if (t < .26) { // vidro com pódio
+      const ph = r(12, 26); add(x, 0, z, w, ph, d, { s: S.STEEL, seed, p: .5 });
+      const f = r(.72, .9), rr = R() < .45 ? r(3, 9) : 0, s = R() < .6 ? S.GLASS : S.STEEL, ww = w * f, dd = d * f;
+      const y = add(x, ph, z, ww, H - ph, dd, { s, seed, r: rr, p: .5 });
+      const y2 = add(x, y, z, ww * .72, r(5, 9), dd * .72, { s: S.LOUVER, r: rr * .7, p: .4 }); if (H > 200) { mast(x, y2, z, r(18, 46)); corners(x, y, z, ww, dd); }
+    } else if (t < .5) { // art déco em patamares
+      const s = R() < .75 ? S.PIERS : S.GRID; let y = 0, ww = w, dd = d; const n = 3 + (R() * 3 | 0), cuts = [.34, .58, .76, .89, 1]; let prev = 0;
+      for (let i = 0; i < n; i++) { const top = i === n - 1 ? H : H * (cuts[i] + r(-.04, .04)); y = add(x, prev, z, ww, top - prev, dd, { s, seed, p: .5 }); prev = top; const f = r(.7, .85); ww *= f; dd *= f; }
+      if (R() < .7) { const c = Math.min(ww, dd) * .9; y = add(x, y, z, c, c * .8, c, { s: S.LOUVER, t: .72 }); y = add(x, y, z, c * .62, c * r(1.4, 2.4), c * .62, { s: S.METAL, t: .04, ghost: 1 }); mast(x, y - 1, z, r(12, 26)); }
+      else { roofStuff(x, z, ww * 1.2, dd * 1.2, y); }
+    } else if (t < .62) { // cilíndrico
+      const D0 = k * .92, ph = r(8, 16); add(x, 0, z, w, ph, d, { s: S.GRID, seed, p: .5 });
+      const y = add(x, ph, z, D0, H - ph, D0, { s: R() < .5 ? S.RIBBON : S.GLASS, seed, r: D0 / 2, p: .6 }); const y2 = add(x, y, z, D0 * .6, 6, D0 * .6, { s: S.LOUVER, r: D0 * .3, p: .4 }); if (H > 190) mast(x, y2, z, r(14, 30));
+    } else if (t < .74) { // obelisco afunilado
+      const f = r(.45, .68), s = R() < .5 ? S.GLASS : S.PIERS; const y = add(x, 0, z, w * .94, H, d * .94, { s, seed, t: f, r: R() < .4 ? 4 : 0 }); add(x, y, z, w * f * .7, 6, d * f * .7, { s: S.LOUVER, p: .3 }); mast(x, y + 6, z, r(16, 40)); 
+    } else { // lâmina simples e alta
+      const s = [S.GRID, S.RIBBON, S.PIERS, S.STEEL][R() * 4 | 0], nz = R() < .5; const ww = nz ? w * .9 : Math.max(16, w * .62), dd = nz ? Math.max(16, d * .62) : d * .9;
+      add(x, 0, z, w, r(6, 14), d, { s: S.STEEL, p: .5 }); const y = add(x, 0, z, ww, H, dd, { s, seed, p: .7 }); roofStuff(x, z, ww, dd, y); if (H > 180) { corners(x, y, z, ww, dd); if (R() < .5) mast(x + ww * .3, y, z, r(12, 28)); }
+    }
+  }
+
+  const dt = downtown(cx, cz), kind = R();
+  const near0 = (ix === 0 || ix === -1) && iz === -1;
+  if (near0) { // torres gémeas do ponto de partida, ligadas por uma ponte sobre a avenida
+    const sx = ix === 0 ? 1 : -1, tx = sx * (AV / 2 + 21), tz = -ST / 2 - 26;
+    add(tx, 0, tz, 42, 236, 46, { s: S.PIERS, seed: .31, p: .7 }); add(tx, 236, tz, 28, 22, 30, { s: S.PIERS, seed: .31, p: .5 }); mast(tx, 258, tz, 34); corners(tx, 236, tz, 42, 46);
+    add(tx, 0, tz + 1, 44, 142, 50, { s: S.PIERS, seed: .31, p: .7 }); // ressalto escuro que enquadra a avenida
+    if (sx > 0) { add(0, 137.4, tz + 14, AV + 2, 4, 15, { s: S.DECK, seed: .5, p: .22 }); add(0, 134.8, tz + 14, AV + 2, 2.6, 9, { s: S.METAL, seed: .4 }); }
+    building(sx * (AV / 2 + 72), cz, 46, 60, 96 + R() * 70);
+    building(tx, Z0 + 12, 40, 20, 60 + R() * 30);
+  } else if (kind < .055 && Math.abs(ix) + Math.abs(iz) > 1) { // parque
+    add(cx, 0, cz, W, .35, D, { s: S.GRASS, p: 0 });
+    for (let i = 0; i < 46; i++) { const a = r(-.47, .47) * W, b = r(-.46, .46) * D; if (Math.abs(a) < 4 || Math.abs(b) < 4 || a * a + b * b < 260) continue; trees.push(cx + a, .3, cz + b, r(.85, 1.6), R() * 6.28); }
+    add(cx, .35, cz, 22, .7, 22, { r: 11, s: S.DECK, p: .3 }); add(cx, 1.05, cz, 3, 9, 3, { t: .5, s: S.PLAIN });
+  } else if (kind < .055 + .11 * dt && dt > .45) { // praça com torre única
+    const H = lerp(230, 430, R() * dt), k = r(42, 56); add(cx, 0, cz, W, .5, D, { s: S.DECK });
+    const seed = R(), s = R() < .5 ? S.GLASS : S.PIERS, q = R();
+    if (q < .4) { let y = add(cx, .5, cz, k, H * .55, k, { s, seed, p: .5, r: 5 }), yy = y; y = add(cx, yy, cz, k * .78, H * .27, k * .78, { s, seed, p: .5, r: 4 }); y = add(cx, y, cz, k * .55, H * .18, k * .55, { s, seed, p: .5, r: 3 }); mast(cx, y, cz, 55); corners(cx, yy, cz, k, k); }
+    else if (q < .7) { const y = add(cx, .5, cz, k, H, k, { s: S.GLASS, seed, t: .42, r: 3 }); add(cx, y, cz, k * .3, 8, k * .3, { s: S.LOUVER, p: .3 }); mast(cx, y + 8, cz, 48); }
+    else { const y1 = H, y2 = H * .88, g = 30; add(cx - g / 2 - 11, .5, cz, 24, y1, 40, { s, seed, p: .6 }); add(cx + g / 2 + 11, .5, cz, 24, y2, 40, { s, seed, p: .6 }); add(cx, H * .55, cz, g + 2, 8, 12, { s: S.STEEL, p: .4 }); mast(cx - g / 2 - 11, y1 + .5, cz, 34); corners(cx + g / 2 + 11, y2 + .5, cz, 24, 40); }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28, x = cx + Math.cos(a) * 43, z = cz + Math.sin(a) * 33; trees.push(x, .5, z, r(.7, 1), R() * 6.28); }
+  } else {
+    // subdivide o quarteirão em lotes
+    const lots = [];
+    (function split(x, z, w, d, n) {
+      const big = lerp(30, 50, dt) * r(.85, 1.25);
+      if (n > 4 || (w < big && d < big)) { lots.push([x, z, w, d]); return; }
+      if (w / d > r(.8, 1.2)) { const f = r(.38, .62); split(x, z, w * f, d, n + 1); split(x + w * f, z, w * (1 - f), d, n + 1); }
+      else { const f = r(.38, .62); split(x, z, w, d * f, n + 1); split(x, z + d * f, w, d * (1 - f), n + 1); }
+    })(X0, Z0, W, D, 0);
+    // a avenida central fica mais aberta para a vista inicial
+    const open = Math.abs(ix + .5) < 1 && iz >= 0 && iz < 3;
+    for (const [x, z, w, d] of lots) {
+      if (R() < .035) continue;
+      const g = R() < .5 ? 0 : r(0, 2.4), q = R();
+      let H = lerp(20, 58, R()) + dt * 40 * R();
+      if (q < .16 + dt * .5) H = lerp(80, 210, Math.pow(R(), 1.3)) * lerp(.75, 1.25, dt);
+      if (q < dt * .13) H = lerp(210, 345, R());
+      if (open) H = Math.min(H, 60 + iz * 34 + R() * 26);
+      building(x + w / 2, z + d / 2, w - g, d - g, H);
+    }
+  }
+  // candeeiros e árvores de passeio
+  const lampZ = [16, 48, 80], lampX = [16, 48, 80, 112];
+  for (const z of lampZ) for (const sx of [1, -1]) lamp(ix * PX + (sx > 0 ? 11.6 : PX - 11.6), iz * PZ + z, sx > 0 ? -1 : 1, 0);
+  for (const x of lampX) for (const sz of [1, -1]) lamp(ix * PX + x, iz * PZ + (sz > 0 ? 7.2 : PZ - 7.2), 0, sz > 0 ? -1 : 1);
+  function lamp(x, z, dx, dz) {
+    add(x, 0, z, .2, 8.2, .2, { r: .1, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x + dx * 1.1, 8.1, z + dz * 1.1, dx ? 2.4 : .1, .1, dz ? 2.4 : .1, { s: S.METAL, prop: 1, ghost: 1 });
+    add(x + dx * 2.1, 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
+  }
+  if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
+  return { ix, iz, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+}
+
+// ---- colisões: campo de distância à volta de um ponto
+const cache = new Map(); let stamp = 0;
+export function block(ix, iz) {
+  const k = ix + ',' + iz; let b = cache.get(k);
+  if (!b) { b = makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
+  b.used = stamp++; return b;
+}
+const near = []; let nk = '', nx = 0, nz = 0;
+function gather(x, z) { // sólidos num raio de ~1 quarteirão
+  const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
+  if (k !== nk) { nk = k; near.length = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near.push(...block(ix + a, iz + b).solids); }
+  return near;
+}
+// distância 2D assinada ao contorno (caixa arredondada, com afunilamento à altura y)
+function d2(s, x, z, y, out) {
+  const dx = x - s.x, dz = z - s.z, lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c;
+  const f = s.t === 1 ? 1 : lerp(1, s.t, clamp((y - s.y0) / (s.y1 - s.y0))), hw = s.hw * f, hd = s.hd * f, r = Math.min(s.r, hw, hd);
+  const qx = Math.abs(lx) - hw + r, qz = Math.abs(lz) - hd + r;
+  let d, gx, gz;
+  if (qx > 0 && qz > 0) { const l = Math.hypot(qx, qz); d = l - r; gx = qx / (l || 1); gz = qz / (l || 1); } else if (qx > qz) { d = qx - r; gx = 1; gz = 0; } else { d = qz - r; gx = 0; gz = 1; }
+  if (out) { gx *= Math.sign(lx) || 1; gz *= Math.sign(lz) || 1; out.x = gx * s.c + gz * s.s; out.z = -gx * s.s + gz * s.c; }
+  return d;
+}
+const g = { x: 0, z: 0 };
+/** distância ao sólido mais próximo; preenche n com a normal */
+export function sdf(x, y, z, n, max = 60) {
+  let best = y, L = gather(x, z); if (n) { n.x = 0; n.y = 1; n.z = 0; }
+  if (best > max) best = max;
+  for (let i = 0; i < L.length; i++) {
+    const s = L[i]; const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
+    if (vy > best) continue; const ddx = x - s.x, ddz = z - s.z; if (Math.max(Math.abs(ddx), Math.abs(ddz)) - s.R > best) continue;
+    const h = d2(s, x, z, y, n && g); let d;
+    if (h > 0 && vy > 0) { d = Math.hypot(h, vy); if (d < best && n) { n.x = g.x * h / d; n.z = g.z * h / d; n.y = (y > s.y1 ? 1 : -1) * vy / d; } }
+    else if (h > vy) { d = h; if (d < best && n) { n.x = g.x; n.z = g.z; n.y = 0; } }
+    else { d = vy; if (d < best && n) { n.x = 0; n.z = 0; n.y = y - s.y0 < s.y1 - y ? -1 : 1; } }
+    if (d < best) best = d;
+  }
+  return best;
+}
+/** superfície pisável mais alta abaixo de y */
+export function floorAt(x, z, y, rad = .22) {
+  let best = 0; const L = gather(x, z);
+  for (let i = 0; i < L.length; i++) {
+    const s = L[i]; if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
+    const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) best = t; else if (s.y1 > best && t > y) best = s.y1; }
+  }
+  return best;
+}
+export function ray(ox, oy, oz, dx, dy, dz, max, rad) { // esfera a avançar pelo campo de distância
+  let t = 0; for (let i = 0; i < 40 && t < max; i++) { const d = sdf(ox + dx * t, oy + dy * t, oz + dz * t, null, 30) - rad; if (d < .02) return Math.max(t, 0); t += Math.max(d, .04); } return Math.min(t, max);
+}

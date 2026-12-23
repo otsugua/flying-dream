@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<!-- Créditos. Corpo, roupa e cabelo: MakeHuman (CC0). Movimento: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Letra: Josefin Sans (SIL OFL 1.1). Motor: three.js, (c) 2010-2026 three.js authors (MIT). -->
+<title>Pairar</title>
+<meta name="claude:search" content="Pairar é um jogo de voo em 3D: controlas uma pessoa normal, de casaco comprido, que voa livremente entre arranha-céus vazios acima de um mar de nuvens. Podes voar, pairar, aterrar e andar. Tem três ambientes: dourado, noite azul e névoa verde. Funciona com toque no iPad, comando ou teclado. Sandbox de voo, flying game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pairar">
+<meta name="theme-color" content="#0b0b0a">
+<style>
+@font-face{font-family:Josefin;font-weight:300;src:url(/*F300*/) format("woff2")}
+@font-face{font-family:Josefin;font-weight:400;src:url(/*F400*/) format("woff2")}
+:root{color-scheme:dark;--ink:#f6f1e6;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0a;color:var(--ink);font:400 17px/1.45 Josefin,Futura,"Century Gothic",system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity 1.6s}
+.ready canvas{opacity:1}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(9vh + var(--t)) 24px calc(7vh + var(--b));transition:opacity 1.1s;text-align:center}
+#title h1{margin:0;font-weight:300;font-size:clamp(64px,12vw,148px);line-height:.95;letter-spacing:.02em;text-shadow:0 2px 60px rgba(0,0,0,.35)}
+#start{min-height:56px;padding:6px 34px 2px;border-radius:40px;background:rgba(12,12,11,.34);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:20px;opacity:0;transition:opacity .8s}
+.ready #start{opacity:1}
+#load{position:fixed;left:50%;bottom:calc(8vh + var(--b));width:180px;margin-left:-90px;height:2px;background:rgba(246,241,230,.18);transition:opacity .6s}
+#bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}
+.ready #load{opacity:0}
+.playing #title{opacity:0;pointer-events:none}
+.hud{opacity:0;pointer-events:none;transition:opacity .7s}
+.playing .hud{opacity:1;pointer-events:auto}
+.playing.quiet .hud{opacity:.22}
+.paused .hud,.nohud .hud{opacity:0!important;pointer-events:none!important}
+#acts{position:fixed;right:calc(22px + var(--r));bottom:calc(26px + var(--b));display:grid;grid-template-columns:auto auto;gap:14px;align-items:end}
+#acts button{width:84px;height:84px;border-radius:50%;background:rgba(14,14,13,.26);box-shadow:inset 0 0 0 1.5px rgba(246,241,230,.42);display:grid;place-items:center;font-size:15px;touch-action:none;transition:background .15s,transform .15s}
+#acts button.on{background:rgba(246,241,230,.30);transform:scale(.95)}
+#acts svg{width:30px;height:30px;margin-bottom:-6px}
+#acts span{line-height:1;padding-top:2px}
+#acts [data-b=boost]{grid-row:1/3;width:96px;height:96px;margin-bottom:42px}
+.pad #acts,.kb #acts{opacity:0!important;pointer-events:none!important}
+#tools{position:fixed;right:calc(18px + var(--r));top:calc(16px + var(--t));display:flex;gap:12px}
+#tools button{width:48px;height:48px;border-radius:50%;background:rgba(14,14,13,.26);display:grid;place-items:center}
+#tools svg{width:22px;height:22px}
+#bmood i{width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,var(--a) 40%,var(--b) 60%);box-shadow:0 0 0 1.5px rgba(246,241,230,.75);transition:background 1s}
+#stick{position:fixed;left:-62px;top:-62px;width:124px;height:124px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(246,241,230,.45);background:rgba(14,14,13,.14);opacity:0;pointer-events:none;transition:opacity .25s,box-shadow .2s}
+#stick.on{opacity:1}#stick.edge{box-shadow:inset 0 0 0 3px rgba(246,241,230,.95),0 0 40px rgba(246,241,230,.25)}
+#nub{position:absolute;left:34px;top:34px;width:56px;height:56px;border-radius:50%;background:rgba(246,241,230,.55)}
+#hint{position:fixed;left:50%;top:calc(11vh + var(--t));transform:translateX(-50%);max-width:min(560px,82vw);text-align:center;font-size:19px;text-shadow:0 1px 18px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.4);opacity:0;transition:opacity .8s;pointer-events:none}
+#hint.on{opacity:1}.paused #hint,.nohud #hint{opacity:0}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:rgba(8,8,8,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;pointer-events:none;transition:opacity .35s;overflow:auto;touch-action:pan-y}
+.paused #menu{opacity:1;pointer-events:auto}
+#menu>div{width:min(760px,100%);display:grid;gap:30px}
+#moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#moods button{height:112px;border-radius:14px;background:linear-gradient(180deg,var(--a),var(--b));display:flex;align-items:flex-end;padding:12px 14px 8px;font-size:18px;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+#moods button span{text-shadow:0 1px 8px rgba(0,0,0,.7)}
+#moods button[aria-pressed=true]{box-shadow:0 0 0 2px #0b0b0a,0 0 0 4.5px var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:26px 44px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 18px;font-size:16px}dt{opacity:.72}dd{margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:16px}
+.seg{display:flex;background:rgba(246,241,230,.12);border-radius:24px;padding:3px}
+.seg label{position:relative}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:block;padding:10px 16px 6px;border-radius:22px}.seg input:checked+span{background:var(--ink);color:#14130f}.seg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.sw{position:relative;width:56px;height:34px;flex:none}.sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:20px;background:rgba(246,241,230,.18);pointer-events:none;transition:background .2s}.sw i::after{content:"";position:absolute;left:4px;top:4px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .2s,background .2s}
+.sw input:checked+i{background:var(--ink)}.sw input:checked+i::after{transform:translateX(22px);background:#14130f}.sw input:focus-visible+i{outline:2px solid var(--ink);outline-offset:3px}
+input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-x}
+.go{display:flex;gap:14px;flex-wrap:wrap}
+.go button{min-height:54px;padding:6px 30px 2px;border-radius:30px;font-size:19px;box-shadow:inset 0 0 0 1.5px rgba(246,241,230,.5)}
+#back{background:var(--ink);color:#14130f;box-shadow:none}
+@media(max-height:620px),(max-width:560px){#acts button{width:70px;height:70px}#acts [data-b=boost]{width:80px;height:80px;margin-bottom:36px}#moods button{height:72px}#menu>div{gap:18px}}
+@media(prefers-reduced-motion:reduce){#title,.hud,#hint,#menu{transition-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title"><h1>Pairar</h1><button id="start" type="button">Tocar para começar</button></div>
+<div id="load"><div id="bar"></div></div>
+<div id="stick"><div id="nub"></div></div>
+<div id="tools" class="hud">
+<button id="bmood" type="button" aria-label="Mudar de ambiente"><i></i></button>
+<button id="bmenu" type="button" aria-label="Pausa e opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+<div id="acts" class="hud">
+<button type="button" data-b="boost" aria-label="Acelerar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17l7-6 7 6M5 11l7-6 7 6"/></svg><span>Acelerar</span></button>
+<button type="button" data-b="up" aria-label="Subir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg><span>Subir</span></button>
+<button type="button" data-b="down" aria-label="Descer e aterrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg><span>Descer</span></button>
+</div>
+<div id="hint" role="status"></div>
+<div id="menu" role="dialog" aria-label="Pausa"><div>
+<div id="moods"></div>
+<div class="cols">
+<div>
+<div class="row"><span>Imagem</span><div class="seg"><label><input type="radio" name="q" value="suave"><span>Leve</span></label><label><input type="radio" name="q" value="auto"><span>Auto</span></label><label><input type="radio" name="q" value="alta"><span>Máxima</span></label></div></div>
+<label class="row"><span>Sensibilidade</span><input id="sens" type="range" min=".4" max="2" step=".05"></label>
+<label class="row"><span>Som</span><span class="sw"><input id="snd" type="checkbox"><i></i></span></label>
+<label class="row"><span>Inverter eixo vertical</span><span class="sw"><input id="inv" type="checkbox"><i></i></span></label>
+</div>
+<dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>View</dt><dd>esconder botões</dd></dl>
+</div>
+<div class="go"><button id="back" type="button">Voltar a voar</button><button id="fs" type="button">Ecrã inteiro</button></div>
+</div></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

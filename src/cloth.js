@@ -1,0 +1,54 @@
+// Abas do casaco: malha massa-mola (Verlet) presa à cintura, com colisão nas pernas. Simula no referencial da personagem.
+import * as T from 'three';
+import { clamp } from './util.js';
+export class Coat {
+  constructor(rig, data) {
+    this.rig = rig; const r = data.ring, n = r.n, rp = data.get(r.pos), si = data.get(r.si), sw = data.get(r.sw), half = (n - 1) / 2;
+    // racha atrás: a coluna central é duplicada
+    const cols = []; for (let i = 0; i < n; i++) { cols.push(i); if (i === half) cols.push(i); } const NC = this.NC = cols.length, NR = this.NR = 17, L = this.L = .70, slit = this.slit = 9; this.mid = half;
+    const N = this.N = NC * NR; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.nr = new Float32Array(N * 3); this.rest = new Float32Array(N * 3); this.tgt = new Float32Array(N * 3); this.out = new Float32Array(NC * 3); const w = [1.035 + .02, 1.035 - .01];
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const c = cols[i], a = Math.min(j, 1), k = (a * n + c) * 3, t = Math.max(0, j - 1) / (NR - 2), x = rp[k], z = rp[k + 2] - r.cz, l = Math.hypot(x, z), f = 1 + (.06 * t + .085 * t * t) / l + .05 * Math.sin(c * 1.35) * t * .22 / l, q = (j * NC + i) * 3; const ov = (i === half ? -.03 : i === half + 1 ? .03 : 0) * (j >= slit ? Math.min(1, (j - slit + 1) / 4) : 0); this.rest[q] = x * f + ov; this.rest[q + 1] = j < 2 ? w[j] : w[1] - L * t; this.rest[q + 2] = z * f + r.cz; }
+    this.pin = []; for (let j = 0; j < 2; j++) for (let i = 0; i < NC; i++) { const k = (j * n + cols[i]) * 4; this.pin.push([0, 1, 2, 3].map((m) => [si[k + m], sw[k + m]]).filter((e) => e[1] > .01)); }
+    const C = []; const add = (a, b, k) => { const x = this.rest, d = Math.hypot(x[a * 3] - x[b * 3], x[a * 3 + 1] - x[b * 3 + 1], x[a * 3 + 2] - x[b * 3 + 2]); C.push([a, b, d, k]); }; const id = (i, j) => j * NC + i, split = (i, j) => i === half && j >= slit;
+    for (let j = 1; j < NR; j++) for (let i = 0; i < NC; i++) { add(id(i, j - 1), id(i, j), 1); if (i < NC - 1 && !split(i, j)) { if (i === half) C.push([id(i, j), id(i + 1, j), 0, 1]); else { add(id(i, j), id(i + 1, j), 1); add(id(i, j - 1), id(i + 1, j), .35); add(id(i + 1, j - 1), id(i, j), .35); } } if (j > 1) add(id(i, j - 2), id(i, j), .28); if (i < NC - 2 && i !== half && i !== half - 1) add(id(i, j), id(i + 2, j), .10); }
+    this.ca = new Uint16Array(C.map((c) => c[0])); this.cb = new Uint16Array(C.map((c) => c[1])); this.cl = new Float32Array(C.map((c) => c[2])); this.ck = new Float32Array(C.map((c) => c[3]));
+    this.tether = new Float32Array(N); for (let j = 2; j < NR; j++) this.tether.fill((L * (j - 1) / (NR - 2)) * 1.035, j * NC, (j + 1) * NC);
+    // geometria: exterior + interior partilham vértices; o shader vira a normal
+    const idx = []; for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC - 1; i++) { if (i === half && (j >= slit || true)) continue; const a = id(i, j), b = a + 1, c = a + NC, d = c + 1; idx.push(a, c, b, b, c, d); } this.quads = idx;
+    const g = this.geo = new T.BufferGeometry(); g.setAttribute('position', this.aP = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', this.aN = new T.BufferAttribute(this.nr, 3).setUsage(T.DynamicDrawUsage));
+    const uv = new Float32Array(N * 2); for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { uv[(j * NC + i) * 2] = cols[i] / (n - 1); uv[(j * NC + i) * 2 + 1] = j / (NR - 1); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(), 9);
+    this.t = 0; this.first = true; this.v = new T.Vector3(); this.u = new T.Vector3(); this.I = rig.ix;
+  }
+  pinAll() { const { p, o, rest, pin } = this, a = this.v, b = this.u; for (let i = 0; i < pin.length; i++) { a.fromArray(rest, i * 3); let x = 0, y = 0, z = 0, s = 0; for (const [bn, w] of pin[i]) { this.rig.xf(bn, a, b); x += b.x * w; y += b.y * w; z += b.z * w; s += w; } p[i * 3] = o[i * 3] = x / s; p[i * 3 + 1] = o[i * 3 + 1] = y / s; p[i * 3 + 2] = o[i * 3 + 2] = z / s; } }
+  reset() { const { p, o, rest } = this, a = this.v, b = this.u; for (let i = 0; i < this.N; i++) { a.fromArray(rest, i * 3); this.rig.xf(0, a, b); b.toArray(p, i * 3); b.toArray(o, i * 3); } this.first = false; }
+  normals() {
+    const { p, nr, quads: q } = this; nr.fill(0); for (let k = 0; k < q.length; k += 3) { const a = q[k] * 3, b = q[k + 1] * 3, c = q[k + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; nr[a] += x; nr[a + 1] += y; nr[a + 2] += z; nr[b] += x; nr[b + 1] += y; nr[b + 2] += z; nr[c] += x; nr[c + 1] += y; nr[c + 2] += z; }
+    for (let j = 0; j < this.slit; j++) { const a = (j * this.NC + this.mid) * 3, b = a + 3; for (let k = 0; k < 3; k++) nr[a + k] = nr[b + k] = nr[a + k] + nr[b + k]; }
+    for (let i = 0; i < nr.length; i += 3) { const l = 1 / (Math.hypot(nr[i], nr[i + 1], nr[i + 2]) || 1); nr[i] *= l; nr[i + 1] *= l; nr[i + 2] *= l; }
+  }
+  /** wind: velocidade do ar relativa; acc: pseudo-aceleração; floor: altura do chão no referencial local (ou -99) */
+  step(dt, wind, acc, floor) {
+    if (this.first) this.reset(); const { p, o, nr, N, NC, ca, cb, cl, ck, tether } = this, I = this.I, P = this.rig.P, sub = 2, h = Math.min(dt, 1 / 30) / sub, wl = Math.hypot(wind.x, wind.y, wind.z);
+    const caps = []; const cap = (a, b, r0, r1, ext) => { const A = P[I[a]], B = P[I[b]]; caps.push([A.x, A.y, A.z, B.x + (B.x - A.x) * ext, B.y + (B.y - A.y) * ext, B.z + (B.z - A.z) * ext, r0, r1]); };
+    for (const s of ['Left', 'Right']) { cap(s + 'UpLeg', s + 'Leg', .120, .096, 0); cap(s + 'Leg', s + 'Foot', .096, .070, 0); } cap('LeftUpLeg', 'RightUpLeg', .124, .124, 0); { const c = caps[caps.length - 1], g = this.v.set(0, .02, .028).applyQuaternion(this.rig.G[0]); for (let i = 0; i < 6; i += 3) { c[i] += g.x; c[i + 1] += g.y; c[i + 2] += g.z; } } cap('LeftArm', 'LeftForeArm', .06, .05, 0); cap('LeftForeArm', 'LeftHand', .055, .05, .5); cap('RightArm', 'RightForeArm', .06, .05, 0); cap('RightForeArm', 'RightHand', .055, .05, .5);
+    const bu = this.u.set(0, 1, 0).applyQuaternion(this.rig.G[0]), Ux = bu.x, Uy = bu.y, Uz = bu.z; this.pinAll(); const { out, rest } = this, H0 = this.v; for (let c = 0; c < NC; c++) { H0.set(rest[(NC + c) * 3], 0, (rest[(NC + c) * 3 + 2] - .02) * 1.35).normalize().applyQuaternion(this.rig.G[0]).toArray(out, c * 3); } const calm = 1 - Math.exp(-h * 3.2 * clamp(1.25 - wl / 6)); const tgt = this.tgt; if (calm > 0) for (let i = NC * 2; i < N; i++) { H0.fromArray(rest, i * 3); this.rig.xf(0, H0, this.u); this.u.toArray(tgt, i * 3); }
+    for (let s = 0; s < sub; s++) {
+      this.t += h; const t = this.t, kn = 1 - Math.exp(-h * (5.5 + wl * .55)), kt = 1 - Math.exp(-h * .9), dmp = Math.exp(-h * 1.1), g2 = h * h, amp = .16 + .02 * wl;
+      if (s === 0) this.normals();
+      for (let i = NC * 2; i < N; i++) {
+        const k = i * 3, c = i % NC, r = (i / NC) | 0; let vx = (p[k] - o[k]) / h * dmp, vy = (p[k + 1] - o[k + 1]) / h * dmp, vz = (p[k + 2] - o[k + 2]) / h * dmp;
+        const f = wl * amp, a = t * (7 + wl * .55) - r * .62, wx = wind.x + f * Math.sin(a + c * .41) + .25 * Math.sin(t * 1.7 + c * .2), wy = wind.y + f * .7 * Math.sin(a * 1.13 + c * .57 + 1.7), wz = wind.z + f * Math.cos(a * .91 + c * .33) + .25 * Math.cos(t * 1.3 + c * .3);
+        const rx = wx - vx, ry = wy - vy, rz = wz - vz, d = (rx * nr[k] + ry * nr[k + 1] + rz * nr[k + 2]) * kn; vx += nr[k] * d + rx * kt; vy += nr[k + 1] * d + ry * kt; vz += nr[k + 2] * d + rz * kt;
+        o[k] = p[k]; o[k + 1] = p[k + 1]; o[k + 2] = p[k + 2]; p[k] += vx * h + acc.x * g2; p[k + 1] += vy * h + (acc.y - 9.8) * g2; p[k + 2] += vz * h + acc.z * g2;
+        if (calm > 0) { const m = calm; p[k] += (tgt[k] - p[k]) * m; p[k + 1] += (tgt[k + 1] - p[k + 1]) * m; p[k + 2] += (tgt[k + 2] - p[k + 2]) * m; }
+      }
+      const pinned = NC * 2; for (let it = 0; it < 5; it++) {
+        for (let q = 0; q < ca.length; q++) { const a = ca[q], b = cb[q], A = a * 3, B = b * 3, wa = a < pinned ? 0 : 1, wb = b < pinned ? 0 : 1; if (!(wa + wb)) continue; const x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, m = (d - cl[q]) / d / (wa + wb) * ck[q]; p[A] += x * m * wa; p[A + 1] += y * m * wa; p[A + 2] += z * m * wa; p[B] -= x * m * wb; p[B + 1] -= y * m * wb; p[B + 2] -= z * m * wb; }
+        for (let i = pinned; i < N; i++) { const k = i * 3, a = (NC + (i % NC)) * 3, x = p[k] - p[a], y = p[k + 1] - p[a + 1], z = p[k + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z), m = tether[i]; if (d > m) { const f = m / d; p[k] = p[a] + x * f; p[k + 1] = p[a + 1] + y * f; p[k + 2] = p[a + 2] + z * f; } const u = (p[k] - p[a]) * Ux + (p[k + 1] - p[a + 1]) * Uy + (p[k + 2] - p[a + 2]) * Uz, lim = -.22 * m; if (u > lim) { const e = u - lim; p[k] -= Ux * e; p[k + 1] -= Uy * e; p[k + 2] -= Uz * e; } }
+        if (it === 2 || it === 4) for (let i = pinned; i < N; i++) { const k = i * 3; for (let c = 0; c < caps.length; c++) { const C = caps[c]; if (c > 4 && i < NC * 5) continue; const ax = C[3] - C[0], ay = C[4] - C[1], az = C[5] - C[2], bx = p[k] - C[0], by = p[k + 1] - C[1], bz = p[k + 2] - C[2], u = clamp((bx * ax + by * ay + bz * az) / (ax * ax + ay * ay + az * az)), x = bx - ax * u, y = by - ay * u, z = bz - az * u, r = C[6] + (C[7] - C[6]) * u, d = x * x + y * y + z * z; if (d < r * r) { const l = Math.sqrt(d) || 1e-5, w = (i % NC) * 3; if (c < 4 && (x * out[w] + y * out[w + 1] + z * out[w + 2]) < -.3 * l) { const m = (r - l) * .5 + l * .35; p[k] += out[w] * m; p[k + 1] += out[w + 1] * m; p[k + 2] += out[w + 2] * m; } else { const f = (r - l) / l; p[k] += x * f; p[k + 1] += y * f; p[k + 2] += z * f; } } } if (p[k + 1] < floor) { p[k + 1] = floor; o[k] += (p[k] - o[k]) * .5; o[k + 2] += (p[k + 2] - o[k + 2]) * .5; } }
+      }
+    }
+    for (let j = 0; j < this.slit; j++) { const a = (j * NC + this.mid) * 3; for (let k = 0; k < 3; k++) p[a + k] = p[a + 3 + k] = (p[a + k] + p[a + 3 + k]) / 2; }
+    this.normals(); this.aP.needsUpdate = true; this.aN.needsUpdate = true;
+  }
+}

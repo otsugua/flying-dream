@@ -1,1 +1,44 @@
-# flying-dream
+# Pairar
+
+Sandbox de voo num sonho: uma pessoa normal, de sobretudo, a voar entre arranha-céus vazios.
+Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (teclado e rato, comando).
+
+    npm install
+    npm run build      # gera docs/index.html, um único ficheiro que funciona sozinho
+
+## Pôr online
+
+O jogo compilado fica em `docs/`. No GitHub: Settings → Pages → Deploy from a branch → `main`, pasta `/docs`.
+No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã principal para jogar em ecrã inteiro.
+
+## Controlos
+
+| | iPad | Comando | Teclado |
+|---|---|---|---|
+| Voar, andar | polegar esquerdo | stick esquerdo | WASD |
+| Olhar | arrastar à direita | stick direito | arrastar o rato |
+| Subir, levantar voo | Subir | A / ✕ | espaço |
+| Descer, aterrar | Descer | B / ○ | C |
+| Acelerar | Acelerar, ou stick até ao limite | RT / R2 | Shift |
+| Pirueta | | LB, RB | Q, E |
+| Ambiente | botão redondo | Y / △ | M |
+| Pausa | botão pausa | Start | P |
+| Esconder botões | | View | H |
+
+## Onde mexer
+
+- `src/player.js`: velocidades, inércia, aterragem, animação
+- `src/main.js`: câmara e ciclo do jogo
+- `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
+- `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
+- `src/cloth.js`: o tecido do sobretudo
+- `tools/`: gera `assets/char.bin` a partir das fontes abaixo (só é preciso para mudar a personagem)
+
+## Créditos
+
+- Corpo, roupa e cabelo: MakeHuman, CC0.
+- Andar e correr: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- Letra: Josefin Sans, SIL Open Font License.
+- Motor gráfico: three.js, licença MIT.
+
+Textos completos das licenças em `LICENCAS.txt`.
