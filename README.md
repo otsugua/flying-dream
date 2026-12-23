@@ -53,7 +53,22 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
-**Fluidez:** em Auto, quando falta tempo, o jogo corta primeiro no detalhe ao longe e depois na resolução. Se baixar a resolução não ajudar, devolve-a.
+**Fluidez:** a cidade é desenhada com menos pontos do que o ecrã tem, e cada imagem junta-se às anteriores até ter a resolução toda. Em Auto, o jogo escolhe quantos pontos desenha; só corta no detalhe ao longe em último caso. "Testar desempenho", na Pausa, faz um voo fixo de cerca de meio minuto e dá um texto para copiar.
+
+## Desempenho
+
+- `src/render.js`: a reconstrução temporal (`TAAU_FS`), os níveis de resolução (`escala`) e a preparação dos shaders (`aquece`)
+- `src/main.js`: `Q` (qualidades) e `NV` (níveis que o Auto percorre)
+- `src/teste.js`: o teste da Pausa
+- `tools/desempenho/`: medições num browser sem ecrã, sempre com o caminho completo do `docs/index.html`: `custo`, `solucos`, `processador`, `triangulos`, `cintilacao`, `niveis`, `movimento` e `referencias`
+
+Regras para mexer no motor:
+
+1. Medir antes e depois, no mesmo voo, uma medição de cada vez. Os tempos do browser sem ecrã servem para comparar versões, não para prever os do iPad.
+2. Nenhum shader se compila em voo. Um material novo entra em `aquecer()`, e `solucos` tem de dar `ligadosEmVoo: 0`.
+3. Nada de criar texturas ou alvos a meio do voo. O trabalho pesado divide-se por várias imagens.
+4. Comparar imagens paradas e em movimento com a versão anterior. Rastos só se veem em movimento.
+5. O que se mexe sem deixar profundidade (chuva, neve, riscos de vento) vai para `P.fx`, fora da reconstrução.
 
 ## Onde mexer
 

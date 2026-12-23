@@ -90,11 +90,29 @@ vec3 comp(vec4 s, vec3 rd){
   for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 u=(i+vec2(x,y)+.5)/uCRes; float b=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y); float ta=texture(tScene,u).a, da=abs(ta-a)/(a+.002); if(ta>.86&&a<.86) da=.3; float k=(b+1e-3)/(.03+da); acc+=texture(tCloud,u)*k; w+=k; }
   acc/=w; acc=mix(vec4(0,0,0,1),acc,smoothstep(5.,14.,dist)); return c*acc.a+acc.rgb;
 }
+void main(){ vec4 s=texture(tScene,vUv); o=vec4(comp(s,rayDir(vUv)),s.a); }`;
+// Reconstrução temporal: a cena é desenhada com menos pontos, cada imagem deslocada uma fração de ponto; aqui juntam-se as
+// anteriores, seguindo o movimento, até à resolução do ecrã. tCur: cor + profundidade; tHist: cor + peso acumulado.
+const TAAU_FS = /* glsl */`${COMMON}
+in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist; uniform vec2 uIn, uOut, uJit; uniform mat4 uInvN, uPrevVP, uCorpo; uniform vec3 uCamD; uniform vec4 uCorpoC; uniform float uChao, uGuarda;
+float mx3(vec3 c){ return max(c.r,max(c.g,c.b)); }
+vec3 cod(vec3 c){ c/=1.+mx3(c); return vec3(dot(c,vec3(.25,.5,.25)),.5*(c.r-c.b),dot(c,vec3(-.25,.5,-.25))); }
+vec3 dec(vec3 y){ vec3 c=clamp(vec3(y.x+y.y-y.z,y.x+y.z,y.x-y.y-y.z),0.,.985); return c/(1.-mx3(c)); }
+vec4 hist(vec2 uv){ // Catmull-Rom em 5 leituras
+  vec2 p=uv*uOut, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w12=w1+w2, t0=(c-1.)/uOut, t3=(c+2.)/uOut, t12=(c+w2/w12)/uOut;
+  vec4 a=texture(tHist,vec2(t12.x,t0.y))*(w12.x*w0.y), b=texture(tHist,vec2(t0.x,t12.y))*(w0.x*w12.y), m=texture(tHist,t12), d=texture(tHist,vec2(t3.x,t12.y))*(w3.x*w12.y), e=texture(tHist,vec2(t12.x,t3.y))*(w12.x*w3.y);
+  float k=w12.x*w12.y, s=w12.x*w0.y+w0.x*w12.y+k+w3.x*w12.y+w12.x*w3.y; return vec4(max((a+b+m*k+d+e).rgb/s,0.),m.a); }
 void main(){
-  vec4 s=texture(tScene,vUv); vec3 rd=rayDir(vUv); vec2 e=1./uRes; vec4 lo=s, hi=s;
-  for(int k=0;k<4;k++){ vec2 d=k==0?vec2(1,1):k==1?vec2(-1,1):k==2?vec2(1,-1):vec2(-1,-1); vec4 q=texture(tScene,vUv+d*e); if(q.a<lo.a) lo=q; if(q.a>hi.a) hi=q; }
-  // contornos: o MSAA mistura cor e profundidade; separa as duas camadas antes de aplicar névoa e nuvens
-  float r=hi.a-lo.a, m=.12*r; if(r>.10*hi.a+.004&&s.a>lo.a+m&&s.a<hi.a-m) o=vec4(mix(comp(lo,rd),comp(hi,rd),(s.a-lo.a)/r),s.a); else o=vec4(comp(s,rd),s.a);
+  vec2 p=vUv*uIn+uJit, c=floor(p), lim=uIn-1.; float r2=uOut.x/uIn.x; r2*=r2; vec3 m1=vec3(0.), m2=vec3(0.), la=vec3(0.), es=vec3(0.); float wl=0., we=0., pr=-1., cf=0.; vec2 q=p; vec3 lo=vec3(9.), hi=vec3(-9.);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 i=c+vec2(x,y); vec4 s=texelFetch(tCur,ivec2(clamp(i,vec2(0.),lim)),0); vec3 k=cod(s.rgb); vec2 d=i+.5-p; float dd=dot(d,d), a=exp(-1.6*dd), b=exp(-1.5*r2*dd); la+=k*a; wl+=a; es+=k*b; we+=b; cf=max(cf,b); m1+=k; m2+=k*k; if(s.a>pr){ pr=s.a; q=i+.5; } lo=min(lo,k); hi=max(hi,k); }
+  la/=wl; es/=max(we,1e-5);
+  // para onde olhava este ponto na imagem anterior: usa o vizinho mais próximo de quem vê, para os contornos virem inteiros
+  vec2 uq=(q-uJit)/uIn; vec4 v=uInvN*vec4(uq*2.-1.,1.,1.); vec3 rel=normalize(v.xyz/v.w)*min(unpackD(pr),4e5), an=rel+uCamD; vec3 dc=rel-uCorpoC.xyz; if(dot(dc,dc)<uCorpoC.w&&rel.y+uCam.y>uChao) an=(uCorpo*vec4(rel,1.)).xyz;
+  vec4 h4=uPrevVP*vec4(an,1.); vec2 mv=h4.xy/h4.w*.5+.5-uq, uv=vUv+mv; float vel=length(mv*uOut); bool fora=h4.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)));
+  vec4 h=vec4(0.); if(!fora) h=hist(uv); float W=fora?0.:h.a*16.*uGuarda;
+  vec3 hc=cod(h.rgb), md=m1/9., sg=sqrt(max(m2/9.-md*md,0.)); float g=mix(1.75,1.25,smoothstep(.5,16.,vel)); vec3 bx=sg*g+vec3(.0015+.02*md.x,.0015,.0015), a=md-bx, b=min(md+bx,hi+sg*.4+.01); b=max(a,b); vec3 e=(b-a)*.5, ce=(a+b)*.5, dv=hc-ce; vec3 z=abs(dv)/max(e,vec3(1e-4)); float ma=mx3(z); if(ma>1.) hc=ce+dv/ma;
+  W*=mix(1.,.45,smoothstep(1.2,5.,ma)); float cap=mix(16.,8.,smoothstep(.2,30.,vel)); W=min(W,cap);
+  vec3 cur=mix(la,es,smoothstep(1.6,5.,W)); cf=max(cf,.10*smoothstep(2.,0.,W)+.02); if(W<.5) cf=max(cf,.6); float k=cf/(W+cf); vec3 f=dec(mix(hc,cur,k)); o=vec4(f,min(W+cf,cap)/16.);
 }`;
 const DOWN_FS = `in vec2 vUv; out vec4 o; uniform sampler2D tSrc; uniform vec2 uTx; uniform float uFirst;
 vec3 S(vec2 d){ vec3 c=texture(tSrc,vUv+d*uTx).rgb; if(uFirst>.5) c=sao(c); c=min(c,vec3(40.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c/=1.+l*.18; } return c; }
@@ -104,14 +122,18 @@ void main(){ vec3 c=vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ floa
 const RAYS_FS = `in vec2 vUv; out vec4 o; uniform sampler2D tSrc; uniform vec3 uSp; uniform float uFrame;
 void main(){ vec2 d=(uSp.xy-vUv)/22.; float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec2 u=vUv+d*j; vec3 c=vec3(0); float w=1.; for(int i=0;i<20;i++){ vec4 s=texture(tSrc,u); c+=min(sao(s.rgb),vec3(6.))*(1.-smoothstep(.012,.05,s.a))*w; w*=.94; u+=d; } o=vec4(c/20.*uSp.z,1.); }`;
 const FINAL_FS = /* glsl */`
-in vec2 vUv; out vec4 o; uniform sampler2D tHdr, tBloom, tRays; uniform vec4 uGrade, uBloom, uFx; uniform vec3 uLift, uGain; uniform float uTime, uSpeed, uFade, uAspect; uniform vec2 uRes;
+in vec2 vUv; out vec4 o; uniform sampler2D tHdr, tBloom, tRays; uniform vec4 uGrade, uBloom, uFx; uniform vec3 uLift, uGain; uniform float uTime, uSpeed, uFade, uAspect, uNitidez, uTemF; uniform sampler2D tFx; uniform vec2 uRes;
 vec3 tm(vec3 x){ const float A=.22,B=.30,C=.10,D=.20,E=.012,F=.30; x*=1.9; vec3 n=((x*(A*x+C*B)+D*E)/(x*(A*x+B)+D*F))-E/F; const float W=9.; const float wd=((W*(A*W+C*B)+D*E)/(W*(A*W+B)+D*F))-E/F; return n/wd; }
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){
   vec2 c=vUv-.5; float r2=dot(c*vec2(uAspect,1.),c*vec2(uAspect,1.)); vec3 col;
-  float ca=.0011+uSpeed*.0016*r2*2.; vec2 dv=c*ca*2.;
-  if(uSpeed>.02){ col=vec3(0); float j=hs(gl_FragCoord.xy+fract(uTime)*61.); for(int i=0;i<7;i++){ float k=(float(i)+j)/7.; vec2 u=vUv-c*k*uSpeed*.036*smoothstep(.05,.6,r2); col+=vec3(texture(tHdr,u+dv).r,texture(tHdr,u).g,texture(tHdr,u-dv).b); } col/=7.; }
-  else col=vec3(texture(tHdr,vUv+dv).r,texture(tHdr,vUv).g,texture(tHdr,vUv-dv).b);
+  float ca=.0011+uSpeed*.0016*r2*2.; vec2 dv=c*ca*2., e=1./uRes;
+  if(uSpeed>.02){ vec3 w=vec3(0.); col=vec3(0.); float j=hs(gl_FragCoord.xy+fract(uTime)*61.); for(int i=0;i<8;i++){ float k=(float(i)+j)/8., s=float(i)/7.; vec3 q=i==0?vec3(.35,1.,.35):vec3(.25+1.5*(1.-s),1.,.25+1.5*s); vec2 u=vUv-c*k*uSpeed*.036*smoothstep(.05,.6,r2)+dv*(1.-2.*s); col+=texture(tHdr,u).rgb*q; w+=q; } col/=w;
+    float cn=smoothstep(.30,.02,r2*uSpeed); if(cn>.01){ const vec3 L=vec3(.25,.6,.15); vec3 m=texture(tHdr,vUv).rgb; float a=dot(texture(tHdr,vUv+vec2(e.x,0.)).rgb,L), b=dot(texture(tHdr,vUv-vec2(e.x,0.)).rgb,L), g=dot(texture(tHdr,vUv+vec2(0.,e.y)).rgb,L), d=dot(texture(tHdr,vUv-vec2(0.,e.y)).rgb,L), l0=dot(m,L), l1=clamp(l0+(l0*4.-a-b-g-d)*uNitidez*1.3,min(l0,min(min(a,b),min(g,d))),max(l0,max(max(a,b),max(g,d)))); col*=mix(1.,(l1+1e-4)/(l0+1e-4),cn); } }
+  else { vec3 m=texture(tHdr,vUv).rgb; col=vec3(texture(tHdr,vUv+dv).r,m.g,texture(tHdr,vUv-dv).b);
+    // nitidez contida: só até ao que já existe à volta, para não criar halos
+    vec3 n1=texture(tHdr,vUv+vec2(e.x,0.)).rgb, n2=texture(tHdr,vUv-vec2(e.x,0.)).rgb, n3=texture(tHdr,vUv+vec2(0.,e.y)).rgb, n4=texture(tHdr,vUv-vec2(0.,e.y)).rgb; const vec3 L=vec3(.25,.6,.15); float a=dot(n1,L), b=dot(n2,L), g=dot(n3,L), d=dot(n4,L), l0=dot(m,L), lo=min(l0,min(min(a,b),min(g,d))), hi=max(l0,max(max(a,b),max(g,d))); float l1=clamp(l0+(l0*4.-a-b-g-d)*uNitidez,lo,hi); col*=(l1+1e-4)/(l0+1e-4); }
+  if(uTemF>.5) col+=texture(tFx,vUv).rgb;
   col=max(sao(col),0.); vec3 bl=texture(tBloom,vUv).rgb; col=mix(col,bl,uBloom.x)+bl*bl/(1.+bl)*.25*uBloom.y; col+=texture(tRays,vUv).rgb*uFx.x;
   col*=uGrade.x; col=tm(col); 
   float l=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(l),col,uGrade.y); col=col*uGain+uLift*(1.-col); 
@@ -128,45 +150,76 @@ export class Pipeline {
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
     this.noise = makeNoise(64);
-    this.cam = new T.PerspectiveCamera(62, 1, .12, 6000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
+    this.cam = new T.PerspectiveCamera(62, 1, .12, 6000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.fx = new T.Scene(); // fx: chuva, neve e riscos, rápidos demais para se juntarem entre imagens this.scene.matrixWorldAutoUpdate = true;
     const V = (v) => ({ value: v }); const W = this.w = { uWind: V(new T.Vector3()), uPl: V(new T.Vector3(0, -999, 0)), uPlTail: V(new T.Vector3(0, -999, 1)) };
-    Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uZona: V(fazZonas()), uAcaso: V(fazAcaso()), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
-    this.inv = V(new T.Matrix4()); this.frame = V(0); this.tS = V(null); this.tC = V(null); this.res = V(new T.Vector2()); this.cres = V(new T.Vector2()); this.prevVP = new T.Matrix4(); this.prevCam = new T.Vector3();
+    Object.assign(U, { uNit: V(new T.Vector2(1, 0)), uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uZona: V(fazZonas()), uAcaso: V(fazAcaso()), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
+    this.inv = V(new T.Matrix4()); this.invN = V(new T.Matrix4()); this.frame = V(0); this.nj = 0; this.jit = new T.Vector2(); this.corpo = { M: new T.Matrix4(), A: new T.Matrix4(), c: new T.Vector4(0, -9999, 0, 0), chao: -1e4, set: false }; this.tS = V(null); this.tC = V(null); this.res = V(new T.Vector2()); this.cres = V(new T.Vector2()); this.prevVP = new T.Matrix4(); this.prevCam = new T.Vector3();
     this.tri = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.tri.frustumCulled = false; this.fs = new T.Scene(); this.fs.add(this.tri); this.fcam = new T.Camera();
     const sky = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: `precision highp float; in vec3 position; uniform mat4 uInv; out vec3 vD; void main(){ vec4 a=uInv*vec4(position.xy,1.,1.); vD=a.xyz/a.w; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: SKY_FS, uniforms: { ...U, uInv: this.inv }, depthWrite: false, depthFunc: T.LessEqualDepth, blending: T.NoBlending }));
     sky.frustumCulled = false; sky.renderOrder = 10; this.scene.add(sky); this.ceu = sky;
     this.mCloud = mat(CLOUD_FS, { ...U, ...W, uInv: this.inv, tScene: this.tS, uCRes: this.cres, uFrame: this.frame, uSteps: V(new T.Vector4(26, 0, 0, 0)) });
     this.mTaa = mat(TAA_FS, { ...U, uInv: this.inv, tCur: V(null), tHist: V(null), tScene: this.tS, uPrevVP: V(new T.Matrix4()), uCamD: V(new T.Vector3()), uRes: this.cres, uBlend: V(0) });
+    this.mTemp = mat(TAAU_FS, { ...U, tCur: V(null), tHist: V(null), uIn: this.res, uOut: V(new T.Vector2()), uJit: V(this.jit), uInvN: this.invN, uPrevVP: V(new T.Matrix4()), uCorpo: V(this.corpo.M), uCamD: V(new T.Vector3()), uCorpoC: V(this.corpo.c), uChao: V(0), uGuarda: V(0) });
     this.mComp = mat(COMP_FS, { ...U, uInv: this.inv, tScene: this.tS, tCloud: this.tC, uCRes: this.cres, uRes: this.res, uPix: V(.001) });
     this.mDown = mat(SAO + DOWN_FS, { tSrc: V(null), uTx: V(new T.Vector2()), uFirst: V(0) }); this.mUp = mat(UP_FS, { tSrc: V(null), tBase: V(null), uTx: V(new T.Vector2()), uK: V(.6) });
     this.mRays = mat(SAO + RAYS_FS, { tSrc: V(null), uSp: V(new T.Vector3()), uFrame: this.frame });
-    this.mFinal = mat(SAO + FINAL_FS, { ...U, tHdr: V(null), tBloom: V(null), tRays: V(null), uSpeed: V(0), uFade: V(1), uAspect: V(1), uRes: this.res });
+    this.mFinal = mat(SAO + FINAL_FS, { ...U, tHdr: V(null), tBloom: V(null), tRays: V(null), uSpeed: V(0), uFade: V(1), uAspect: V(1), uRes: this.mTemp.uniforms.uOut, uNitidez: V(.22), uTemF: V(0), tFx: V(null) });
     this.lightU = { tScene: this.tS, tCloud: this.tC, uRes: this.res, uRight: V(new T.Vector3()), uUp: V(new T.Vector3()), uPx: V(.001) };
-    this.quality = { cloud: 3, steps: 26, samples: 4 }; this.scale = 1; this.fade = 1; this.speed = 0;
+    this.quality = { cloud: 3, steps: 26 }; this.scale = .67; this.fade = 1; this.speed = 0; this.niveis = new Map(); this.rts = [];
   }
+  alvo(w, h, L, o = {}) { const t = new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...o }); L.push(t); return t; }
+  /** tamanho do ecrã: refaz tudo. A resolução interna muda-se com escala(), que não deita nada fora */
   resize(w, h, dpr) {
-    const R = this.R, pw = Math.max(2, Math.round(w * dpr * this.scale)), ph = Math.max(2, Math.round(h * dpr * this.scale)), q = this.quality; this.css = [w, h, dpr];
-    R.setPixelRatio(1); R.setSize(pw, ph, false); this.pw = pw; this.ph = ph; for (const t of this.rts || []) t.dispose();
-    const rt = (w, h, o = {}) => { const t = new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...o }); this.rts.push(t); return t; }; this.rts = [];
-    this.rtS = rt(pw, ph, { depthBuffer: true, samples: q.samples }); const cw = Math.ceil(pw / q.cloud), ch = Math.ceil(ph / q.cloud); this.rtC = rt(cw, ch); this.rtH = [rt(cw, ch), rt(cw, ch)]; this.rtHdr = rt(pw, ph);
-    this.bl = []; this.bu = []; let a = pw >> 1, b = ph >> 1; for (let i = 0; i < 6; i++) { this.bl.push(rt(a, b)); this.bu.push(rt(a, b)); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); } this.rtR = rt(pw >> 2, ph >> 2);
-    this.res.value.set(pw, ph); this.cres.value.set(cw, ch); this.cam.aspect = pw / ph; this.mTaa.uniforms.uBlend.value = 0; this.reset = true;
+    const R = this.R, pw = Math.max(2, Math.round(w * dpr)), ph = Math.max(2, Math.round(h * dpr)); this.css = [w, h, dpr]; R.setPixelRatio(1); R.setSize(pw, ph, false); this.ow = pw; this.oh = ph;
+    for (const t of this.rts) t.dispose(); for (const n of this.niveis.values()) for (const t of n.L) t.dispose(); this.niveis.clear(); const L = this.rts = [];
+    this.rtT = [this.alvo(pw, ph, L), this.alvo(pw, ph, L)]; this.bl = []; this.bu = []; let a = pw >> 1, b = ph >> 1; for (let i = 0; i < 6; i++) { this.bl.push(this.alvo(a, b, L)); this.bu.push(this.alvo(a, b, L)); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); } this.rtR = this.alvo(pw >> 3, ph >> 3, L);
+    this.mTemp.uniforms.uOut.value.set(pw, ph); this.cam.aspect = pw / ph; this.reset = true; this.novo = true; this.escala(this.scale);
   }
+  /** resolução interna, em fração da do ecrã: cada nível guarda as suas imagens, por isso voltar a um já usado não custa nada */
+  escala(s) {
+    const w = Math.max(2, Math.round(this.ow * s)), h = Math.max(2, Math.round(this.oh * s)), q = this.quality, k = w + 'x' + h + '/' + q.cloud; this.scale = s; let n = this.niveis.get(k);
+    if (!n) { const L = [], cw = Math.ceil(w / q.cloud), ch = Math.ceil(h / q.cloud); n = { L, w, h, cw, ch, rtS: this.alvo(w, h, L, { depthBuffer: true }), rtC: this.alvo(cw, ch, L), rtH: [this.alvo(cw, ch, L), this.alvo(cw, ch, L)], rtHdr: this.alvo(w, h, L), rtF: this.alvo(w, h, L) }; this.niveis.set(k, n); if (this.niveis.size > 3) { const [v, o] = [...this.niveis].find(([, x]) => x !== n && x !== this.n); for (const t of o.L) t.dispose(); this.niveis.delete(v); } } else { this.niveis.delete(k); this.niveis.set(k, n); }
+    if (this.n === n) return; this.n = n; this.pw = w; this.ph = h; this.rtS = n.rtS; this.rtC = n.rtC; this.rtH = n.rtH; this.rtHdr = n.rtHdr; this.rtF = n.rtF; this.res.value.set(w, h); this.cres.value.set(n.cw, n.ch); this.reset = true;
+    U.uNit.value.set(Math.min(1, s * 1.08), Math.max(-1, Math.log2(s) * .8)); this.fases = Math.min(32, Math.max(8, Math.round(9 / (s * s))));
+  }
+  /** desenha uma vez cada material, num canto minúsculo e com o formato certo, para nada se compilar nem enviar a meio do voo */
+  async aquece(extra, passo) {
+    const R = this.R, vistos = new Set(), F = [[], [], []], junta = (g, m, i) => { for (const q of Array.isArray(m) ? m : [m]) { const k = q.uuid + Object.keys(g.attributes).join() + (g.index ? 1 : 0); if (!vistos.has(k)) { vistos.add(k); F[i].push([g, q]); } } };
+    [this.scene, this.glow, this.fx].forEach((s, i) => s.traverse((o) => { if (o.isMesh || o.isLine || o.isPoints) junta(o.geometry, o.material, i); })); for (const [g, m, i] of extra) junta(g, m, i);
+    const c = this.cam, A = [this.rtS, this.rtHdr, this.rtF], S = F.map((L) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const [g, m] of L) { const o = new T.Mesh(g, m); o.frustumCulled = false; s.add(o); } return s; }); c.updateMatrixWorld(true);
+    // a textura que se está a pintar não pode ser lida ao mesmo tempo: usa a de um alvo parado
+    const t0 = this.tS.value, t1 = this.tC.value; this.tS.value = this.rtT[1].texture; this.tC.value = this.rtC.texture;
+    for (const s of S) R.compile(s, c); await new Promise((r) => setTimeout(r)); const pronto = () => { const e = R.extensions.get('KHR_parallel_shader_compile'); return !e || R.info.programs.every((p) => p.isReady()); }; for (let i = 0; i < 400 && !pronto(); i++) { passo?.(R.info.programs.filter((p) => p.isReady()).length / R.info.programs.length); await new Promise((r) => setTimeout(r, 16)); }
+    const Z = []; for (let i = 0; i < 3; i++) { const v = A[i].viewport.clone(); A[i].viewport.set(0, 0, 4, 4); A[i].scissor.set(0, 0, 4, 4); A[i].scissorTest = true; const T0 = performance.now(); let t = T0;
+      for (const o of S[i].children.slice()) { const g = o.geometry, n = g.instanceCount, d = g.drawRange.count; if (n === 0) g.instanceCount = 1; if (d === 0) g.drawRange.count = 3; for (const q of S[i].children) q.visible = q === o; R.setRenderTarget(A[i]); R.render(S[i], c); if (n === 0) g.instanceCount = 0; if (d === 0) g.drawRange.count = 0; if (performance.now() - t > 24) { await new Promise((r) => setTimeout(r)); t = performance.now(); } }
+      A[i].viewport.copy(v); A[i].scissor.copy(v); A[i].scissorTest = false; Z.push(S[i].children.length); }
+    this.tS.value = t0; this.tC.value = t1; R.setRenderTarget(null); return Z;
+  }
+  /** movimento de quem voa entre duas imagens: o ponto do corpo visto agora, onde estava antes. m: matriz 3x4 do osso da anca */
+  segue(g, m, chao) { const c = this.corpo, A = this._a ||= new T.Matrix4(); A.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1); (this._g ||= new T.Matrix4()).makeTranslation(g.x, g.y, g.z); A.premultiply(this._g); c.B = A; c.p = g; c.chao = chao; }
   pass(m, target) { this.tri.material = m; this.R.setRenderTarget(target); this.R.render(this.fs, this.fcam); }
   render(shift) {
     const R = this.R, c = this.cam; c.updateProjectionMatrix(); c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); R.info.reset();
-    U.uCam.value.copy(c.position); const rot = new T.Matrix4().extractRotation(c.matrixWorld), vp = new T.Matrix4().multiplyMatrices(c.projectionMatrix, new T.Matrix4().copy(rot).transpose()); this.inv.value.copy(vp).invert();
+    // deslocamento desta imagem, em pontos internos (sequência de Halton)
+    const hal = (i, b) => { let f = 1, x = 0; while (i > 0) { f /= b; x += f * (i % b); i = Math.floor(i / b); } return x; }; this.nj = this.nj % this.fases + 1; const jx = hal(this.nj, 2) - .5, jy = hal(this.nj, 3) - .5; this.jit.set(jx, jy); const pE = c.projectionMatrix.elements, rot = new T.Matrix4().extractRotation(c.matrixWorld), rotI = new T.Matrix4().copy(rot).transpose(), vpN = new T.Matrix4().multiplyMatrices(c.projectionMatrix, rotI); this.invN.value.copy(vpN).invert(); pE[8] -= 2 * jx / this.pw; pE[9] -= 2 * jy / this.ph; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    U.uCam.value.copy(c.position); const vp = new T.Matrix4().multiplyMatrices(c.projectionMatrix, rotI); this.inv.value.copy(vp).invert();
     this.frame.value = (this.frame.value + 1) % 4096; const e = c.matrixWorld.elements; this.lightU.uRight.value.set(e[0], e[1], e[2]); this.lightU.uUp.value.set(e[4], e[5], e[6]); this.lightU.uPx.value = this.mComp.uniforms.uPix.value = 2 * Math.tan(c.fov * Math.PI / 360) / this.ph;
     this.mCloud.uniforms.uSteps.value.x = Math.round(this.quality.steps * (1 - .25 * U.uCyber.value.x)); this.antes?.();
     R.setRenderTarget(this.rtS); R.setClearColor(0, 1); R.clear(true, true, false); R.render(this.scene, c); this.calls = R.info.render.calls; this.tris = R.info.render.triangles;
     this.tS.value = this.rtS.texture; this.pass(this.mCloud, this.rtC);
-    const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(c.position).sub(this.prevCam); if (shift) t.uCamD.value.add(shift); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;
-    this.pass(this.mTaa, this.rtH[1]); this.rtH.reverse(); this.prevVP.copy(vp); this.prevCam.copy(c.position); this.tC.value = this.rtH[0].texture;
+    const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; const D = this._d ||= new T.Vector3(); D.copy(c.position).sub(this.prevCam); if (shift) D.add(shift); const novo = this.novo || D.lengthSq() > 1e4; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(D); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;
+    this.pass(this.mTaa, this.rtH[1]); this.rtH.reverse(); this.tC.value = this.rtH[0].texture;
     this.pass(this.mComp, this.rtHdr); R.setRenderTarget(this.rtHdr); R.render(this.glow, c);
-    let src = this.rtHdr; for (let i = 0; i < 6; i++) { const m = this.mDown.uniforms; m.tSrc.value = src.texture; m.uTx.value.set(1 / src.width, 1 / src.height); m.uFirst.value = i ? 0 : 1; this.pass(this.mDown, this.bl[i]); src = this.bl[i]; }
+    // junta esta imagem às anteriores, à resolução do ecrã
+    { const u = this.mTemp.uniforms, k = this.corpo; u.tCur.value = this.rtHdr.texture; u.tHist.value = this.rtT[0].texture; u.uPrevVP.value.copy(this.prevVP); u.uCamD.value.copy(D); u.uGuarda.value = novo ? 0 : 1; u.uChao.value = k.chao;
+      if (k.B) { const p = c.position; if (!k.set) k.A.copy(k.B); if (shift) { k.A.elements[12] -= shift.x; k.A.elements[14] -= shift.z; } const q = this.prevCam, sx = shift ? shift.x : 0, sz = shift ? shift.z : 0, T1 = this._t1 ||= new T.Matrix4(), T2 = this._t2 ||= new T.Matrix4(); T1.makeTranslation(-(q.x - sx), -q.y, -(q.z - sz)); T2.makeTranslation(p.x, p.y, p.z); k.M.copy(T1).multiply(k.A).multiply(this._bi = (this._bi || new T.Matrix4()).copy(k.B).invert()).multiply(T2); k.c.set(k.p.x - p.x, k.p.y - p.y, k.p.z - p.z, 1.35 * 1.35); k.A.copy(k.B); k.set = true; }
+      this.pass(this.mTemp, this.rtT[1]); this.rtT.reverse(); this.novo = false; this.prevVP.copy(vpN); this.prevCam.copy(c.position); }
+    // chuva, neve e riscos: por cima, sem se juntarem entre imagens
+    const temF = this.fx.children.some((q) => q.visible); if (temF) { R.setRenderTarget(this.rtF); R.setClearColor(0, 0); R.clear(true, false, false); R.render(this.fx, c); }
+    let src = this.rtT[0]; for (let i = 0; i < 6; i++) { const m = this.mDown.uniforms; m.tSrc.value = src.texture; m.uTx.value.set(1 / src.width, 1 / src.height); m.uFirst.value = i ? 0 : 1; this.pass(this.mDown, this.bl[i]); src = this.bl[i]; }
     let up = this.bl[5]; for (let i = 4; i >= 0; i--) { const m = this.mUp.uniforms; m.tSrc.value = up.texture; m.tBase.value = this.bl[i].texture; m.uTx.value.set(1 / up.width, 1 / up.height); m.uK.value = .62; this.pass(this.mUp, this.bu[i]); up = this.bu[i]; }
     const s = U.uSunDir.value.clone().applyMatrix4(vp), z = -(U.uSunDir.value.dot(new T.Vector3(e[8], e[9], e[10]))); const sp = this.mRays.uniforms.uSp.value; if (z > .05) { const q = new T.Vector4(U.uSunDir.value.x, U.uSunDir.value.y, U.uSunDir.value.z, 0).applyMatrix4(vp); sp.set(q.x / q.w * .5 + .5, q.y / q.w * .5 + .5, Math.min(1, (z - .05) * 2)); } else sp.set(.5, .5, 0); void s;
     this.mRays.uniforms.tSrc.value = this.rtHdr.texture; this.pass(this.mRays, this.rtR);
-    const f = this.mFinal.uniforms; f.tHdr.value = this.rtHdr.texture; f.tBloom.value = this.bu[0].texture; f.tRays.value = this.rtR.texture; f.uSpeed.value = this.speed; f.uFade.value = this.fade; f.uAspect.value = this.pw / this.ph; this.pass(this.mFinal, null);
+    const f = this.mFinal.uniforms; f.tHdr.value = this.rtT[0].texture; f.uTemF.value = temF ? 1 : 0; f.tFx.value = this.rtF.texture; f.tBloom.value = this.bu[0].texture; f.tRays.value = this.rtR.texture; f.uSpeed.value = this.speed; f.uFade.value = this.fade; f.uAspect.value = this.ow / this.oh; this.pass(this.mFinal, null);
   }
 }
