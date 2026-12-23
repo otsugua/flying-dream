@@ -37,8 +37,8 @@ void main(){
   { vec4 t=texture(uMap,vU); alb=pow(t.rgb,vec3(2.2))*vec3(.70,.74,.76); wrap=.35; rough=.5; rim=.7; }
 #elif KIND==1
   { float g=texture(uMap,vU).g; vec3 nm=texture(uNrm,vU).xyz*2.-1.; if(back) N=-N; N=bump(N,nm,1.1); float d=pow(g,2.2)*2.2;
-    if(vK==0){ alb=uCoat*clamp(d*1.15,.18,1.7); if(back){ alb*=.32; } } else if(vK==1){ alb=vec3(.56,.52,.45)*clamp(.35+d*.55,.2,1.2); if(abs(vL.x)>.115){ alb=uCoat*.9; rim=.3; } } else { rim=.45; alb=vec3(.045,.050,.066)*clamp(.4+d*.9,.3,2.); } 
-    float wv=n2(vU*vec2(900.,900.)); alb*=.88+.24*wv; }
+    if(vK==0){ alb=uCoat*clamp(d*1.15,.18,1.7); if(back){ alb*=.32; } } else if(vK==1){ alb=vec3(.56,.52,.45)*clamp(.35+d*.55,.2,1.2); if((abs(vL.x)>.10||vL.z<.05)&&vL.y<1.41){ alb=uCoat*.9; rim=.3; } } else { rim=.45; alb=vec3(.045,.050,.066)*clamp(.4+d*.9,.3,2.); } 
+    float wv=n2(vU*vec2(900.,900.)); alb*=.88+.24*wv; if(vK<2){ float ap=smoothstep(.15,.05,length(vec2((abs(vL.x)-.19)*.8,vL.y-1.31))); rim*=1.-.95*ap; ao*=1.-.4*ap; } }
 #elif KIND==2
   { alb=pow(texture(uMap,vU).rgb,vec3(2.2))*.62; rough=.4; }
 #elif KIND==3

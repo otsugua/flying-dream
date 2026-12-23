@@ -34,6 +34,7 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 - `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
 - `src/cloth.js`: o tecido do sobretudo
+- `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`
 - `tools/`: gera `assets/char.bin` a partir das fontes abaixo (só é preciso para mudar a personagem)
 
 ## Créditos
