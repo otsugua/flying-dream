@@ -13,7 +13,7 @@ float cd(vec3 p, float lod, bool fine){
   float n=textureLod(uNoise,vec3(p.x,p.y*1.4,p.z)/768.+uWind,lod).r;
   float crest=1.+(big-.5)*uCloud.y*.9+(n-.5)*uCloud.y*1.25;
   float d=smoothstep(crest,crest-.42,h)*smoothstep(.10,.55,h);
-  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62);
+  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62); if(uRio>.5) d*=mix(.10,1.,smoothstep(90.,340.,abs(rioZ(p.z))+(big-.5)*120.)); // o rio abre um corredor na neblina
   if(fine&&d>.002){ vec4 e=textureLod(uNoise,vec3(p.x,p.y*1.25,p.z)/128.+uWind*3.+n*.18,lod+1.); d=clamp((d-(1.-e.g)*.62*(1.-d*.75))*1.5,0.,1.); }
   return d;
 }`;

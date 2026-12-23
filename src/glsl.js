@@ -1,4 +1,5 @@
 // GLSL partilhado: ruído, atmosfera, luz
+import { AVPONTE } from './rio.js';
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DArray;
 uniform vec3 uCam; uniform float uTime;
@@ -32,7 +33,11 @@ float hazeT(vec3 ro, vec3 rd, float t){
   return exp(-uHaze.x*t-min(gnd,30.));
 }
 // candeeiros periódicos (avenidas ao longo de z, ruas ao longo de x)
-float lampField(vec3 p){
+uniform float uRio; // 1 na cidade que tem rio
+float rioZ(float z){ return mod(z+912.,3072.)-1536.; } // distância ao meio da faixa do rio
+float rioR(vec2 p){ float a=mod(p.x,3072.)*.0020453077, s=rioZ(p.y)-30.*sin(2.*a)-14.*sin(5.*a); float d=-sign(s)*(60.*cos(2.*a)+70.*cos(5.*a))*.00204531-18.*cos(3.*a+1.)*.00204531; return (abs(s)-62.-6.*sin(3.*a+1.))/sqrt(1.+d*d); } // a mesma conta está em rio.js (margem)
+bool comPonte(float x){ return ((${AVPONTE}u>>uint(mod(floor((x+64.)/128.),24.)))&1u)==1u; }
+float lampAv(vec3 p){
   vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),mod(p.z,96.)); float s=0.;
   float dz=abs(mod(p.z-16.+16.,32.)-16.), dx=q.x-9.6; float h=7.5-min(p.y,6.);
   float r=(dx*dx+dz*dz)/(h*h+4.); s+=1./((1.+r)*(1.+r)); dx=q.x+9.6; r=(dx*dx+dz*dz)/(h*h+4.); s+=1./((1.+r)*(1.+r));
@@ -40,6 +45,7 @@ float lampField(vec3 p){
   dz=z2-5.2; r=(x2*x2+dz*dz)/(h*h+4.); s+=1./((1.+r)*(1.+r));
   return s*exp(-max(p.y-3.,0.)*.11);
 }
+float lampField(vec3 p){ if(uRio>.5&&abs(rioZ(p.z))<134.){ float r=rioR(p.xz)-4.1, x=mod(p.x,32.)-16., h=7.5-min(p.y,6.); r=(x*x+r*r)/(h*h+4.); return exp(-max(p.y-3.,0.)*.11)/((1.+r)*(1.+r)); } return lampAv(p); }
 // clarão dos néons rente às ruas; muda de cor de zona para zona (igual a zona() em eletrica.js)
 uniform sampler2D uZona; // cor por zona, calculada uma vez em texturas.js; repete-se a cada 3072 m
 vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p.xz/3072.,0.).rgb*uCyber.x*exp(-max(p.y,0.)/max(uCyber.y,1.)); }
@@ -266,9 +272,11 @@ void main(){
   gNe=neonG(vP);
   vec3 V=vP-uCam; float dist=length(V); V/=dist; vec3 N=vec3(0,1,0); vec2 p=vP.xz; vec2 fw=max(fwidth(p),vec2(1e-3)); float f=max(fw.x,fw.y);
   vec2 c=vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.); vec2 a=abs(c); // distância aos eixos
-  bool av=a.x<15., st=a.y<10.; float big=n2(p*.11); vec4 ta=mt(5.,p/4.), tl=mt(6.,p/4.5), tb=mt(0.,p/31.); vec4 tc=mt(5.,p.yx/13.7+.31);
+  float rz=rioZ(p.y), rr=99., dp=a.x; bool fr_=uRio>.5&&abs(rz)<144., jar=fr_&&abs(rz)<134., cp=false; if(fr_){ cp=comPonte(p.x); if(!cp||jar) a.x=max(a.x,16.); if(jar){ a.y=40.; rr=rioR(p); } }
+  float big=n2(p*.11); vec4 ta=mt(5.,p/4.), tl=mt(6.,p/4.5), tb=mt(0.,p/31.); vec4 tc=mt(5.,p.yx/13.7+.31);
   vec3 asph=vec3(.064,.065,.069)*ta.z*(.62+.42*tc.z)*(.70+.6*tb.a); vec3 side=vec3(.215,.207,.192)*tl.z*(.72+.5*tb.a);
   { vec2 rc=floor(p/vec2(5.3,9.1)); vec3 rh=h33(ivec3(rc,9)); vec2 rf=abs(p-(rc+.5)*vec2(5.3,9.1)-(rh.xy-.5)*vec2(1.5,3.)); vec2 rs=vec2(.7+rh.x*1.0,.9+rh.y*2.2); float rm=step(.66,rh.z)*smoothstep(.04+f,0.,max(rf.x-rs.x,rf.y-rs.y)); float bd=rm*smoothstep(-.14,-.05,max(rf.x-rs.x,rf.y-rs.y)); asph=mix(asph,vec3(.043,.043,.047)*ta.z,rm*.85)*(1.-bd*.5); } // remendos de alcatrão
+  float relva=0.; if(jar){ vec4 tg=mt(8.,p/3.), t2=mt(8.,p.yx/12.), tr=mt(10.,p/2.); float cam=smoothstep(1.75,1.45,abs(rr-13.6-2.2*sin(p.x*.0327249))); float laj=smoothstep(8.35,8.05,rr); vec3 g=mix(vec3(.045,.080,.028),vec3(.115,.135,.045),clamp(big*.7+t2.z*.35,0.,1.))*tg.z*1.25; g=mix(g,vec3(.33,.285,.22)*tr.z,cam); side=mix(g,mix(side,vec3(.33,.32,.30)*tl.z,smoothstep(.18,.12,abs(rr-8.2))),laj); relva=1.-laj; tl.xy=mix(mix(tg.xy,tr.xy,cam),tl.xy,laj); if(cp) side*=mix(.42,1.,smoothstep(11.,19.,dp)); }
   float road=max(smoothstep(10.6,10.5-f,a.x),smoothstep(6.1,6.0-f,a.y)); vec3 alb=mix(side,asph,road);
   float inter=step(a.x,10.5)*step(a.y,6.); float m=0., y=0.;
   if(a.y>10.5){ y+=ln(a.x-.18,.07,fw.x); m+=ln(a.x-3.6,.07,fw.x)*step(.5,fract(p.y/6.))+ln(a.x-7.1,.07,fw.x)*step(.5,fract(p.y/6.)); }
@@ -281,10 +289,10 @@ void main(){
     vec2 tq=vec2(a.x-5.35,mod(p.y+7.,48.)-24.); float r=length(tq); if(r<.45&&road>.5){ float an=atan(tq.y,tq.x); float d=smoothstep(.45,.43,r); float rl=max(smoothstep(.25,.45,abs(fract(r*13.)-.5)),step(.86,fract(an*2.546))); vec3 fe=vec3(.095,.088,.082)*(.6+.75*rl)*ta.z; alb=mix(alb,fe,d); alb*=1.-.6*smoothstep(.03,.0,abs(r-.40)); }
     vec2 sq=vec2(a.x-10.18,abs(mod(p.y,32.)-16.)); if(abs(sq.x)<.24&&sq.y<.5){ alb=mix(vec3(.10,.095,.09),vec3(.006),step(.42,fract(p.y*9.))*step(abs(sq.x),.20)); } }
   float curb=ln(a.x-10.62,.13,fw.x)*step(6.,a.y)+ln(a.y-6.12,.13,fw.y)*step(10.5,a.x); alb=mix(alb,vec3(.33,.32,.30)*tl.z*mix(1.,.6,smoothstep(.47,.5,abs(fract((a.x>10.4&&a.x<10.9?p.y:p.x)/1.2)-.5))),clamp(curb,0.,1.)); alb*=1.-.35*road*max(smoothstep(.55,.0,abs(a.x-10.35))*step(6.,a.y),smoothstep(.55,0.,abs(a.y-5.85))*step(10.5,a.x));
-  float wet=smoothstep(.45-.38*uTempo.y,.70-.30*uTempo.y,n2(p*.23)+.25*big)*mix(uTempo.y*.55,1.,road); wet=max(wet,uTempo.y*.42); float kn=neva(vP,dist,mix(1.,.93,road),alb,Ng,1.); wet*=1.-kn; alb*=mix(1.,.5,wet); float sh=shadow(vP);
+  float wet=smoothstep(.45-.38*uTempo.y,.70-.30*uTempo.y,n2(p*.23)+.25*big)*mix(uTempo.y*.55,1.,road)*(1.-.8*relva); wet=max(wet,uTempo.y*.42*(1.-.7*relva)); float kn=neva(vP,dist,mix(1.,.93,road),alb,Ng,1.); wet*=1.-kn; alb*=mix(1.,.5,wet); float sh=shadow(vP);
   vec3 col=lit(alb,normalize(mix(Ng,N,wet*.7)),vP,mix(.42,1.,sh),.1)+alb*uLampCol*lampField(vP)*2.2*mix(.4,1.,sh);
   vec3 on=wet>.01&&dist<60.?ondas(p,f)*wet:vec3(0.); if(uTempo.x>.01&&dist<34.) on+=vec3(gotas(p),0.).xzy*wet*1.5*smoothstep(.09,.02,f); vec3 R=reflect(V,normalize(N+vec3(ta.x,0.,ta.y)*mix(.16,.035,wet)*(1.-kn)+on*.30)); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
-  col+=skyRefl(R)*fr*(.25+.75*wet)*(1.-kn*.9); 
+  fr*=1.-.86*relva; col+=skyRefl(R)*fr*(.25+.75*wet)*(1.-kn*.9); 
   { // reflexo molhado dos candeeiros
     if(dist<85.&&uLuz[0].w>0.){ vec3 dl, sl; luzes(vP,Ng,normalize(R+vec3(ta.y,0.,ta.x)*(.10+.10*wet)+vec3(tc.x,0.,tc.y)*.06),mix(.30,.03,wet),dl,sl); col+=alb*dl*1.5+sl*(wet*wet*.9+.03)*(1.-kn)*(fr*2.0+.05)*(.45+.75*ta.z)*smoothstep(85.,60.,dist); }
     float rl=0.; vec3 q=vP+R*(7.6/max(R.y,.05)); rl=exp(-pow(abs(mod(q.z,32.)-16.)*.55,2.))*exp(-pow((abs(mod(q.x+64.,128.)-64.)-9.6)*.8,2.)); col+=uLampCol*rl*(wet*.9+.12)*(1.-kn)*fr*6.; }

@@ -37,6 +37,10 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 **A cidade reage:** papéis e folhas levantam-se, os pombos fogem (ou acompanham-te, se voares com calma), os cordões de luzes e as bandeiras balançam, as poças ondulam e os vidros tremem.
 
+**Rio e pontes:** nos ambientes Dourado, Noite azul e Névoa verde há um rio com seis pontes diferentes, passeios e relvados. Rente à água deixas espuma atrás de ti; não se pousa nela, mas podes sentar-te no muro do cais, andar nos cabos ou passar por baixo dos arcos. A chuva pica a água e a neve deixa-lhe placas de gelo.
+
+**Metro:** comboios vazios, com horário e estações, em linhas elevadas. Podes voar ao lado, pousar no tejadilho e deixar-te levar, e ao saltar ficas com a velocidade do comboio. Na Elétrica as cápsulas correm mais depressa, em carris de luz com arcos.
+
 **Elétrica:** o quarto ambiente é outra cidade, com desenho próprio: torres empilhadas, pontes habitadas, ecrãs, hologramas e naves vazias que se desviam de quem voa. As letras, os anúncios e os veículos são inventados. Ao mudar de cidade o ecrã escurece um instante.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
@@ -52,6 +56,7 @@ Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que p
 - `src/tempo.js`: meteorologia (`TEMPOS`: nuvens, escuridão, chuva, neve, nevoeiro, trovoada e vento de cada tempo)
 - `src/texturas.js`: os 12 materiais (betão, tijolo, pedra, metal, asfalto...), gerados ao arrancar
 - `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
+- `src/rio.js`: traçado do rio, tipos de ponte, linhas, estações e horário do metro (é daqui que saem as colisões e o desenho); `src/obrageo.js`: as formas; `src/obra.js`: materiais, água e esteira; `src/metro.js`: comboios em movimento e quem vai às costas deles
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)

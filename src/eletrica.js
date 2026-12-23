@@ -1,5 +1,6 @@
 // Elétrica: a segunda cidade. Mesma malha de ruas, outros edifícios: torres empilhadas, megatorres, pontes habitadas, painéis e hologramas.
 // Só dados e sempre iguais em cada quarteirão; o desenho dos painéis, do tráfego e dos hologramas está em eletricaview.js
+import { temMetro } from './rio.js';
 import { hash2, rng, lerp, clamp, smooth } from './util.js';
 export const TEC = 14, LED = 15; // estilos novos: fachada técnica e fita de luz
 export const PONTES = [34, 62, 98, 176, 214], FAIXAS = [[48, 80, 114], [88, 124]]; // alturas das pontes e das faixas de voo (avenidas, ruas): nunca se cruzam
@@ -102,7 +103,7 @@ export function pontes(b, oeste, sul, K) {
   const { S, PX, PZ } = K, R = rng((hash2(b.ix, b.iz, 991) * 4294967296) >>> 0), r = (a, c) => a + (c - a) * R(), X = b.ix * PX, Z = b.iz * PZ, P = [], O = [], G = [];
   const face = (L, eixo, sg, t, y) => { let m = 1e9; for (let i = 0; i < L.length; i += 12) { if (L[i + 9] === LED || L[i + 7] > 0 || L[i + 8] !== 1 || y < L[i + 1] + 1 || y + 5 > L[i + 1] + L[i + 5]) continue; const c = eixo ? L[i + 2] : L[i], hh = (eixo ? L[i + 6] : L[i + 4]) / 2, q = eixo ? L[i] : L[i + 2], hq = (eixo ? L[i + 4] : L[i + 6]) / 2; if (Math.abs(q - t) > hq - 3.2) continue; m = Math.min(m, sg > 0 ? c - hh : -(c + hh)); } return m; };
   const add = (x, y, z, w, h, d, o) => { P.push(x, y, z, 0, w, h, d, 0, 1, o.s, o.seed ?? R(), o.p || 0); if (!o.ghost) O.push({ x, z, y0: y, y1: y + h, hw: w / 2, hd: d / 2, r: 0, t: 1, p: o.p || 0, c: 1, s: 0, R: Math.hypot(w, d) / 2 }); };
-  const faz = (eixo, viz, n, pr) => { for (let i = 0; i < n; i++) { if (R() > pr) continue; const y = PONTES[R() * PONTES.length | 0], t = eixo ? X + r(24, PX - 24) : Z + r(18, PZ - 18), e = eixo ? Z : X; if (!eixo && b.ix === 0 && b.iz >= 0 && b.iz < 2 && y > 90) continue; const a = face(b.parts, eixo, 1, t, y), c = -face(viz.parts, eixo, -1, t, y); if (a > 1e8 || c < -1e8 || a - c > 52 || a - c < 8 || G.some((g) => g[0] === y && Math.abs(g[1] - t) < 9)) continue; G.push([y, t]);
+  const faz = (eixo, viz, n, pr) => { for (let i = 0; i < n; i++) { if (R() > pr) continue; const y = PONTES[R() * PONTES.length | 0], t = eixo ? X + r(24, PX - 24) : Z + r(18, PZ - 18), e = eixo ? Z : X; if (!eixo && ((b.ix === 0 && b.iz >= 0 && b.iz < 2 && y > 90) || (y < 50 && temMetro(1, b.ix, b.iz)))) continue; /* aqui passa o metro */ const a = face(b.parts, eixo, 1, t, y), c = -face(viz.parts, eixo, -1, t, y); if (a > 1e8 || c < -1e8 || a - c > 52 || a - c < 8 || G.some((g) => g[0] === y && Math.abs(g[1] - t) < 9)) continue; G.push([y, t]);
     const L = a - c + 1, m = (a + c) / 2, w = r(4.4, 7), h = 3.8, k = (R() * 7 | 0), p = (dy, l, hh, ww, o) => eixo ? add(t, y + dy, m, ww, hh, l, o) : add(m, y + dy, t, l, hh, ww, o); void e; p(0, L, h, w, { s: S.RIBBON, p: .3 }); p(-.7, L, .7, w * .6, { s: S.METAL, seed: .3 }); p(-.16, L, .22, w + .24, { s: LED, seed: (k + .5) / 8, ghost: 1 }); } };
   faz(0, oeste, 3, .52); faz(1, sul, 4, .55); return { P, O };
 }

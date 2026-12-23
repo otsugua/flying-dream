@@ -1,6 +1,7 @@
 // Gerador procedural da cidade: quarteirões determinísticos por coordenada, infinitos em todas as direções.
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
+import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -87,6 +88,12 @@ export function makeBlock(ix, iz) {
 
   const dt = downtown(cx, cz), kind = R();
   const near0 = (ix === 0 || ix === -1) && iz === -1;
+  if (filaRio(iz)) { // rio: sem prédios, só o passeio das margens e as pontes
+    const m = margens(ix, iz); for (const [x, z, l] of m.can) lamp(x, z, 0, -l); for (const [x, z, s, a] of m.arv) trees.push(x, 0, z, s, a);
+    const P = ponte(ix), k = ((iz % 32) + 32) % 32; if (P) { for (const q of [16, 48, 80]) { const z = iz * PZ + q, s = zRio(z), y = P.h(s); if (Math.abs(s) < RIO.meia) for (const l of [1, -1]) lamp(ix * PX + l * 11.6, z, -l, 0, y); } const Z = iz * PZ - zRio(iz * PZ), L = P.t === 'suspensa' ? [[14.9, -56, 60], [-14.9, -56, 60], [14.9, 56, 60], [-14.9, 56, 60]] : P.t === 'leque' ? [[0, 58, 98], [0, 58, 66]] : P.t === 'arco' ? [[14, 0, 45], [-14, 0, 45]] : []; for (const [x, s, y] of L) if (Math.floor((Z + s) / PZ) === iz) beacon(ix * PX + x, y, Z + s); solPonte(ix, iz, solids); }
+    for (const x of [16, 48, 80, 112]) { if (k === 5) lamp(ix * PX + x, iz * PZ + 7.2, 0, 1); if (k === 7) lamp(ix * PX + x, iz * PZ + PZ - 7.2, 0, -1); }
+    solMetro(0, ix, iz, solids); return { ix, iz, parts: new Float32Array(0), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees), rio: m };
+  }
   if (near0) { // torres gémeas do ponto de partida, ligadas por uma ponte sobre a avenida
     const sx = ix === 0 ? 1 : -1, tx = sx * (AV / 2 + 21), tz = -ST / 2 - 26;
     add(tx, 0, tz, 42, 236, 46, { s: S.PIERS, seed: .31, p: .7 }); add(tx, 236, tz, 28, 22, 30, { s: S.PIERS, seed: .31, p: .5 }); mast(tx, 258, tz, 34); corners(tx, 236, tz, 42, 46);
@@ -130,12 +137,12 @@ export function makeBlock(ix, iz) {
   const lampZ = [16, 48, 80], lampX = [16, 48, 80, 112];
   for (const z of lampZ) for (const sx of [1, -1]) lamp(ix * PX + (sx > 0 ? 11.6 : PX - 11.6), iz * PZ + z, sx > 0 ? -1 : 1, 0);
   for (const x of lampX) for (const sz of [1, -1]) lamp(ix * PX + x, iz * PZ + (sz > 0 ? 7.2 : PZ - 7.2), 0, sz > 0 ? -1 : 1);
-  function lamp(x, z, dx, dz) {
-    add(x, 0, z, .2, 8.2, .2, { r: .1, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x + dx * 1.1, 8.1, z + dz * 1.1, dx ? 2.4 : .1, .1, dz ? 2.4 : .1, { s: S.METAL, prop: 1, ghost: 1 });
-    add(x + dx * 2.1, 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
+  function lamp(x, z, dx, dz, y = 0) {
+    add(x, y, z, .2, 8.2, .2, { r: .1, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x + dx * 1.1, y + 8.1, z + dz * 1.1, dx ? 2.4 : .1, .1, dz ? 2.4 : .1, { s: S.METAL, prop: 1, ghost: 1 });
+    add(x + dx * 2.1, y + 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, y + 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
   }
   if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
-  return { ix, iz, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+  solMetro(0, ix, iz, solids); return { ix, iz, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
 }
 
 // ---- colisões: campo de distância à volta de um ponto
@@ -144,7 +151,7 @@ export let modo = 0; // 0: a cidade de sempre; 1: elétrica
 export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
-function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()); return { ix, iz, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 /** já está feito? serve para espalhar o trabalho por várias imagens */
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {
@@ -170,28 +177,34 @@ function d2(s, x, z, y, out) {
 }
 const g = { x: 0, z: 0 };
 /** distância ao sólido mais próximo; preenche n com a normal */
+export const extra = [], perto = { s: null }, piso = { s: null, agua: false }; // sólidos que se movem (comboios); o sólido mais próximo e o último chão encontrados
+const gm = { x: 0, z: 0 }, nm = { x: 0, y: 1, z: 0 };
+function chaoRio(x, y, z) { // cais, muro da margem e água; a normal fica em nm
+  const r = margem(x, z, gm), w = y - RIO.agua; let b = w; nm.x = 0; nm.y = 1; nm.z = 0;
+  for (let i = 0; i < 2; i++) { const h = i ? Math.abs(r - .21) - .21 : -r, v = i ? y - RIO.muro : y, d = h > 0 && v > 0 ? Math.hypot(h, v) : Math.max(h, v); if (d >= b) continue; b = d; const l = i && r > .21 ? 1 : -1; if (h > 0 && v > 0) { nm.x = l * gm.x * h / d; nm.y = v / d; nm.z = l * gm.z * h / d; } else if (h > v) { nm.x = l * gm.x; nm.y = 0; nm.z = l * gm.z; } else { nm.x = nm.z = 0; nm.y = 1; } } return b;
+}
 export function sdf(x, y, z, n, max = 60) {
-  let best = y, L = gather(x, z); if (n) { n.x = 0; n.y = 1; n.z = 0; }
-  if (best > max) best = max;
-  for (let i = 0; i < L.length; i++) {
-    const s = L[i]; const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
+  const rio = !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : y; const L = gather(x, z); if (n) { n.x = rio ? nm.x : 0; n.y = rio ? nm.y : 1; n.z = rio ? nm.z : 0; }
+  if (best > max) best = max; perto.s = null;
+  for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
+    const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > best) continue; s.y1 = s.f(x, z); s.y0 = s.g(x, z); } const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
     if (vy > best) continue; const ddx = x - s.x, ddz = z - s.z; if (Math.max(Math.abs(ddx), Math.abs(ddz)) - s.R > best) continue;
     const h = d2(s, x, z, y, n && g); let d;
     if (h > 0 && vy > 0) { d = Math.hypot(h, vy); if (d < best && n) { n.x = g.x * h / d; n.z = g.z * h / d; n.y = (y > s.y1 ? 1 : -1) * vy / d; } }
     else if (h > vy) { d = h; if (d < best && n) { n.x = g.x; n.z = g.z; n.y = 0; } }
     else { d = vy; if (d < best && n) { n.x = 0; n.z = 0; n.y = y - s.y0 < s.y1 - y ? -1 : 1; } }
-    if (d < best) best = d;
+    if (d < best) { best = d; perto.s = s; }
   }
   return best;
 }
 /** superfície pisável mais alta abaixo de y */
 export function floorAt(x, z, y, rad = .22) {
-  let best = 0; const L = gather(x, z);
-  for (let i = 0; i < L.length; i++) {
-    const s = L[i]; if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
-    const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) best = t; else if (s.y1 > best && t > y) best = s.y1; }
+  let best = modo ? 0 : terreno(x, z, rad * .5); if (best > y) best = Math.min(best, 0); piso.agua = best < -1; const base = best; piso.s = null; const L = gather(x, z);
+  for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
+    const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue; s.y1 = s.f(x, z); } if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
+    const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) { best = t; piso.s = s; } else if (s.y1 > best && t > y) { best = s.y1; piso.s = s; } }
   }
-  return best;
+  if (best > base) piso.agua = false; return best;
 }
 export function ray(ox, oy, oz, dx, dy, dz, max, rad) { // esfera a avançar pelo campo de distância
   let t = 0; for (let i = 0; i < 40 && t < max; i++) { const d = sdf(ox + dx * t, oy + dy * t, oz + dz * t, null, 30) - rad; if (d < .02) return Math.max(t, 0); t += Math.max(d, .04); } return Math.min(t, max);

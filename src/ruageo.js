@@ -1,7 +1,7 @@
 // Geometria da rua, feita por código: carros, semáforos, mobiliário, toldos e letreiros. aC = cor + material, aU = coordenadas do material
 import * as T from 'three';
 export const M = { PLANO: 0, PINTURA: 1, CABINE: 2, RODA: 3, METAL: 4, MADEIRA: 5, LETRA: 6, SINAL: 7, PANO: 8, BUS: 9, CARTAZ: 10, FOSCO: 11, PLANTA: 12, TAXI: 13, INST: 14 };
-class Kit {
+export class Kit {
   constructor() { this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; this.n = 0; }
   v(p, n, c, u) { this.P.push(...p); this.N.push(...n); this.C.push(...c); this.U.push(...(u || [0, 0])); return this.n++; }
   quad(a, b, c, d, n, col, U) { const q = [a, b, c, d].map((p, i) => this.v(p, n, col, U ? U[i] : [i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0])); this.I.push(q[0], q[1], q[2], q[0], q[2], q[3]); return this; }
