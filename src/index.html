@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #acts button.on{background:rgba(246,241,230,.30);transform:scale(.95)}
 #acts svg{width:30px;height:30px;margin-bottom:-6px}
 #acts span{line-height:1;padding-top:2px}
+#acts [data-b=act]{position:absolute;right:0;bottom:calc(100% + 14px)}
 #acts [data-b=boost]{grid-row:1/3;width:96px;height:96px;margin-bottom:42px}
 .pad #acts,.kb #acts{opacity:0!important;pointer-events:none!important}
 #tools{position:fixed;right:calc(18px + var(--r));top:calc(16px + var(--t));display:flex;gap:12px}
@@ -86,6 +87,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <button id="bmenu" type="button" aria-label="Pausa e opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button>
 </div>
 <div id="acts" class="hud">
+<button type="button" data-b="act" aria-label="Acção" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v7h7v7M3 19h8M7 5h.01"/></svg><span></span></button>
 <button type="button" data-b="boost" aria-label="Acelerar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17l7-6 7 6M5 11l7-6 7 6"/></svg><span>Acelerar</span></button>
 <button type="button" data-b="up" aria-label="Subir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg><span>Subir</span></button>
 <button type="button" data-b="down" aria-label="Descer e aterrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg><span>Descer</span></button>
@@ -102,7 +104,7 @@ input[type=range]{width:170px;height:34px;accent-color:#f6f1e6;touch-action:pan-
 <label class="row"><span>Som</span><span class="sw"><input id="snd" type="checkbox"><i></i></span></label>
 <label class="row"><span>Inverter eixo vertical</span><span class="sw"><input id="inv" type="checkbox"><i></i></span></label>
 </div>
-<dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar, quanto mais apertas</dd><dt>LT ou L2</dt><dd>travar, quanto mais apertas</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>View</dt><dd>esconder botões</dd></dl>
+<dl><dt>Comando</dt><dd></dd><dt>Stick esq.</dt><dd>voar ou andar</dd><dt>Stick dir.</dt><dd>olhar</dd><dt>A ou ✕</dt><dd>subir, levantar voo</dd><dt>B ou ○</dt><dd>descer, aterrar</dd><dt>RT ou R2</dt><dd>acelerar, quanto mais apertas</dd><dt>LT ou L2</dt><dd>travar, quanto mais apertas</dd><dt>X ou □</dt><dd>sentar na beira, deixar-se cair</dd><dt>LB, RB</dt><dd>pirueta</dd><dt>Y ou △</dt><dd>mudar de ambiente</dd><dt>View</dt><dd>esconder botões</dd></dl>
 </div>
 <div class="go"><button id="back" type="button">Voltar a voar</button><button id="fs" type="button">Ecrã inteiro</button></div>
 </div></div>

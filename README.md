@@ -23,15 +23,21 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 | Descer, aterrar | Descer | B / ○ | C |
 | Acelerar | Acelerar, ou stick até ao limite | RT / R2, conforme a pressão | Shift |
 | Travar | | LT / L2, conforme a pressão | |
+| Sentar, deixar-se cair | botão que aparece junto à beira ou no ar | X / □ | F |
 | Pirueta | | LB, RB | Q, E |
 | Ambiente | botão redondo | Y / △ | M |
 | Pausa | botão pausa | Start | P |
 | Esconder botões | | View | H |
 
+**Fachadas:** voa contra uma parede sem acelerar e corres por ela. Parado, ficas agarrado; Subir salta, Descer larga.
+
+**A cidade reage:** papéis e folhas levantam-se, os pombos fogem (ou acompanham-te, se voares com calma), os cordões de luzes e as bandeiras balançam, as poças ondulam e os vidros tremem.
+
 Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos.
 
 ## Onde mexer
 
+- `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
 - `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto com forro âmbar e óculos escuros; escolhe-se em Pausa, Roupa)

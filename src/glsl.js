@@ -83,6 +83,8 @@ uniform vec4 uWin;     // intensidade, fração acesa, saturação, brilho inter
 uniform vec3 uWinA, uWinB, uWinC; uniform vec3 uTint; uniform float uDetail;
 uniform sampler2D uShMap; uniform mat4 uShMat; uniform vec4 uShP;
 out vec4 o;
+uniform vec4 uOnda[8]; uniform vec4 uTrem; // ondas nas poças (x,z,início,força) e vidros a tremer (x,y,z,força)
+vec3 ondas(vec2 p, float f){ vec2 n=vec2(0.); float k=smoothstep(.30,.06,f); if(k>0.) for(int i=0;i<8;i++){ vec4 w=uOnda[i]; float a=uTime-w.z; if(a>3.||w.w<=0.) continue; vec2 q=p-w.xy; float r=length(q), c=.25+a*3.1, e=r-c; if(abs(e)>2.6) continue; n+=q/max(r,.15)*sin(e*8.5)*exp(-e*e*.9)*exp(-a*1.25)*w.w; } return vec3(n.x,0.,n.y)*k; }
 float pulse(float x, float w, float f){ // cobertura filtrada de uma janela centrada na célula
   float a=.5-w*.5; vec2 e=vec2(x-f*.5,x+f*.5); vec2 I=floor(e)*w+clamp(fract(e)-a,0.,w); return clamp((I.y-I.x)/f,0.,1.);
 }
@@ -130,7 +132,7 @@ void main(){
     else { ivec2 l0=ivec2(floor(L)); vec2 t=fract(L); vec4 a=room(ivec2(id.x>>l0.x,id.y>>l0.y),s,seed), b=room(ivec2(id.x>>(l0.x+1),id.y>>l0.y),s,seed);
       rm=mix(a,b,t.x); if(L.y>0.){ a=room(ivec2(id.x>>l0.x,id.y>>(l0.y+1)),s,seed); b=room(ivec2(id.x>>(l0.x+1),id.y>>(l0.y+1)),s,seed); rm=mix(rm,mix(a,b,t.x),t.y); } }
     if(shop){ rm.rgb=(h31(ivec3(id,7))<.62?mix(uWinB,uWinA,h31(ivec3(id,8))):vec3(0))*1.1; }
-    float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); vec3 Rf=reflect(V,N);
+    float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); float tr=0.; vec3 Nt=N; if(uTrem.w>.01){ vec3 q=vP-uTrem.xyz; tr=uTrem.w*exp(-dot(q,q)*.007); if(tr>.004){ Nt=normalize(N+tr*.16*vec3(sin(uTime*61.+float(id.x)*2.7+vP.y*2.3),sin(uTime*73.+float(id.y)*1.9+vP.x*1.1),cos(uTime*57.+float(id.x+id.y)*3.1))); fres=min(1.,fres+tr*.30); rm.rgb*=1.-tr*.45*step(.5,h31(ivec3(id,int(uTime*22.)))); } } vec3 Rf=reflect(V,Nt);
     vec3 glassA=vec3(.02,.025,.03);
     // --- plano médio/longe
     float spd=span>0.?pulse(c.y+.5,span,fw.y):0.;
@@ -193,7 +195,7 @@ void main(){
   else if(s==12){ alb=mix(vec3(.13,.135,.145),vec3(.32,.32,.32),fract(seed*7.)*.8)*(.7+.5*var); spec=.25; if(N.y>.5&&vS.x>1.){ alb*=.8; } else { alb*=mix(.75,1.,step(.15,fract(P.y*4.))); } }
   else alb=vec3(.36,.35,.33)*(.7+.5*var);
   vec3 col=lit(alb,N,P,ao*mix(.42,1.,shadow(P)),.1)*mix(.8,1.,shadow(P));
-  float fr=pow(1.-max(dot(-V,N),0.),5.); if(spec>0.) col+=skyRefl(reflect(V,N))*(fr*.9+.04)*spec*mix(.5,1.,shadow(P));
+  float fr=pow(1.-max(dot(-V,N),0.),5.); if(spec>0.) { vec3 M=N.y>.5&&dist<60.?normalize(N+ondas(P.xz,max(fwidth(P.x),fwidth(P.z)))*spec*.38):N; vec3 r=reflect(V,M); if(N.y>.5) r.y=abs(r.y); fr=mix(fr,pow(1.-max(dot(-V,M),0.),5.),step(.5,N.y)); col+=skyRefl(r)*(fr*.9+.04)*spec*mix(.5,1.,shadow(P)); }
   col+=alb*uLampCol*lampField(P)*(.4+.6*max(N.y,0.));
   o=vec4((col+em)*uTint,packD(dist));
 }
@@ -221,7 +223,7 @@ void main(){
   float curb=ln(a.x-10.5,.1,fw.x)*step(6.,a.y)+ln(a.y-6.,.1,fw.y)*step(10.5,a.x); alb=mix(alb,vec3(.3),clamp(curb,0.,1.));
   float wet=smoothstep(.45,.7,n2(p*.23)+.25*big)*road; alb*=mix(1.,.5,wet); float sh=shadow(vP);
   vec3 col=lit(alb,N,vP,mix(.42,1.,sh),.1)+alb*uLampCol*lampField(vP)*2.2*mix(.4,1.,sh);
-  vec3 R=reflect(V,normalize(N+vec3(n2(p*3.)-.5,0.,n2(p*3.+9.)-.5)*.05)); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
+  vec3 on=wet>.01&&dist<60.?ondas(p,f)*wet:vec3(0.); vec3 R=reflect(V,normalize(N+vec3(n2(p*3.)-.5,0.,n2(p*3.+9.)-.5)*.05+on*.30)); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
   col+=skyRefl(R)*fr*(.25+.75*wet); 
   { // reflexo molhado dos candeeiros
     float rl=0.; vec3 q=vP+R*(7.6/max(R.y,.05)); rl=exp(-pow(abs(mod(q.z,32.)-16.)*.55,2.))*exp(-pow((abs(mod(q.x+64.,128.)-64.)-9.6)*.8,2.)); col+=uLampCol*rl*(wet*.9+.12)*fr*6.; }

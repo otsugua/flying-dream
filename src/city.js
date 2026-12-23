@@ -144,10 +144,10 @@ export function block(ix, iz) {
   if (!b) { b = makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
   b.used = stamp++; return b;
 }
-const near = []; let nk = '', nx = 0, nz = 0;
+const viz = new Map(); let near = [], nk = '';
 function gather(x, z) { // sólidos num raio de ~1 quarteirão
   const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
-  if (k !== nk) { nk = k; near.length = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near.push(...block(ix + a, iz + b).solids); }
+  if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near.push(...block(ix + a, iz + b).solids); viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
   return near;
 }
 // distância 2D assinada ao contorno (caixa arredondada, com afunilamento à altura y)
