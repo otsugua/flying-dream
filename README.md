@@ -29,7 +29,9 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 ## Onde mexer
 
-- `src/player.js`: velocidades, inércia, aterragem, animação
+- `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
+- `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
+- `src/body.js`: pele, cabelo, olhos e roupa
 - `src/main.js`: câmara e ciclo do jogo
 - `src/moods.js`: as três paletas (luz, nuvens, janelas, cor)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
@@ -39,8 +41,8 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 ## Créditos
 
-- Corpo, roupa e cabelo: MakeHuman, CC0.
-- Andar e correr: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- Corpo e roupa: MakeHuman, CC0. Cabelo: culturalibre, pacote comunitário hair01 do MakeHuman, CC0.
+- Estar parado, andar e correr: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Letra: Josefin Sans, SIL Open Font License.
 - Motor gráfico: three.js, licença MIT.
 

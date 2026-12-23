@@ -7,8 +7,11 @@ from PIL import Image
 A,R,B=sys.argv[1:4]; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets')
 m=MH(A,R+'/rig.mixamo.json',R+'/weights.mixamo.json')
 m.target('macrodetails/caucasian-male-young',.7); m.target('macrodetails/asian-male-young',.15); m.target('macrodetails/african-male-young',.15)
-m.target('macrodetails/universal-male-young-averagemuscle-averageweight',.75); m.target('macrodetails/universal-male-young-averagemuscle-minweight',.25)
+m.target('macrodetails/universal-male-young-averagemuscle-averageweight',.55); m.target('macrodetails/universal-male-young-averagemuscle-minweight',.45)
 m.target('macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions',.45)
+for n,f in (('eyebrows/eyebrows-trans-up',.35),('eyebrows/eyebrows-angle-up',.30),('eyes/l-eye-height2-incr',.25),('eyes/r-eye-height2-incr',.25),('mouth/mouth-angles-up',.30),('chin/chin-width-decr',.15),('head/head-oval',.30),('nose/nose-scale-horiz-decr',.15)): m.target(n,f)
+EX=lambda u,f:[m.target('expression/units/%s/%s'%(e,u),f*w) for e,w in (('caucasian',.7),('asian',.15),('african',.15))]
+EX('eyebrows-left-inner-up',.18); EX('eyebrows-right-inner-up',.18); EX('mouth-corner-puller',.12)
 short=lambda n:n.replace('mixamorig:','')
 order=[]; par={short(n):short(b['parent']) for n,b in m.rig.items()}
 def visit(n):
@@ -32,26 +35,46 @@ def normals(P,T_):
     for k in range(3): np.add.at(n,T_[:,k],f)
     return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
 ground=None
-def emit(name,P,w,q,qu,uv,col=None):
+MB=.03
+def emit(name,P,w,q,qu,uv,col=None,x=None,morph=None):
     T_=np.concatenate([q[:,[0,1,2]],q[:,[0,2,3]]]); U=np.concatenate([qu[:,[0,1,2]],qu[:,[0,2,3]]])
     ok=(T_[:,0]!=T_[:,1])&(T_[:,1]!=T_[:,2])&(T_[:,0]!=T_[:,2]); T_=T_[ok]; U=U[ok]
     N=normals(P,T_); key,inv=np.unique(np.stack([T_.ravel(),U.ravel()],1),axis=0,return_inverse=True); v=key[:,0]
     si=np.argsort(-w[v],1)[:,:4]; sw=np.take_along_axis(w[v],si,1); sw/=sw.sum(1,keepdims=True); sw=np.round(sw*255).astype(int); sw[:,0]+=255-sw.sum(1)
     d={'pos':put(((P[v]-[0,ground,0])).astype('<f4')),'nrm':put(np.round(N[v]*127).astype('i1')),'uv':put(uv.reshape(-1,2)[key[:,1]].astype('<f4')),
        'si':put(si.astype('u1')),'sw':put(sw.astype('u1')),'idx':put(inv.ravel().astype('<u2'))}
+    if x is not None: d['x']=put(np.round(np.clip(x[v],0,1)*255).astype('u1'))
+    if morph is not None: d['morph']=put(np.round(np.clip(morph[v]/MB,-1,1)*32767).astype('<i2'))
     if col is not None: d['part']=put(col[v].astype('u1'))
     meta['meshes'][name]=d; print(name,len(v),len(T_))
+V0=m.V.copy(); EX('eye-left-closure',1.); EX('eye-right-closure',1.); V1=m.V; m.V=V0 # pálpebras fechadas
 def fitw(p):
     mt,a,P,r,w=m.fit(p); ww=np.clip(np.einsum('ij,ijk->ik',w,W[r]),0,None); ww/=ww.sum(1,keepdims=True)
     return a,P*S,ww
-oa,oP,oW=fitw('outfit_male_casualsuit05'); sa,sP,sW=fitw('shoes_shoes01'); ha,hP,hW=fitw('hair_short02'); ea,eP,eW=fitw('eyes_low-poly')
+oa,oP,oW=fitw('outfit_male_casualsuit05'); sa,sP,sW=fitw('shoes_shoes01'); HAIR=os.environ.get('HAIR','culturalibre_hair_02'); ha,hP,hW=fitw('hair_'+HAIR); ea,eP,eW=fitw('eyes_low-poly')
 ground=float(sP[:,1].min())
+# mangas mais justas ao braço: o casaco original é muito largo
+for sd in ('Left','Right'):
+    J_=[heads[sd+b] for b in ('Arm','ForeArm','Hand')]; aw=oW[:,[BI[sd+'Arm'],BI[sd+'ForeArm'],BI[sd+'Hand']]].sum(1); best=None
+    for a,b in zip(J_,J_[1:]):
+        d=b-a; t=np.clip(((oP-a)@d)/(d@d),0,1); q_=a+t[:,None]*d; e=((oP-q_)**2).sum(1)
+        best=(e,q_) if best is None else (np.minimum(best[0],e),np.where((e<best[0])[:,None],q_,best[1]))
+    f=np.clip((aw-.55)/.45,0,1); f=f*f*(3-2*f); oP=best[1]+(oP-best[1])*(1-.13*f)[:,None]
 for n in order: meta['bones'].append({'n':n,'p':BI.get(par[n],-1),'h':[round(float(x),5) for x in heads[n]-[0,ground,0]],'t':[round(float(x),5) for x in tails[n]-[0,ground,0]]})
 # --- corpo visível (cabeça e mãos)
 hide=np.zeros(len(m.V),bool); hide[oa['deleteVerts']]=1; hide[sa['deleteVerts']]=1; hide[13380:]=1
 fv=m.base['faceVerts'].reshape(-1,4); fu=m.base['faceUVs'].reshape(-1,4); k=~hide[fv].any(1)
-c=(m.V[fv].mean(1)*S); k&=((c[:,1]-ground>1.40)&(abs(c[:,0])<.105))|(abs(c[:,0])>.42)
-emit('skin',m.V*S,W,fv[k],fu[k],m.base['uvs'])
+c=(m.V[fv].mean(1)*S); k&=((c[:,1]-ground>1.27)&(abs(c[:,0])<.105)&((c[:,1]-ground>1.40)|((c[:,2]>.02)&(abs(c[:,0])<.075))))|(abs(c[:,0])>.42)
+def nearest(a,b): return np.concatenate([np.sqrt(((a[i:i+256,None]-b[None])**2).sum(2).min(1)) for i in range(0,len(a),256)])
+def dense(P,q): p=P[q]; return np.concatenate([P,p.mean(1),(p[:,0]+p[:,1])/2,(p[:,1]+p[:,2])/2])
+hq=ha['faceVerts'].reshape(-1,4); hx=np.zeros(len(m.V)); hd=np.unique(fv[k]); hd=hd[m.V[hd,1]*S-ground>1.40]; hx[hd]=np.clip(1-nearest(m.V[hd]*S,dense(hP,hq))/.015,0,1) # sombra do cabelo na pele
+# atlas próprio: só cara, mãos e pescoço, à resolução original
+AW,AH=1152,1392; TL=[((1304,366,2046,1756),(0,0),0,1.),((736,1630,1574,2036),(744,0),1,1.),((544,30,994,430),(744,842),1,1.),((6,276,98,372),(880,1296),0,1.),((1460,276,1552,372),(980,1296),0,1.),((6,734,324,944),(744,1298),0,.4)] # (recorte, destino, rodado, escala)
+sf=m.base['uvs'].reshape(-1,2)*[2048,-2048]+[0,2048]; fi=np.where(k)[0]; mc=sf[fu[fi]].mean(1); nu=np.zeros((len(fv),4,2)); hit=np.zeros(len(fv),bool)
+for (x0,y0,x1,y1),(tx,ty),ro,e in TL:
+    g=fi[(mc[:,0]>x0)&(mc[:,0]<x1)&(mc[:,1]>y0)&(mc[:,1]<y1)]; u=sf[fu[g]]-[x0,y0]; u=np.stack([u[...,1],x1-x0-u[...,0]],-1) if ro else u; nu[g]=u*e+[tx,ty]; hit[g]=1
+print('faces fora do atlas (interior da boca)',int((k&~hit).sum())); k&=hit; au=nu[k].reshape(-1,2); au_,ai=np.unique(au.round(3),axis=0,return_inverse=True)
+emit('skin',m.V*S,W,fv[k],ai.reshape(-1,4),(au_/[AW,-AH]+[0,1]),x=hx,morph=(V1-V0)*S)
 # --- roupa: separar por componentes ligados
 q=oa['faceVerts'].reshape(-1,4); qu=oa['faceUVs'].reshape(-1,4); lab=np.arange(len(oP))
 while True:
@@ -80,8 +103,10 @@ fv=m.base['faceVerts'].reshape(-1,4); bx=m.V*S-[0,ground,0]; cc=bx[fv].mean(1); 
 jv=[i for i in np.where(part==0)[0] if oP[i][2]<-.05 and 1.2<oP[i][1]-ground<1.35 and abs(oP[i][0])<.06][0]; fj=[(a,b) for a,b in zip(q.ravel(),qu.ravel()) if a==jv][0][1]
 emit('fill',m.V*S,W,fv[f],np.zeros_like(fv[f]),oa['uvs'].reshape(-1,2)[[fj]],np.zeros(len(m.V),int))
 emit('shoes',sP,sW,sa['faceVerts'].reshape(-1,4),sa['faceUVs'].reshape(-1,4),sa['uvs'])
-hW[:]=0; hW[:,BI['Head']]=1; emit('hair',hP,hW,ha['faceVerts'].reshape(-1,4),ha['faceUVs'].reshape(-1,4),ha['uvs'])
+sk=np.unique(fv[:][(fv<13380).all(1)&(c[:,1]-ground>1.45)]); hW[:]=0; hW[:,BI['Head']]=1; emit('hair',hP,hW,hq,ha['faceUVs'].reshape(-1,4),ha['uvs'],x=(nearest(hP,m.V[sk]*S)-.004)/.035)
 eW[:]=0; eW[:,BI['Head']]=1; emit('eyes',eP,eW,ea['faceVerts'].reshape(-1,4),ea['faceUVs'].reshape(-1,4),ea['uvs'])
+meta['eye']=[[round(float(v),5) for v in eP[eP[:,0]*sg>0].mean(0)-[0,ground,0]] for sg in (1,-1)]; meta['mb']=MB
+la,lP,lW=fitw('eyelashes_eyelashes01'); m.V=V1; l1=fitw('eyelashes_eyelashes01')[1]; m.V=V0; lW[:]=0; lW[:,BI['Head']]=1; emit('lashes',lP,lW,la['faceVerts'].reshape(-1,4),la['faceUVs'].reshape(-1,4),la['uvs'],morph=l1-lP)
 ba,bP,bW=fitw('eyebrows_eyebrow008'); bW[:]=0; bW[:,BI['Head']]=1; emit('brows',bP,bW,ba['faceVerts'].reshape(-1,4),ba['faceUVs'].reshape(-1,4),ba['uvs'])
 # --- anel de cintura para as abas do casaco (raios contra o casaco)
 jq=q[part[q[:,0]]==0]; JT=np.concatenate([jq[:,[0,1,2]],jq[:,[0,2,3]]]); P0=oP-[0,ground,0]
@@ -160,6 +185,18 @@ def clip(name,f,lo,hi,N):
         h=(P[a,0]*(1-w)+P[a+1,0]*w); hh=P[s:s+p,0].mean(0); y=h[1]/leg+(P[s,0,1]-P[s+p,0,1])/leg*u; hp.append([(h[0]-base[int(u*p),0])/leg,y,0]); fr.append(q)
     fr=np.array(fr); print(name,'erro',round(e,3),'periodo',round(p*ft,3),'vel/perna',round(speed,3),'anca',np.array(hp)[:,1].min().round(3),np.array(hp)[:,1].max().round(3))
     meta['clips'][name]={'n':N,'bones':[BI[b] for b in MAP],'q':put(np.round(fr*32767).astype('<i2')),'hip':put(np.array(hp).astype('<f4')),'dur':round(p*ft,4),'speed':round(float(speed),4)}
+def still(name,f,t0,t1,xf,fps): # pessoa parada: ciclo fechado por fusão do fim com o início; anca relativa à média
+    J,F,ft=bvh(B+'/'+f+'.bvh'); ix={j['n']:i for i,j in enumerate(J)}; G0,P0_=fk(J,F[0]); leg=abs(P0_[ix['LeftUpLeg']][1]-P0_[ix['LeftFoot']][1]); n=int(round((t1-t0-xf)*fps)); at=lambda t: fk(J,F[1+min(len(F)-2,int(round(t/ft)))])
+    S0=[at(t0+i/fps) for i in range(int((t1-t0)*fps)+1)]; hx=np.mean([p[ix['LeftUpLeg']]-p[ix['RightUpLeg']] for _,p in S0],0); Y=rot('Y',np.degrees(np.arctan2(hx[2],hx[0]))); fr=[]; hp=[]
+    def one(k):
+        G,P=S0[k]; D=[Y@G[ix[j]]@G0[ix[j]].T for j in MAP.values()]; return np.array([quat(d) for d in D]),Y@P[0]/leg
+    k0=int(round(xf*fps))
+    for i in range(n):
+        q,h=one(k0+i); w=np.clip((i-(n-k0))/k0,0,1); w=w*w*(3-2*w)
+        if w>0: q2,h2=one(i-(n-k0)); q2=q2*np.where((q*q2).sum(1,keepdims=True)<0,-1,1); q=q*(1-w)+q2*w; q/=np.linalg.norm(q,axis=1,keepdims=True); h=h*(1-w)+h2*w
+        fr.append(q); hp.append(h)
+    hp=np.array(hp); hp-=hp.mean(0); fr=np.array(fr); print(name,'frames',n,'dur',n/fps,'anca',hp.min(0).round(3),hp.max(0).round(3)); meta['clips'][name]={'n':n,'bones':[BI[b] for b in MAP],'q':put(np.round(fr*32767).astype('<i2')),'hip':put(hp.astype('<f4')),'dur':n/fps,'speed':0}
+still('idle','113_21',.2,11.2,1.4,10); still('wait','40_10',.1,6.0,1.0,10)
 clip('walk','07_01',.8,1.5,40); clip('run','09_01',.5,1.0,32)
 j=json.dumps(meta,separators=(',',':')).encode(); j+=b' '*(-len(j)%4)
 open(OUT+'/char.bin','wb').write(struct.pack('<I',len(j))+j+b''.join(bufs)); print('char.bin',4+len(j)+off)
@@ -167,5 +204,13 @@ open(OUT+'/char.bin','wb').write(struct.pack('<I',len(j))+j+b''.join(bufs)); pri
 X=A+'/textures/'
 def save(src,dst,size,**kw): im=Image.open(X+src); im=im.resize((size,size),Image.LANCZOS); im.save(OUT+'/'+dst,**kw); print(dst,os.path.getsize(OUT+'/'+dst))
 save('outfit_male_casualsuit05_dye.jpg','outfit.jpg',1024,quality=80); save('outfit_male_casualsuit05_normal.jpg','outfit_n.jpg',1024,quality=80)
-save('outfit_shoes01.jpg','shoes.jpg',512,quality=80); save('skin_young_caucasian_male.jpg','skin.jpg',1024,quality=82)
-save('hair_short02.png','hair.png',512,optimize=True); save('eyebrows_eyebrow008.png','brows.png',256,optimize=True); save('eyes_brown.png','eyes.png',128,optimize=True)
+save('outfit_shoes01.jpg','shoes.jpg',512,quality=80); 
+def pele(src,dst):
+    im=Image.open(X+src).convert('RGB'); O_=Image.new('RGB',(AW,AH),im.getpixel((1500,1200)))
+    for b,t,ro,e in TL:
+        c_=im.crop(b); d_=np.asarray(c_).astype(int); d_=Image.fromarray(np.where(((d_[...,0]-d_[...,1]>95)&(b[0]>1300)&(np.indices(d_.shape[:2])[1]>300)&(np.indices(d_.shape[:2])[0]>1290))[...,None],[214,160,128],d_).astype('u1')); c_=d_; c_=c_.transpose(Image.ROTATE_90) if ro else c_; c_=c_.resize((int(c_.width*e),int(c_.height*e)),Image.LANCZOS) if e<1 else c_; O_.paste(c_,t)
+    O_.save(OUT+'/'+dst,quality=80,method=6); print(dst,os.path.getsize(OUT+'/'+dst))
+pele('skin_young_caucasian_male.jpg','skin.webp')
+def fios(src,dst,size): # cabelo: só luminância e transparência
+    im=Image.open(X+src).convert('RGBA').resize((size,size),Image.LANCZOS); a=np.asarray(im).astype(float); l=a[...,:3].mean(2); w=a[...,3]>40; hi=np.percentile(l[w],97); l=np.where(w,np.clip(l/hi,0,1),.35)*255; Image.merge('RGBA',(Image.fromarray(l.astype('u1')),)*3+(im.getchannel('A'),)).save(OUT+'/'+dst,quality=72,alpha_quality=80,method=6); print(dst,os.path.getsize(OUT+'/'+dst))
+fios('hair_'+HAIR+'.png','hair.webp',768); fios('eyelashes_eyelashes01.png','lashes.webp',256); fios('eyebrows_eyebrow008.png','brows.webp',256); save('eyes_brown.png','eyes.png',128,optimize=True)

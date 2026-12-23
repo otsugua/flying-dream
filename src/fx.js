@@ -9,10 +9,10 @@ in vec2 vQ; in float vA; in float vDist; uniform sampler2D tScene; uniform vec2 
 void main(){ float sd=unpackD(texture(tScene,gl_FragCoord.xy/uRes).a); if(sd<vDist) discard; float a=(1.-vQ.y*vQ.y)*(1.-vQ.x*vQ.x)*vA; o=vec4((uHorizon*.7+uBounce*1.6+uAmbUp*.5)*a,0.); }`;
 const PVS = /* glsl */`${COMMON}
 uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uRight, uUp; in vec2 aQ; in vec4 iP, iV; out vec2 vQ; out float vA, vDist; out float vR;
-void main(){ float t=(uTime-iV.w); float a=t/iP.w; vQ=aQ; vR=iV.x; if(a<0.||a>1.){ gl_Position=vec4(2.,2.,2.,1.); vA=0.; vDist=0.; return; } vec3 w=iP.xyz+vec3(iV.x,0.,iV.z)*(1.-exp(-t*2.6))/2.6+vec3(0.,iV.y*t*.35,0.); float s=mix(.35,2.4,sqrt(a)); w+=(uRight*aQ.x+uUp*aQ.y)*s; vA=(1.-a)*(1.-a)*smoothstep(0.,.06,a); vDist=length(w-uCam); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+void main(){ float t=(uTime-iV.w); float a=t/iP.w; vQ=aQ; vR=iV.x; if(a<0.||a>1.){ gl_Position=vec4(2.,2.,2.,1.); vA=0.; vDist=0.; return; } vec3 w=iP.xyz+vec3(iV.x,0.,iV.z)*(1.-exp(-t*2.6))/2.6+vec3(0.,iV.y*t*.35,0.); float s=mix(.30,min(.85+.15*length(iV.xyz),2.4),sqrt(a)); w+=(uRight*aQ.x+uUp*aQ.y)*s; vA=(1.-a)*(1.-a)*smoothstep(0.,.06,a); vDist=length(w-uCam); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 const PFS = /* glsl */`${COMMON}
 in vec2 vQ; in float vA, vDist, vR; uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uCloudLit; uniform sampler3D uNoise; out vec4 o;
-void main(){ float sd=unpackD(texture(tScene,gl_FragCoord.xy/uRes).a); float r=length(vQ); float n=texture(uNoise,vec3(vQ*.13+vR,uTime*.02+vR*.3)).r; float a=smoothstep(1.,.1,r+(.5-n)*.9)*vA*clamp((sd-vDist)*1.2,0.,1.)*.34; o=vec4((uCloudLit*.45+uHorizon*.3)*a,0.); }`;
+void main(){ float sd=unpackD(texture(tScene,gl_FragCoord.xy/uRes).a); float r=length(vQ); float n=texture(uNoise,vec3(vQ*.13+vR,uTime*.02+vR*.3)).r; float a=smoothstep(1.,.1,r+(.5-n)*.9)*vA*clamp((sd-vDist)*1.2,0.,1.)*.24; o=vec4((uCloudLit*.45+uHorizon*.3)*a,0.); }`;
 export class Fx {
   constructor(shared, scene) {
     const add = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true }; const q = new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), ix = [0, 1, 2, 0, 2, 3];
