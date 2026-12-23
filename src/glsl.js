@@ -7,6 +7,7 @@ uniform vec3 uSunDir, uSunCol, uZenith, uHorizon, uGlowCol, uAmbUp, uAmbDn, uBou
 uniform vec4 uHaze;   // densidade base, densidade junto ao solo, altura de escala, início
 uniform vec4 uCloud;  // topo, amplitude, cobertura, densidade
 uniform vec3 uLampCol;
+uniform vec4 uSerra; // onde a cidade acaba (x), névoa a mais na cidade, sombra sobre quem voa na serra
 uniform vec4 uTempo, uCeu; uniform vec3 uRaio; // chuva, molhado, neve no chão, relâmpago | nuvens, escuridão, vento, neve no ar | direção do raio
 uniform vec4 uCyber; // cidade elétrica: quanto, altura do clarão, força na névoa, brilho dos painéis
 vec3 ledC(float i){ int k=int(i+.5); return k==0?vec3(.10,.80,1.):k==1?vec3(1.,.10,.52):k==2?vec3(1.,.15,.11):k==3?vec3(1.,.50,.10):k==4?vec3(.10,1.,.62):k==5?vec3(.45,.28,1.):vec3(.75,.90,1.); }
@@ -29,16 +30,16 @@ vec3 hazeColor(vec3 d){
 }
 // neblina analítica: exponencial em altura + base
 float hazeT(vec3 ro, vec3 rd, float t){
-  t=max(t-uHaze.w,0.);
+  t=max(t-uHaze.w,0.); float cf=clamp((uSerra.x-min(ro.x,ro.x+rd.x*t))/max(abs(rd.x)*t,1e-2),0.,1.); // parte do caminho feita sobre a cidade
   float k=1./uHaze.z, y=max(ro.y,0.), a=exp(-y*k), b=rd.y*k*t;
   float gnd=uHaze.y*a*t*(abs(b)>1e-3?(1.-exp(-clamp(b,-30.,30.)))/b:1.);
-  return exp(-uHaze.x*t-min(gnd,30.));
+  return exp(-(uHaze.x+uSerra.y*cf)*t-min(gnd*mix(.075,1.,cf),30.));
 }
 // candeeiros periódicos (avenidas ao longo de z, ruas ao longo de x)
 uniform float uRio; // 1 na cidade que tem rio
 float rioZ(float z){ return mod(z+912.,3072.)-1536.; } // distância ao meio da faixa do rio
 float rioR(vec2 p){ float a=mod(p.x,3072.)*.0020453077, s=rioZ(p.y)-30.*sin(2.*a)-14.*sin(5.*a); float d=-sign(s)*(60.*cos(2.*a)+70.*cos(5.*a))*.00204531-18.*cos(3.*a+1.)*.00204531; return (abs(s)-62.-6.*sin(3.*a+1.))/sqrt(1.+d*d); } // a mesma conta está em rio.js (margem)
-bool comPonte(float x){ return ((${AVPONTE}u>>uint(mod(floor((x+64.)/128.),24.)))&1u)==1u; }
+bool comPonte(float x){ return x<uSerra.x-64.&&((${AVPONTE}u>>uint(mod(floor((x+64.)/128.),24.)))&1u)==1u; }
 float lampAv(vec3 p){
   vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),mod(p.z,96.)); float s=0.;
   float dz=abs(mod(p.z-16.+16.,32.)-16.), dx=q.x-9.6; float h=7.5-min(p.y,6.);
@@ -47,17 +48,17 @@ float lampAv(vec3 p){
   dz=z2-5.2; r=(x2*x2+dz*dz)/(h*h+4.); s+=1./((1.+r)*(1.+r));
   return s*exp(-max(p.y-3.,0.)*.11);
 }
-float lampField(vec3 p){ if(uRio>.5&&abs(rioZ(p.z))<134.){ float r=rioR(p.xz)-4.1, x=mod(p.x,32.)-16., h=7.5-min(p.y,6.); r=(x*x+r*r)/(h*h+4.); return exp(-max(p.y-3.,0.)*.11)/((1.+r)*(1.+r)); } return lampAv(p); }
+float lampField(vec3 p){ if(p.x>uSerra.x) return 0.; if(uRio>.5&&abs(rioZ(p.z))<134.){ float r=rioR(p.xz)-4.1, x=mod(p.x,32.)-16., h=7.5-min(p.y,6.); r=(x*x+r*r)/(h*h+4.); return exp(-max(p.y-3.,0.)*.11)/((1.+r)*(1.+r)); } return lampAv(p); }
 // clarão dos néons rente às ruas; muda de cor de zona para zona (igual a zona() em eletrica.js)
 uniform sampler2D uZona; // cor por zona, calculada uma vez em texturas.js; repete-se a cada 3072 m
-vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p.xz/3072.,0.).rgb*uCyber.x*exp(-max(p.y,0.)/max(uCyber.y,1.)); }
+vec3 neonG(vec3 p){ if(uCyber.x<.001||p.x>uSerra.x) return vec3(0.); return textureLod(uZona,p.xz/3072.,0.).rgb*uCyber.x*exp(-max(p.y,0.)/max(uCyber.y,1.)); }
 #ifndef NEON
 #define NEON neonG(p)
 #endif
 vec3 lit(vec3 alb, vec3 N, vec3 p, float ao, float wrap){
-  float vis=mix(smoothstep(10.,190.,p.y),1.,.18);
+  float se=step(uSerra.x,p.x), vis=mix(mix(smoothstep(10.,190.,p.y),1.,.18),1.-uSerra.z,se);
   float sun=max((dot(N,uSunDir)+wrap)/(1.+wrap),0.)*vis;
-  vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*mix(.55,1.,smoothstep(0.,110.,p.y));
+  vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*mix(mix(.55,1.,smoothstep(0.,110.,p.y)),1.-.45*uSerra.z,se);
   float g=exp(-abs(p.y-uCloud.x)*.014); amb+=uBounce*g*(.62-.38*N.y)+NEON*(.26-.12*N.y);
   return alb*(uSunCol*sun+amb*ao);
 }
@@ -141,7 +142,7 @@ void luzes(vec3 P, vec3 N, vec3 R, float ru, out vec3 dif, out vec3 esp){ dif=es
 vec3 skyRefl(vec3 r){ // reflexo: céu + silhueta vaga da cidade
   vec3 c=hazeColor(normalize(vec3(r.x,abs(r.y)+.02,r.z)));
   float az=atan(r.x,r.z)*9.; float h=.05+.30*n2(vec2(az*1.7,5.3)); float sk=smoothstep(h+.10,h-.08,r.y); 
-  c=mix(c,mix(uAmbDn*.6,uBounce,.35)*.7+uHorizon*.25,sk*.8);
+  c=mix(c,mix(uAmbDn*.6,uBounce,.35)*.7+uHorizon*.25,sk*.8*step(uCam.x,uSerra.x));
   if(uCyber.x>.001){ float z=az*1.3, i=floor(z), f=abs(fract(z)-.5); vec3 q=h33(ivec3(int(i),154,3)); /* 154: dá reflexos de várias cores nas quatro direções das ruas */ float tp=.05+.5*q.y*q.y, wd=.05+.20*q.x*q.x; vec3 L=ledC(q.z<.38?0.:q.z<.62?1.:q.z<.76?2.:q.z<.88?3.:6.); c+=(L*.85+.05)*exp(-f*f/(wd*wd))*smoothstep(tp,tp*.2,abs(r.y))*step(.30,q.x)*(.16+.42*q.y)*uCyber.x; }
   return c;
 }
@@ -271,9 +272,9 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=project
 export const GROUND_FS = CITY_FS.slice(0, CITY_FS.indexOf('void main(){')).replace(/in vec3 vN;[^\n]*\n/, '\n') + /* glsl */`
 float ln(float d,float w,float f){ return clamp((w-abs(d))/f+.5,0.,1.)*min(1.,2.*w/f+.0); }
 void main(){
-  gNe=neonG(vP);
+  if(vP.x>uSerra.x) discard; gNe=neonG(vP);
   vec3 V=vP-uCam; float dist=length(V); V/=dist; vec3 N=vec3(0,1,0); vec2 p=vP.xz; vec2 fw=max(fwidth(p),vec2(1e-3)); float f=max(fw.x,fw.y);
-  vec2 c=vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.); vec2 a=abs(c); // distância aos eixos
+  vec2 c=vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.); vec2 a=abs(c); if(p.x>uSerra.x-16.) a=vec2(16.,40.); // distância aos eixos; à beira do lago é só passeio
   float rz=rioZ(p.y), rr=99., dp=a.x; bool fr_=uRio>.5&&abs(rz)<144., jar=fr_&&abs(rz)<134., cp=false; if(fr_){ cp=comPonte(p.x); if(!cp||jar) a.x=max(a.x,16.); if(jar){ a.y=40.; rr=rioR(p); } }
   float big=n2(p*.11); vec4 ta=mt(5.,p/4.), tl=mt(6.,p/4.5), tb=mt(0.,p/31.); vec4 tc=mt(5.,p.yx/13.7+.31);
   vec3 asph=vec3(.064,.065,.069)*ta.z*(.62+.42*tc.z)*(.70+.6*tb.a); vec3 side=vec3(.215,.207,.192)*tl.z*(.72+.5*tb.a);

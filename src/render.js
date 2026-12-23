@@ -22,7 +22,7 @@ float cd(vec3 p, float lod, bool fine){
   float n=textureLod(uNoise,vec3(p.x,p.y*1.4,p.z)/768.+uWind,lod).r;
   float crest=1.+(big-.5)*uCloud.y*.9+(n-.5)*uCloud.y*1.25;
   float d=smoothstep(crest,crest-.42,h)*smoothstep(.10,.55,h);
-  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62); if(uRio>.5) d*=mix(.10,1.,smoothstep(90.,340.,abs(rioZ(p.z))+(big-.5)*120.)); // o rio abre um corredor na neblina
+  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62); if(uRio>.5&&p.x<uSerra.x) d*=mix(.10,1.,smoothstep(90.,340.,abs(rioZ(p.z))+(big-.5)*120.)); // o rio abre um corredor na neblina
   if(fine&&d>.002){ vec4 e=textureLod(uNoise,vec3(p.x,p.y*1.25,p.z)/128.+uWind*3.+n*.18,lod+1.); d=clamp((d-(1.-e.g)*.62*(1.-d*.75))*1.5,0.,1.); }
   return d;
 }`;
@@ -54,13 +54,13 @@ void main(){
   vec3 hz=hazeColor(rd);
   for(int i=0;i<N;i++){
     float a=(float(i)+1.)/float(N); float e1=pow(a,ex)*len; float dt=e1-prev; float t=t0+prev+dt*j; prev=e1; 
-    vec3 p=ro+rd*t; float lod=clamp(log2(dt/14.),0.,3.); float d=cd(p,lod,true)*(1.-uAlt2.x);
+    vec3 p=ro+rd*t; float lod=clamp(log2(dt/14.),0.,3.); float d=cd(p,lod,true)*(1.-uAlt2.x); { float bx=p.x-uSerra.x; d*=mix(1.,smoothstep(0.,1.,abs(bx)/(bx>0.?1500.:420.)),step(-420.,bx)); } if(p.x>uSerra.x) d*=.30*smoothstep(2850.,1500.,t)*smoothstep(.40,.66,textureLod(uNoise,vec3(p.xz/3072.+uWind.xz*.25,.37),0.).a);
     if(d>.003){
       // as nuvens abrem-se à passagem de quem voa
       vec3 ab=uPlTail-uPl; float u=clamp(dot(p-uPl,ab)/max(dot(ab,ab),1e-3),0.,1.); float pd=length(p-uPl-ab*u); d*=smoothstep(1.2,7.5+u*3.,pd)*smoothstep(0.,16.,t+3.);
       float h=clamp(p.y/(uCloud.x*1.25),0.,1.); float ds=cd(p+uSunDir*26.,lod+.5,false); float sh=exp(-ds*uCloud.w*62.)*.8+exp(-ds*uCloud.w*16.)*.2;
       vec3 c=mix(uCloudShade,uCloudLit,sh*(.35+.65*smoothstep(.15,.95,h))); c+=uCloudLit*ph*sh*1.1+uSunCol*ph*.12*sh;
-      vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),abs(mod(p.z+48.,96.)-48.)); float st=exp(-q.x*q.x/260.)+.55*exp(-q.y*q.y/120.)+.10; c+=uCityGlow*st*exp(-p.y/(uCloud.x*.42));
+      vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),abs(mod(p.z+48.,96.)-48.)); float st=exp(-q.x*q.x/260.)+.55*exp(-q.y*q.y/120.)+.10; if(p.x>uSerra.x) st=0.; c+=uCityGlow*st*exp(-p.y/(uCloud.x*.42));
       c=mix(hz,c,hazeT(ro,rd,t)); float a_=1.-exp(-d*uCloud.w*dt); L+=T*a_*c; T*=1.-a_; if(T<.012){ T=0.; break; }
     }
   }
@@ -77,13 +77,13 @@ void main(){
 const COMP_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tScene, tCloud; uniform vec2 uCRes, uRes; uniform sampler3D uNoise; uniform float uPix; uniform vec3 uWinA, uWinB, uCityGlow; uniform vec4 uWin;
 // a cidade vista de muito alto: quarteirões, ruas acesas e o rio, sem um único triângulo
-vec3 chao(vec3 rd, vec3 ceu){ float t=casca(uCam.y,rd.y,0.,true); if(t<0.) return ceu; vec2 p=uCam.xz+uOrg.zw+rd.xz*t; float f=t*uPix/max(-rd.y,.05); vec2 a=abs(vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.)); float perto=smoothstep(12.,4.,f);
+vec3 chao(vec3 rd, vec3 ceu){ float t=casca(uCam.y,rd.y,0.,true); if(t<0.||uCam.x+rd.x*t>uSerra.x) return ceu; vec2 p=uCam.xz+uOrg.zw+rd.xz*t; float f=t*uPix/max(-rd.y,.05); vec2 a=abs(vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.)); float perto=smoothstep(12.,4.,f);
   float ru=max(smoothstep(9.+f,9.-f,a.x),smoothstep(6.+f,6.-f,a.y)); ru=mix(.24,ru,perto); vec2 ib=floor((p+vec2(64.,48.))/vec2(128.,96.)); vec3 h=h33(ivec3(ib,9)); h=mix(vec3(.5),h,smoothstep(40.,12.,f)); float g=texture(uNoise,vec3(p/18432.,.6)).a; vec2 dt=floor(p/26.); float jn=mix(.5,h31(ivec3(dt,3)),smoothstep(12.,4.,f));
   vec3 pr=(uSunCol*.10*(.5+jn)+uAmbUp*.62+uHorizon*.12)*mix(.10,.24,h.x*.6+jn*.4), c=mix(pr,pr*.45,ru); float tr=.25+1.5*h31(ivec3(floor(p/vec2(128.,384.)),5))*h31(ivec3(floor(p/vec2(512.,96.)),6)); vec3 lu=uLampCol*ru*(.16+.10*jn)*mix(1.,tr,perto)+mix(uWinA,uWinB,h.y)*uWin.x*uWin.y*(1.-ru)*(.05+1.6*h.z*h.z*jn)*.75+uCityGlow*.20; float m1=textureLod(uNoise,vec3(p/2304.,.31),log2(max(f/18.,1.))).r, m2=textureLod(uNoise,vec3(p.yx/900.,.77),log2(max(f/7.,1.))).g; lu*=mix(1.,.25+3.2*smoothstep(.36,.72,m1)*(.35+1.3*m2),1.-perto); c+=lu*(.12+1.5*smoothstep(.34,.60,g));
   if(uRio>.5){ float s=abs(rioZ(p.y)-30.*sin(2.*mod(p.x,3072.)*.0020453)-14.*sin(5.*mod(p.x,3072.)*.0020453)), w=smoothstep(64.+f,64.-f,s); w*=min(1.,130./max(f,1.)); c=mix(c,uHorizon*.45+uZenith*.2,w); c+=uLampCol*.8*smoothstep(12.+f,2.,abs(s-68.))*min(1.,10./max(f,1.)); }
   return mix(ceu,c,hazeT(uCam,rd,t)*exp(-t/90000.)); }
 vec3 comp(vec4 s, vec3 rd){
-  float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); if(uAlto.w>0.&&dist>400.&&rd.y<0.){ float k=max(uAlt2.x,uAlto.w*(uRio>.5?smoothstep(1750.,2300.,dist):smoothstep(1150.,1480.,dist))); if(k>0.) c=mix(c,chao(rd,hazeColor(rd)),k); } }
+  float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); if(uAlto.w>0.&&dist>400.&&rd.y<0.&&uCam.x+rd.x*dist<uSerra.x){ float k=max(uAlt2.x,uAlto.w*(uRio>.5?smoothstep(1750.,2300.,dist):smoothstep(1150.,1480.,dist))); if(k>0.) c=mix(c,chao(rd,hazeColor(rd)),k); } }
   else if(uAlto.w>0.&&rd.y<0.) c=mix(c,chao(rd,c),smoothstep(0.,.6,uAlto.w));
   if(uCyber.x>.001){ float d=min(dist,900.); vec3 g=neonG(uCam+rd*d*.22)*.30+neonG(uCam+rd*d*.55)*.34+neonG(uCam+rd*d*.95)*.36; c+=g*(1.-exp(-d*.0052))*uCyber.z; }
   vec2 p=vUv*uCRes-.5; vec2 i=floor(p), f=p-i; vec4 acc=vec4(0); float w=0.;
@@ -128,7 +128,7 @@ export class Pipeline {
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
     this.noise = makeNoise(64);
-    this.cam = new T.PerspectiveCamera(62, 1, .12, 6000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
+    this.cam = new T.PerspectiveCamera(62, 1, .12, 60000); this.scene = new T.Scene(); this.glow = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
     const V = (v) => ({ value: v }); const W = this.w = { uWind: V(new T.Vector3()), uPl: V(new T.Vector3(0, -999, 0)), uPlTail: V(new T.Vector3(0, -999, 1)) };
     Object.assign(U, { uCam: V(new T.Vector3()), uTime: V(0), uNoise: V(this.noise), uMat: V(fazTexturas(R)), uZona: V(fazZonas()), uAcaso: V(fazAcaso()), uShMap: V(null), uShMat: V(new T.Matrix4()), uShP: V(new T.Vector4()) });
     this.inv = V(new T.Matrix4()); this.frame = V(0); this.tS = V(null); this.tC = V(null); this.res = V(new T.Vector2()); this.cres = V(new T.Vector2()); this.prevVP = new T.Matrix4(); this.prevCam = new T.Vector3();

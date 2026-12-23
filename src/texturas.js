@@ -39,7 +39,10 @@ export function fazZonas(N = 96) {
   const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 /** números ao acaso, sempre os mesmos */
+let AC = null;
+export function acaso(N = 256) { if (AC) return AC;
+  let a = 0x9e3779b9; const d = AC = new Uint8Array(N * N * 4), R = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 24); }; for (let i = 0; i < d.length; i++) d[i] = R(); return d;
+}
 export function fazAcaso(N = 256) {
-  let a = 0x9e3779b9; const d = new Uint8Array(N * N * 4), R = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 24); }; for (let i = 0; i < d.length; i++) d[i] = R();
-  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(acaso(N), N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }

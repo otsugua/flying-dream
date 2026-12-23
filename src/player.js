@@ -1,6 +1,6 @@
 // Controlador: voar, pairar, aterrar, andar. Tudo com molas e amortecimento para o movimento nunca saltar.
 import * as T from 'three';
-import { clamp, lerp, smooth, damp, wrapPi } from './util.js';
+import { BORDA, alto } from './serra.js'; import { clamp, lerp, smooth, damp, wrapPi } from './util.js';
 import { sdf, floorAt, perto, piso } from './city.js';
 import { makePoses, mao, between } from './rig.js';
 // vista de dentro: onde anda cada mão, visto pelos olhos: [frente, cima, fora | dedos: frente, cima, fora | palma: frente, cima, fora]
@@ -23,7 +23,11 @@ const giraX = (q, a) => q.premultiply(_r.setFromAxisAngle(X, a));
 const mistura = (q, p, w, x) => { const f = eleva(q, x), g = eleva(p, x); giraX(q, f); giraX(_a.copy(p), g); q.slerp(_a, w); giraX(q, -lerp(f, g, w)); };
 const grupo = (n) => /Spine|Hips/.test(n) ? 'Spine' : /Neck|Head/.test(n) ? 'Neck' : n.replace(/^(Left|Right)/, '');
 /** velocidade máxima a cada altitude: mais perto do chão há menos espaço para travar */
+/** troncos e postes finos contornam-se; não se corre por eles acima */
+const fino = () => perto.s && perto.s.r > 0 && perto.s.r < 1.3;
 const limite = (y) => 124 + Math.max(0, y - 380) * .17;
+/** altura livre: na serra conta-se a partir do relevo, aqui e à frente */
+const livreA = (p, v) => { let m = p.x > BORDA ? alto(p.x, p.z) : 0; for (const t of [.7, 1.6, 3]) { const x = p.x + v.x * t; if (x > BORDA) m = Math.max(m, alto(x, p.z + v.z * t)); } return p.y - Math.max(m, 0); };
 export class Player {
   constructor(body, ev) {
     Object.assign(this, body); this.ev = ev; this.poses = makePoses(this.rig); this.pos = V(0, 142.4, -16); this.vel = V(); this.mode = 'ground'; this.yaw = 0; this.speed = 0;
@@ -41,7 +45,7 @@ export class Player {
   }
   // ---------------------------------------------------------------- voo
   fly(dt, I, cy, cp) {
-    const v = this.vel, n = V(), sp0 = v.length(), f = V(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), r = V(-Math.cos(cy), 0, Math.sin(cy)), mag = Math.min(1, Math.hypot(I.mx, I.my)), gas = I.boost && (mag > .2 || !I.touch) ? I.gas || 1 : 0, boost = gas > .35, trava = I.brake || 0, ar = smooth(450, 5200, this.pos.y); this.gas = gas; // com o ar mais fino voa-se muito mais depressa
+    const v = this.vel, n = V(), sp0 = v.length(), f = V(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), r = V(-Math.cos(cy), 0, Math.sin(cy)), mag = Math.min(1, Math.hypot(I.mx, I.my)), gas = I.boost && (mag > .2 || !I.touch) ? I.gas || 1 : 0, boost = gas > .35, trava = I.brake || 0, al = this.al = livreA(this.pos, v), ar = smooth(450, 5200, al); this.gas = gas; // com o ar mais fino voa-se muito mais depressa
     const w = V().addScaledVector(f, gas > 0 && mag < .2 ? 1 : I.my).addScaledVector(r, I.mx); if (w.length() > 1) w.normalize(); this.air += dt;
     this.boosting = boost; this.gasS = (this.gasS || 0) + (gas - (this.gasS || 0)) * damp(4, dt); { const s = gas - this.gasS; if (s > .30 && gas > .4 && !this.wasB) { this.ev('boost', clamp(s * 1.15)); this.wasB = true; } if (gas < .25) this.wasB = false; } // só há arranque se o gatilho for apertado depressa
     const dy = w.length() > .01 ? w.y / w.length() : 0, max = (gas > 0 ? lerp(lerp(4, 27, clamp(mag / .5)), 82 + 560 * ar, Math.pow(gas, 1.35)) : 27 + 70 * ar) * (1 - trava) * (1 + .5 * Math.max(0, -dy) - .16 * Math.max(0, dy)); w.multiplyScalar(max); const uy = I.up - I.down; w.y += uy * lerp(15 + 60 * ar, 34 + 160 * ar, gas) * (1 - .6 * trava); if (w.length() > max && w.length() > 1) w.multiplyScalar(Math.max(max, (15 + 60 * ar) * (1 - .6 * trava)) / w.length());
@@ -55,10 +59,10 @@ export class Player {
     // desvio suave: ao aproximar-se de uma fachada a velocidade é encaminhada para a tangente
     const sp = v.length(); if (sp > 6) { const la = clamp(sp * .22, 2, 16), d = sdf(this.pos.x + v.x / sp * la, this.pos.y + v.y / sp * la, this.pos.z + v.z / sp * la, n), vn = v.dot(n); if (d < 5 && vn < 0 && !(n.y > .7 && (uy < 0 || dy < -.35))) { const k = damp(9 * (1 - d / 5) + 1, dt); v.addScaledVector(n, -vn * k * 1.05); if (Math.abs(n.y) < .5) { const hd = clamp(-vn / sp); v.y += sp * hd * hd * Math.min(1, k * 1.6) * (dy < -.4 || uy < 0 ? -1 : 1); } const s2 = v.length(); if (s2 > 1) v.multiplyScalar(lerp(1, sp / s2, .8)); } }
     if (this.pos.y > 20000) v.y = Math.min(v.y, (24000 - this.pos.y) * .25);
-    { const lim = limite(this.pos.y), s = v.length(); if (s > lim) v.multiplyScalar(lerp(1, lim / s, damp(6, dt))); }
+    { const lim = limite(al), s = v.length(); if (s > lim) v.multiplyScalar(lerp(1, lim / s, damp(6, dt))); }
     // integração com colisão
     if (this.fugaT > 0) { this.fugaT -= dt; const k = damp(9, dt); v.x += (this.fuga[0] * 8 - v.x) * k; v.z += (this.fuga[1] * 8 - v.z) * k; }
-    const livre = this.pos.y > 760, steps = livre ? 1 : Math.max(1, Math.ceil(v.length() * dt / .4)), upr = Math.cos(this.theta) > 0 ? Math.cos(this.theta) : 0, clr = lerp(.51, this.stand, upr); let hit = 0;
+    const livre = al > 760, steps = livre ? 1 : Math.max(1, Math.ceil(v.length() * dt / .4)), upr = Math.cos(this.theta) > 0 ? Math.cos(this.theta) : 0, clr = lerp(.51, this.stand, upr); let hit = 0;
     for (let i = 0; i < steps; i++) {
       this.pos.addScaledVector(v, dt / steps); if (livre) { this.near = 99; break; } const d = sdf(this.pos.x, this.pos.y, this.pos.z, n, 30); if (i === steps - 1) this.near = d;
       if (d < .5) { this.pos.addScaledVector(n, .5 - d); const mv = perto.s && perto.s.mv; if (mv) { const q = (v.x - mv.vel.x) * n.x + (v.y - mv.vel.y) * n.y + (v.z - mv.vel.z) * n.z; if (q < 0) v.addScaledVector(n, -q); } const vn = v.dot(n); if (vn < 0) { hit = Math.max(hit, -vn); if (n.y > .7) this.touch = -vn; v.addScaledVector(n, -vn * 1.02); if (n.y < -.6 && w.y > 2 && !(this.fugaT > 0)) this.contorna(); } }
@@ -123,7 +127,7 @@ export class Player {
     const lock = this.hard && this.landT > .35 ? 0 : 1, ma = mag < .08 ? 0 : mag; let sp = ma === 0 ? 0 : ma < .6 ? lerp(.8, 1.5, ma / .6) : lerp(1.5, 4.6, (ma - .6) / .4); { const g = I.boost ? I.gas || 1 : 0; if (g && ma) sp = lerp(sp, 7.6, g); sp *= 1 - .75 * (I.brake || 0); } sp *= lock * (this.takeT >= 0 ? .4 : 1);
     let va = null; if (this.fp) { let y = null; if (ma) { va = cy + Math.atan2(-I.mx, I.my); const d = wrapPi(va - cy), re = Math.abs(d) > 1.9; this.re = re ? -1 : 1; this.want = va; y = cy + (re ? wrapPi(d - Math.PI) : d) * .55; if (re) sp *= .7; } else { const d = Math.abs(wrapPi(cy - this.yaw)); if (d > .7) this.gira = 1; else if (d < .06) this.gira = 0; if (this.gira) y = cy; } if (y !== null) this.yaw += wrapPi(y - this.yaw) * damp(ma ? 10 : 5, dt) * lock; } else if (ma) { const a = cy + Math.atan2(-I.mx, I.my); this.want = a; this.yaw += wrapPi(a - this.yaw) * damp(lerp(9, 6, clamp(sp / 7)), dt) * lock; }
     const fx = Math.sin(va ?? this.yaw) * sp, fz = Math.cos(va ?? this.yaw) * sp, k = damp(sp > .1 ? 7 : 9, dt); v.x += (fx - v.x) * k; v.z += (fz - v.z) * k; v.y = 0; if (Math.hypot(v.x, v.z) < .03) v.x = v.z = 0;
-    this.pos.x += v.x * dt; this.pos.z += v.z * dt; const n = V(); for (let i = 0; i < 3; i++) { const d = sdf(this.pos.x, this.feet + (i === 2 ? .80 : 1.05), this.pos.z, n, 8); if (i === 0 && d < .45 && Math.abs(n.y) < .2 && ma > .8 && v.x * n.x + v.z * n.z < -2.6 && !this.descanso && sdf(this.pos.x, this.feet + 4, this.pos.z, null, 6) < .8) { this.pos.y += .35; v.y = 6; this.entra(n, d); return; } const mv = perto.s && perto.s.mv; if (d < .3 && mv && mv !== this.carro && mv.vel.length() > 3) { v.copy(mv.vel).addScaledVector(n, 3); this.pos.addScaledVector(n, .5); this.go(7, 1); this.ev('hit', .6); return; } if (d < .3 && Math.abs(n.y) < .5) { this.pos.x += n.x * (.3 - d); this.pos.z += n.z * (.3 - d); } }
+    this.pos.x += v.x * dt; this.pos.z += v.z * dt; const n = V(); for (let i = 0; i < 3; i++) { const d = sdf(this.pos.x, this.feet + (i === 2 ? .80 : 1.05), this.pos.z, n, 8); if (i === 0 && d < .45 && Math.abs(n.y) < .2 && ma > .8 && v.x * n.x + v.z * n.z < -2.6 && !this.descanso && !fino() && sdf(this.pos.x, this.feet + 4, this.pos.z, null, 6) < .8) { this.pos.y += .35; v.y = 6; this.entra(n, d); return; } const mv = perto.s && perto.s.mv; if (d < .3 && mv && mv !== this.carro && mv.vel.length() > 3) { v.copy(mv.vel).addScaledVector(n, 3); this.pos.addScaledVector(n, .5); this.go(7, 1); this.ev('hit', .6); return; } if (d < .3 && Math.abs(n.y) < .5) { this.pos.x += n.x * (.3 - d); this.pos.z += n.z * (.3 - d); } }
     const fl = floorAt(this.pos.x, this.pos.z, this.feet + .78, .06); if (fl < this.feet - .8) { this.go(.8, 1.05); this.stepOff = 1; return; }
     this.feet += (fl - this.feet) * damp(16, dt); this.pos.y = this.feet + this.stand;
     if (I.up > .5 && this.takeT < 0 && lock) { this.takeT = 0; } if (this.takeT >= 0) { this.takeT += dt; if (this.takeT > .17) { const g = I.boost ? I.gas || 1 : 0; this.go(lerp(11, 34, g), 1.5); this.ev('takeoff', lerp(.4, 1, g)); } }

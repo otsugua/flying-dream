@@ -2,6 +2,7 @@
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
 import { ocoEm, fazOco } from './ocos.js'; import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
+import { IXB, BORDA, AGUA, chao, solo } from './serra.js'; import { mata } from './mata.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -158,13 +159,16 @@ function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {
   const k = ix + ',' + iz; let b = cache.get(k);
-  if (!b) { b = modo ? eletrica(ix, iz) : makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
+  if (!b) { b = ix >= IXB ? serra(ix, iz) : modo ? eletrica(ix, iz) : makeBlock(ix, iz); if (ix === IXB - 1) beira(b, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
   b.used = stamp++; return b;
 }
+/** quarteirões da serra: sem prédios; e o muro do cais, no último da cidade */
+const Z32 = new Float32Array(0), serra = (ix, iz) => ({ ix, iz, parts: Z32, props: Z32, lights: Z32, trees: Z32, ...(ix < IXB + 5 ? { solids: [] } : mata(ix, iz, PX, PZ)) });
+function beira(b, iz) { const z0 = iz * PZ, B = { t: 1, p: 0, c: 1, s: 0, r: 0 }; b.solids = b.solids.filter((s) => s.x - s.R < BORDA - 1); for (let i = 0; i < 6; i++) { const z = z0 + 8 + i * 16; if (!modo && Math.abs(zRio(z)) < 134 && margem(BORDA - .5, z) < 4) continue; b.solids.push({ ...B, x: BORDA - .3, z, y0: -8, y1: .95, hw: .3, hd: 8, R: 8.1 }); } if (!modo) for (const z of [556.2, 691.8]) { const q = Math.floor((z0 - z) / 3072 + .5) * 3072 + z; if (q >= z0 && q < z0 + PZ) b.solids.push({ ...B, x: BORDA - .9, z: q, y0: -8, y1: 1.25, hw: 1.85, hd: 1.85, R: 2.7 }, { ...B, x: BORDA - .9, z: q, y0: 1, y1: 6.73, hw: 1.15, hd: 1.15, R: 1.7 }); } }
 const viz = new Map(); let near = [], nk = '';
 function gather(x, z) { // sólidos num raio de ~1 quarteirão
   const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
-  if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const q = block(ix + a, iz + b); near.push(...q.solids, ...mobilia(ix + a, iz + b, q).sol); } viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
+  if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const q = block(ix + a, iz + b); near.push(...q.solids); if (ix + a < IXB) near.push(...mobilia(ix + a, iz + b, q).sol); } viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
   return near;
 }
 // distância 2D assinada ao contorno (caixa arredondada, com afunilamento à altura y)
@@ -185,8 +189,10 @@ function chaoRio(x, y, z) { // cais, muro da margem e água; a normal fica em nm
   const r = margem(x, z, gm), w = y - RIO.agua; let b = w; nm.x = 0; nm.y = 1; nm.z = 0;
   for (let i = 0; i < 2; i++) { const h = i ? Math.abs(r - .21) - .21 : -r, v = i ? y - RIO.muro : y, d = h > 0 && v > 0 ? Math.hypot(h, v) : Math.max(h, v); if (d >= b) continue; b = d; const l = i && r > .21 ? 1 : -1; if (h > 0 && v > 0) { nm.x = l * gm.x * h / d; nm.y = v / d; nm.z = l * gm.z * h / d; } else if (h > v) { nm.x = l * gm.x; nm.y = 0; nm.z = l * gm.z; } else { nm.x = nm.z = 0; nm.y = 1; } } return b;
 }
+/** terreno da serra, água e a borda do cais */
+function chaoSerra(x, y, z) { const h = chao(x, z, nm), w = y - AGUA, q = x - BORDA; let b = (y - h) * nm.y; if (w < b) { b = w; nm.x = nm.z = 0; nm.y = 1; } if (q < b) { const v = Math.max(y, 0), d = Math.hypot(q, v); if (d < b) { b = d; nm.x = d > 1e-4 ? q / d : 1; nm.y = d > 1e-4 ? v / d : 0; nm.z = 0; } } return b; }
 export function sdf(x, y, z, n, max = 60) {
-  const rio = !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : y; const L = gather(x, z); if (n) { n.x = rio ? nm.x : 0; n.y = rio ? nm.y : 1; n.z = rio ? nm.z : 0; }
+  const la = x > BORDA, rio = !la && !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : la ? chaoSerra(x, y, z) : y; const L = gather(x, z); if (n) { n.x = rio || la ? nm.x : 0; n.y = rio || la ? nm.y : 1; n.z = rio || la ? nm.z : 0; }
   if (best > max) best = max; perto.s = null;
   for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
     const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > best) continue; s.y1 = s.f(x, z); s.y0 = s.g(x, z); } const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
@@ -201,7 +207,7 @@ export function sdf(x, y, z, n, max = 60) {
 }
 /** superfície pisável mais alta abaixo de y */
 export function floorAt(x, z, y, rad = .22) {
-  let best = modo ? 0 : terreno(x, z, rad * .5); if (best > y) best = Math.min(best, 0); piso.agua = best < -1; const base = best; piso.s = null; const L = gather(x, z);
+  const la = x > BORDA; let best = la ? solo(x, z) : modo ? 0 : terreno(x, z, rad * .5); if (best > y && !la) best = Math.min(best, 0); piso.agua = la ? best <= AGUA + .01 : best < -1; const base = best; piso.s = null; const L = gather(x, z);
   for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
     const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue; s.y1 = s.f(x, z); } if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
     const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) { best = t; piso.s = s; } else if (s.y1 > best && t > y) { best = s.y1; piso.s = s; } }

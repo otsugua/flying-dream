@@ -106,7 +106,7 @@ void main(){
     if(PRETO){ alb=back?vec3(.0175,.0175,.0205)*(.72+.45*step(.5,fract((vU.x+abs(fract(vU.y*14.)-.5)*.10)*90.))*.5+.2*wv)*mix(.6,1.,hem):vec3(.0135,.0135,.0155)*(.8+.3*wv); alb=mix(vec3(.115,.120,.130),alb,smoothstep(.0,1.,hem)); rough=.60; couro=back?0.:.42; if(back) rim*=.10; } }
 #endif
   if(couro>.5){ float g=n2(vU*vec2(260.,210.)), v2=n2(vU*vec2(31.,17.)+7.); vec3 q=vec3(n2(vP.yz*9.+vU*20.),n2(vP.zx*9.+vU*23.+3.),n2(vP.xy*9.+vU*19.+9.))-.5; N=normalize(N+q*.05+(g-.5)*.05*V.yzx+(v2-.5)*.06*V.zxy); }
-  vec3 c=lit(alb,N,vP,ao,wrap); float vis=mix(smoothstep(10.,190.,vP.y),1.,.35);
+  vec3 c=lit(alb,N,vP,ao,wrap); float vis=mix(mix(smoothstep(10.,190.,vP.y),1.,.35),1.-uSerra.z,step(uSerra.x,vP.x));
   float fr=pow(1.-max(dot(N,V),0.),3.2); vec3 rimC=uRim; if(PRETO&&KIND!=0){ fr*=.34; rimC=mix(vec3(dot(uRim,vec3(.3,.55,.15))),uRim,.35); } vec3 L=normalize(uSunDir); float tr=pow(max(dot(-V,L),0.),2.);
   c+=rimC*fr*(.10+.55*tr*vis+.28*max(N.y,0.)+.30*max(dot(N,L)*.5+.5,0.)*vis)*rim*ao;
   c+=alb*uFill*(.35+.65*max(dot(N,V),0.))*ao;

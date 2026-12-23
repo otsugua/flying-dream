@@ -3,7 +3,7 @@
 import { hash2, rng } from './util.js'; import { filaRio } from './rio.js';
 const PERTO = { '0,2': 1, '0,1': 2, '-1,0': 3 }, MEGAS = new Set(['-1,3', '0,5', '1,2', '-2,1', '2,-3', '-3,-2']);
 export const ocoEm = (modo, ix, iz) => {
-  if (!modo && filaRio(iz)) return 0; const k = ix + ',' + iz, f = PERTO[k]; if (f) return f; if ((modo && MEGAS.has(k)) || (Math.abs(ix + .5) < 2 && iz > -4 && iz < 4)) return 0;
+  if (ix > 22) return 0;  if (!modo && filaRio(iz)) return 0; const k = ix + ',' + iz, f = PERTO[k]; if (f) return f; if ((modo && MEGAS.has(k)) || (Math.abs(ix + .5) < 2 && iz > -4 && iz < 4)) return 0;
   const h = hash2(ix, iz, 613); return h < .026 ? 1 : h < .052 ? 2 : h < .082 ? 3 : 0;
 };
 // torre oca: meias medidas por fora e por dentro, altura, portal (±z), portão alto (±x), entrada baixa (±x)

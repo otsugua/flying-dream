@@ -1,7 +1,7 @@
 // Constrói e gere os sectores visíveis da cidade
 import * as T from 'three';
 import { block, temBloco, PX, PZ, STRIDE } from './city.js';
-import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON, VISIVEL } from './glsl.js';
+import { BORDA } from './serra.js'; import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON, VISIVEL } from './glsl.js';
 import { PAN_VS, PAN_FS, PHA_VS, PHA_FS, caixaGeo, caixaLonge, glifos } from './eletricaview.js'; import { letras } from './rua.js';
 const NX = 4, NZ = 4; export const SX = PX * NX, SZ = PZ * NZ;
 
@@ -121,7 +121,7 @@ export class CityView {
   update(px, pz, ox, oz, budget = 1) {
     const cx = Math.floor(px / SX), cz = Math.floor(pz / SZ), rx = Math.ceil(this.radius / SX), rz = Math.ceil(this.radius / SZ); let made = 0;
     if (cx !== this.cx || cz !== this.cz || this.pending) {
-      this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
+      this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { if ((cx + a) * SX >= BORDA) continue; const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
       want.sort((a, b) => a[0] - b[0]); for (const w of want) { if (made >= budget || (budget === 1 && !this.aquece(w[2], w[3], 1.5))) break; this.build(w[1], w[2], w[3]); made++; } this.pending = want.length > made;
       for (const [k, s] of this.sectors) if (Math.hypot((s.sx + .5) * SX - px, (s.sz + .5) * SZ - pz) > this.radius + 500) this.larga(s, k);
     }
