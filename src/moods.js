@@ -24,7 +24,6 @@ export const MOODS = [
 const keys = Object.keys(MOODS[0]).filter((k) => k[0] === 'u');
 export const U = {}; // uniforms partilhados
 for (const k of keys) { const v = MOODS[0][k]; U[k] = { value: v.length === 4 ? new Vector4(...v) : new Vector3(...v) }; }
-U.uPulse = { value: new Vector4(0, 0, 0, -1) }; // onda de luz nas janelas: centro e raio
 export function setMood(a, b, t) {
   for (const k of keys) { const p = MOODS[a][k], q = MOODS[b][k], v = U[k].value; v.fromArray(p.map((x, i) => x + (q[i] - x) * t)); }
   U.uSunDir.value.normalize();

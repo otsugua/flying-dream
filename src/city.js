@@ -144,7 +144,6 @@ export function block(ix, iz) {
   if (!b) { b = makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
   b.used = stamp++; return b;
 }
-export const extra = [], piso = { s: null }; // sólidos que não pertencem à malha (segredos) e o último chão encontrado
 const near = []; let nk = '', nx = 0, nz = 0;
 function gather(x, z) { // sólidos num raio de ~1 quarteirão
   const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
@@ -166,8 +165,8 @@ const g = { x: 0, z: 0 };
 export function sdf(x, y, z, n, max = 60) {
   let best = y, L = gather(x, z); if (n) { n.x = 0; n.y = 1; n.z = 0; }
   if (best > max) best = max;
-  for (let i = 0, nl = L.length, m = nl + extra.length; i < m; i++) {
-    const s = i < nl ? L[i] : extra[i - nl]; const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
+  for (let i = 0; i < L.length; i++) {
+    const s = L[i]; const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
     if (vy > best) continue; const ddx = x - s.x, ddz = z - s.z; if (Math.max(Math.abs(ddx), Math.abs(ddz)) - s.R > best) continue;
     const h = d2(s, x, z, y, n && g); let d;
     if (h > 0 && vy > 0) { d = Math.hypot(h, vy); if (d < best && n) { n.x = g.x * h / d; n.z = g.z * h / d; n.y = (y > s.y1 ? 1 : -1) * vy / d; } }
@@ -179,10 +178,10 @@ export function sdf(x, y, z, n, max = 60) {
 }
 /** superfície pisável mais alta abaixo de y */
 export function floorAt(x, z, y, rad = .22) {
-  let best = 0; const L = gather(x, z); piso.s = null;
-  for (let i = 0, nl = L.length, m = nl + extra.length; i < m; i++) {
-    const s = i < nl ? L[i] : extra[i - nl]; if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
-    const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) { best = t; piso.s = s; } else if (s.y1 > best && t > y) { best = s.y1; piso.s = s; } }
+  let best = 0; const L = gather(x, z);
+  for (let i = 0; i < L.length; i++) {
+    const s = L[i]; if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
+    const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) best = t; else if (s.y1 > best && t > y) best = s.y1; }
   }
   return best;
 }
