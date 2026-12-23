@@ -28,6 +28,8 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 | Pausa | botão pausa | Start | P |
 | Esconder botões | | View | H |
 
+Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos.
+
 ## Segredos do sonho
 
 Há seis coisas impossíveis escondidas perto do início, e outras seis em cada região mais longe. A porta existe em todos os ambientes; a baleia é do Dourado; o cardume e a lua são da Noite azul; o jardim e a escada são da Névoa verde. Os que já encontraste ficam registados na Pausa, com pistas para os que faltam.

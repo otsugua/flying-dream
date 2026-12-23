@@ -11,8 +11,8 @@ async function boot() {
   const pl = new Player(body, ev);
   const mood = (i, now) => { S.from = S.mood; S.mood = (i + MOODS.length) % MOODS.length; S.moodT = now ? 1 : 0; S.dur = S.moodV || 5; S.moodV = 0; if (now) { S.from = S.mood; setMood(S.mood, S.mood, 1); } else snd.play('mood'); snd.root = MOODS[S.mood].root; ui.mood(S.mood, now); store.set('mood', S.mood); };
   const roupa = (i) => { S.roupa = i === 1 ? 1 : 0; pl.roupa(S.roupa); store.set('roupa', S.roupa); S.menuFrame = true; };
-  ui = makeUI({ mood: () => mood(S.mood + 1), setMood: (i) => i !== S.mood && mood(i), menu: (v) => menu(v), start: () => start(), quality: (q) => { S.q = q; store.set('q', q); applyQ(); }, roupa: (i) => roupa(i), sound: (v) => { snd.mute(!v); store.set('snd', v); }, invert: (v) => { inp.invert = v; store.set('inv', v); }, sens: (v) => { inp.sens = v; store.set('sens', v); } }, MOODS);
-  inp = new Input(canvas, ui); inp.invert = store.get('inv', false); inp.sens = store.get('sens', 1); snd.on = store.get('snd', true); S.q = store.get('q', 'auto'); roupa(store.get('roupa', 0)); ui.load({ roupa: S.roupa, q: S.q, snd: snd.on, inv: inp.invert, sens: inp.sens }); mood(store.get('mood', 0), true);
+  ui = makeUI({ mood: () => mood(S.mood + 1), setMood: (i) => i !== S.mood && mood(i), menu: (v) => menu(v), start: () => start(), quality: (q) => { S.q = q; store.set('q', q); applyQ(); }, roupa: (i) => roupa(i), fps30: (v) => { S.fps30 = !!v; store.set('fps30', S.fps30); ritmo(); }, sound: (v) => { snd.mute(!v); store.set('snd', v); }, invert: (v) => { inp.invert = v; store.set('inv', v); }, sens: (v) => { inp.sens = v; store.set('sens', v); } }, MOODS);
+  inp = new Input(canvas, ui); inp.invert = store.get('inv', false); inp.sens = store.get('sens', 1); snd.on = store.get('snd', true); S.q = store.get('q', 'auto'); S.fps30 = store.get('fps30', false) === true; roupa(store.get('roupa', 0)); ui.load({ fps30: S.fps30, roupa: S.roupa, q: S.q, snd: snd.on, inv: inp.invert, sens: inp.sens }); mood(store.get('mood', 0), true);
   const start = () => { if (S.started) return; S.started = true; S.wait = true; snd.start(); ui.started(); cam.intro = 1; }, menu = (v) => { if (!S.started) return; S.paused = v ?? !S.paused; inp.blocked = S.paused; ui.menu(S.paused); };
   for (const e of ['pointerdown', 'pointerup', 'touchend']) addEventListener(e, () => { if (S.started) snd.start(); }, true);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); api.hold = true; }); canvas.addEventListener('webglcontextrestored', () => location.reload()); document.addEventListener('visibilitychange', () => { last = 0; snd.hush?.(document.hidden); });
@@ -20,7 +20,7 @@ async function boot() {
   const seg = new Segredos(shared, P, { store, S, pl, cam, org, snd, ui, mood });
 
   // --- resolução adaptativa
-  const Q = { auto: [1.6, 3, 24, 4], alta: [2, 2.5, 30, 4], suave: [1.15, 4, 18, 2] }; let scale = .92, ceil = 1, rose = false, ft = 16, ftN = 0, W = 0, H = 0;
+  const Q = { auto: [1.6, 3, 24, 4], alta: [2, 2.5, 30, 4], suave: [1.15, 4, 18, 2] }; let scale = .92, ceil = 1, rose = false, ft = 16, ftN = 0, W = 0, H = 0; const alvo = () => (S.fps30 ? 33.3 : 16.7), ritmo = () => { ft = alvo(); ftN = 0; ceil = 1; rose = false; }; // ritmo pretendido, em ms por imagem
   const applyQ = () => { const [m, c, s, a] = Q[S.q] || Q.auto; P.quality = { cloud: c, steps: s, samples: a }; const px = Math.min(devicePixelRatio || 1, m), cap = Math.sqrt((S.q === 'alta' ? 4.2e6 : S.q === 'suave' ? 1.3e6 : 2.6e6) / Math.max(1, innerWidth * innerHeight * px * px)); P.scale = Math.min(1, cap) * scale; W = innerWidth; H = innerHeight; P.resize(W, H, px); };
   addEventListener('resize', () => { applyQ(); }); applyQ();
 
@@ -67,12 +67,12 @@ async function boot() {
   let guard = 0;  while (!city.update(pl.pos.x, pl.pos.z, 0, 0, 6) && guard++ < 200) { ui.progress(Math.min(1, city.sectors.size / 74)); await new Promise((r) => setTimeout(r)); }
   city.update(pl.pos.x, pl.pos.z, 0, 0, 99); P.fade = 0; for (let i = 0; i < 40; i++) pl.update(1 / 60, inp, 0, cam.pitch);
   const api = window.dbg = { seg, HANDS, sdfc: (x, y, z) => { const k = extra.splice(0); const d = sdf(x, y, z, null, 40); extra.push(...k); return d; }, roupa, snd, P, city, U, setMood, mood, MOODS, pl, cam, inp, S, T, org, fx, start, ui, frame, sdf, run(s, o = {}, step = 1 / 30) { S.started = true; api.hold = true; const poll = inp.poll; inp.poll = () => { Object.assign(inp, { mx: 0, my: 0, up: 0, down: 0, boost: false, gas: 0, brake: 0, lx: 0, ly: 0, roll: 0, look: false }, o); o.roll = 0; }; const R = P.render; if (o.fast) P.render = () => {}; for (let t = 0; t < s; t += step) frame(step); P.render = R; inp.poll = poll; }, orbit(az, el, d, fov = 34, n = 3) { const c = P.cam, g = body.group.position, a = pl.yaw + az, sp = P.speed; P.speed = 0; c.position.set(g.x + Math.sin(a) * Math.cos(el) * d, g.y + Math.sin(el) * d, g.z + Math.cos(a) * Math.cos(el) * d); c.up.set(0, 1, 0); c.lookAt(g.x, g.y + .05, g.z); c.fov = fov; P.reset = true; for (let i = 0; i < n; i++) { P.fade = 1; P.render(); } P.speed = sp; return [pl.speed.toFixed(1), pl.theta.toFixed(2), pl.mode]; }, shot(n = 3) { for (let i = 0; i < n; i++) { P.fade = 1; const poll = inp.poll; inp.poll = () => { Object.assign(inp, api.last || {}); }; P.render(); inp.poll = poll; } return [P.calls, P.tris]; } };
-  const loop = (t) => { requestAnimationFrame(loop); if (api.hold) return; const raw = last ? t - last : 16.7; last = t; if (raw > 400) return; const dt = Math.min(raw / 1000, .05);
+  const loop = (t) => { requestAnimationFrame(loop); if (api.hold) return; if (S.fps30 && last && t - last < 29) return; const raw = last ? t - last : 16.7; last = t; if (raw > 400) return; const dt = Math.min(raw / 1000, .05);
     if (!S.paused || S.moodT < 1 || S.menuFrame) { frame(S.paused ? 1e-4 : dt); S.menuFrame = false; }
     // ajusta a resolução à folga real da GPU
-    ft += (Math.min(raw, 80) - ft) * .05; ftN++; if (S.q !== 'auto' || S.paused || !S.started) { ftN = 0; ft = 16; return; }
-    if (ftN > 50 && ft > 19.5 && scale > .5) { if (ftN < 500 && rose) ceil = scale * .95; scale = Math.max(.5, scale * clamp(Math.sqrt(16.7 / ft), .72, .93)); ftN = 0; ft = 16; rose = false; applyQ(); }
-    else if (ftN > 900 && ft < 17.4 && scale < ceil * .97) { scale = Math.min(ceil, scale * 1.08); ftN = 0; rose = true; applyQ(); } };
+    ft += (Math.min(raw, 80) - ft) * .05; ftN++; if (S.q !== 'auto' || S.paused || !S.started) { ftN = 0; ft = alvo(); return; } const A = alvo();
+    if (ftN > 50 && ft > A * 1.17 && scale > .5) { if (ftN < 500 && rose) ceil = scale * .95; scale = Math.max(.5, scale * clamp(Math.sqrt(A / ft), .72, .93)); ftN = 0; ft = A; rose = false; applyQ(); }
+    else if (ftN > 900 && ft < A * 1.042 && scale < ceil * .97) { scale = Math.min(ceil, scale * 1.08); ftN = 0; rose = true; applyQ(); } };
   requestAnimationFrame(loop); ui.ready(); window.ready = 1;
 }
 boot().catch((e) => { console.error(e); const l = $('#load'); if (l) { l.textContent = 'Este dispositivo não conseguiu iniciar o WebGL 2, necessário para o jogo.'; l.hidden = false; } window.failed = String(e && e.stack || e); });
