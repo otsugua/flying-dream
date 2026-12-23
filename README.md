@@ -8,7 +8,9 @@ Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (te
 
 ## Pôr online
 
-O jogo compilado fica em `docs/`. No GitHub: Settings → Pages → Deploy from a branch → `main`, pasta `/docs`.
+Jogar: https://otsugua.github.io/flying-dream/
+
+O jogo compilado fica em `docs/`. O GitHub Pages serve a branch `main`; o `index.html` da raiz só encaminha para `docs/`.
 No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã principal para jogar em ecrã inteiro.
 
 ## Controlos
