@@ -73,6 +73,7 @@ Regras para mexer no motor:
 6. Cada alvo limpa-se antes de se pintar por cima: nas placas gráficas por blocos, como a do iPad, isso evita ler da memória a imagem antiga. `chamadas` tem de dar `passagensSemLimpar: 0`.
 7. O que manda são os números do iPad. O segundo teste num iPad mini mostrou que desenhar mais ou menos pontos quase não conta: pesam a geometria e as ordens de desenho da cidade (6 a 8 ms) e os passos à resolução do ecrã (3 a 5 ms).
 8. Uma peça que saia da caixa do seu quarteirão (`cobre`) desaparece cedo demais. Ao mexer na geometria dos prédios, correr `tapado`: só pode dar pontos isolados, que são luzes distantes a passar por frestas da malha e que assim deixam de se ver.
+9. Terceiro teste no iPad mini, já com a escolha por quarteirão: 60 fps no Dourado e 54 na Elétrica com chuva, com a qualidade normal. Os prédios deixaram de pesar; o maior custo é a reconstrução (3,4 ms), depois os pontos da cena (2,5 a 4 ms), a rua e as obras (1,5 a 1,8 ms) e o brilho (1,4 ms).
 
 ## Onde mexer
 
