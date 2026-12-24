@@ -61,6 +61,6 @@ export function fazMobilia(ix, iz, bl) {
 export const CICLO = 26;
 export const sinal = (t, fase, eixo) => { const u = (((t + fase) % CICLO) + CICLO) % CICLO; return eixo ? (u >= 14 && u < 22.5 ? 2 : u >= 22.5 && u < 24.7 ? 1 : 0) : u < 11 ? 2 : u < 13.2 ? 1 : 0; };
 const cache = new Map();
-export function mobilia(ix, iz, bl) { const k = ix + ',' + iz; let m = cache.get(k); if (!m) { m = ix > 23 ? { car: [], it: [], tol: [], neo: [], vap: [], sol: [], x: ix * PX, z: iz * PZ, fase: 0, k } : fazMobilia(ix, iz, bl); if (ix === 23) { const b = 24 * PX - 13; for (const q of ['car', 'it', 'vap', 'sol']) m[q] = m[q].filter((o) => (o.x ?? o[0]) < b); } cache.set(k, m); if (cache.size > 420) cache.delete(cache.keys().next().value); } return m; }
+export function mobilia(ix, iz, bl) { const k = ix + ',' + iz; let m = cache.get(k); if (!m) { m = fazMobilia(ix, iz, bl); cache.set(k, m); if (cache.size > 420) cache.delete(cache.keys().next().value); } return m; }
 export const limpaMobilia = () => cache.clear();
 export const temMobilia = (ix, iz) => cache.has(ix + ',' + iz);

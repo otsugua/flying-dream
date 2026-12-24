@@ -2,7 +2,7 @@
 import { Visao, olho } from './visao.js';
 import * as T from 'three';
 import { block, temBloco, PX, PZ, STRIDE } from './city.js';
-import { BORDA } from './serra.js'; import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON, VISIVEL } from './glsl.js';
+import { CITY_VS, CITY_FS, GROUND_VS, GROUND_FS, COMMON, VISIVEL } from './glsl.js';
 import { PAN_VS, PAN_FS, PHA_VS, PHA_FS, caixaGeo, caixaLonge, glifos } from './eletricaview.js'; import { letras } from './rua.js';
 const NX = 4, NZ = 4; export const SX = PX * NX, SZ = PZ * NZ;
 
@@ -24,6 +24,20 @@ function unitBuilding(K, hi) { // caixa universal com cantos redondos, platiband
   const cap = (i, l) => { const P = K ? ringPts.filter((g) => g.f % 2).flatMap((g) => g.p) : ringPts.map((g) => g.p[0]); const b = n; for (const p of P) { C.push(p[0], p[1], p[2], p[3]); F.push(1, i, l, 1); Uv.push(0, 0); n++; } for (let k = 1; k < P.length - 1; k++) I.push(b, b + k + 1, b + k); };
   if (hi) { wall(0, 0, 0, 1, 0, 1, 0); wall(1, 0, 1, 1, 1, 1, 1); wall(1, 1, 1, 1, 1, 0, 3); cap(1, 0); } else { wall(0, 0, 0, 1, 0, 0, 0); cap(0, 0); }
   return { aC: new T.Float32BufferAttribute(C, 4), aF: new T.Float32BufferAttribute(F, 4), aU: new T.Float32BufferAttribute(Uv, 2), index: new T.Uint16BufferAttribute(I, 1) };
+}
+/** tampa de baixo, para o que está suspenso: a mesma volta da caixa (K = 0) ou dos cantos redondos */
+function tampa(K) { const C = [], F = [], Uv = [], I = [], S = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; for (let q = 0; q < 4; q++) for (let k = 0; k <= K; k++) { const a = (q + (K ? k / K : 0)) * Math.PI / 2; C.push(S[q][0], S[q][1], Math.cos(a), Math.sin(a)); F.push(0, 0, 0, 4); Uv.push(0, 0); } for (let k = 1; k < C.length / 4 - 1; k++) I.push(0, k, k + 1); return { aC: new T.Float32BufferAttribute(C, 4), aF: new T.Float32BufferAttribute(F, 4), aU: new T.Float32BufferAttribute(Uv, 2), index: new T.Uint16BufferAttribute(I, 1) }; }
+/** peças de L que se veem por baixo: as que não assentam no chão nem cabem em cima (ou dentro) de outra. → [caixas, redondas] */
+function suspensas(L, A) {
+  const O = [[], []]; for (let i = 0; i < L.length; i += STRIDE) {
+    const y = L[i + 1], w = L[i + 4], d = L[i + 6], ri = L[i + 7], red = ri > .001; if (y < .6 || Math.min(w, d) < .16 || L[i + 9] === 9) continue; const x = L[i], z = L[i + 2], gi = L[i + 3], disco = ri > w / 2 - .01; let s = false;
+    for (const P of A) { for (let j = 0; j < P.length && !s; j += STRIDE) {
+      if (P === L && j === i) continue; const yj = P[j + 1], t = yj + P[j + 5]; if (yj > y - .04 || t < y - .06 || P[j + 4] * P[j + 6] < w * d * .98) continue; const dx = x - P[j], dz = z - P[j + 2], f = 1 - (1 - P[j + 8]) * Math.min(1, (y - yj) / P[j + 5]), hw = P[j + 4] / 2 * f + .03, hd = P[j + 6] / 2 * f + .03; if (Math.abs(dx) > hw + hd || Math.abs(dz) > hw + hd) continue;
+      const c = Math.cos(P[j + 3]), n = Math.sin(P[j + 3]), u = Math.abs(dx * c - dz * n), v = Math.abs(dx * n + dz * c), e = gi - P[j + 3], ce = Math.abs(Math.cos(e)), se = Math.abs(Math.sin(e)), ex = disco ? w / 2 : ce * w / 2 + se * d / 2, ez = disco ? d / 2 : se * w / 2 + ce * d / 2, rj = P[j + 7] * f;
+      if (u + ex > hw || v + ez > hd) continue; if (rj > .001) { if (disco && rj > hw - .06) { if (Math.hypot(u, v) + ex > hw) continue; } else if (Math.hypot(Math.max(0, u + ex - hw + rj), Math.max(0, v + ez - hd + rj)) > rj + .02) continue; } s = true;
+    } if (s) break; }
+    if (!s) for (let k = 0, q = O[red ? 1 : 0]; k < STRIDE; k++) q.push(L[i + k]);
+  } return O;
 }
 function cilindro(S) { // postes, canos e depósitos: só o tronco e a tampa
   const C = [], F = [], Uv = [], I = []; for (const y of [0, 1]) for (let k = 0; k <= S; k++) { const a = k / S * Math.PI * 2, q = Math.min(3, Math.floor(k / S * 4)); C.push(1, 1, Math.cos(a), Math.sin(a)); F.push(y, 0, 0, 0); Uv.push(q * 2 + 1, k / S * 4 - q); }
@@ -51,7 +65,7 @@ void main(){ if(uLod.w>.5){ vec2 g=iA.xz+modelMatrix[3].xz-uLod.xy; if(dot(g,g)<
 const TREE_FS = /* glsl */`${COMMON}
 in vec3 vP, vN; in vec2 vU; in float vAo; flat in float vT; uniform sampler2D uLeaf; uniform sampler2DArray uMat; uniform vec3 uTint; uniform vec4 uTeto; out vec4 o;
 void main(){ float nv0=uTempo.z; { vec2 q=abs(vP.xz-uTeto.xy); if(uTeto.z>1.5&&uTeto.z<2.5&&q.x<23.&&q.y<33.) nv0=0.; } vec3 N=normalize(vN), V=vP-uCam; float dist=length(V); V/=dist; vec3 alb, c; if(vU.x<0.){ vec4 t=texture(uMat,vec3(-vU.x*.5,vU.y*.62,9.)); vec3 T=normalize(cross(vec3(0,1,0),N)+1e-4); N=normalize(N+(T*(t.x*2.-1.)+vec3(0,1,0)*(t.y*2.-1.))*.9); alb=vec3(.17,.135,.105)*t.z*2.*(1.-.35*uTempo.y); alb=mix(alb,vec3(.66,.69,.74),nv0*.55*smoothstep(.1,.6,N.y+.35*N.x)); c=lit(alb,N,vP,.75,.1); }
- else { vec4 t=texture(uLeaf,vU); if(t.a<mix(.45,.22,smoothstep(12.,90.,dist))) discard; vec3 a0=vT<.62?vec3(.050,.088,.026):vT<.82?vec3(.085,.098,.028):vec3(.21,.125,.022), a1=vT<.62?vec3(.125,.175,.048):vT<.82?vec3(.185,.185,.050):vec3(.46,.29,.050); alb=mix(a0,a1,clamp(t.r*1.05-.12+.3*(n2(vP.xz*.9+vP.y)-.5),0.,1.))*(1.+.16*(t.g-.5)); alb*=1.-.22*uTempo.y; float nv=nv0*smoothstep(.05,.55,N.y+(t.r-.5)*.5); alb=mix(alb,vec3(.66,.69,.74),nv); c=lit(alb,N,vP,vAo,.4); float vis=mix(smoothstep(10.,190.,vP.y),1.,.18); c+=alb*vec3(1.1,1.2,.45)*uSunCol*(pow(max(dot(V,uSunDir),0.),3.)*.9+.14)*vAo*vis*(1.-nv); }
+ else { vec4 t=texture(uLeaf,vU); if(t.a<mix(.45,.22,smoothstep(12.,90.,dist))) discard; vec3 a0=vT<.62?vec3(.050,.088,.026):vT<.82?vec3(.085,.098,.028):vec3(.21,.125,.022), a1=vT<.62?vec3(.125,.175,.048):vT<.82?vec3(.185,.185,.050):vec3(.46,.29,.050); alb=mix(a0,a1,clamp(t.r*1.05-.12+.3*(n2(vP.xz*.9+vP.y)-.5),0.,1.))*(1.+.16*(t.g-.5)); alb*=1.-.22*uTempo.y; float nv=nv0*smoothstep(.05,.55,N.y+(t.r-.5)*.5); alb=mix(alb,vec3(.66,.69,.74),nv); c=lit(alb,N,vP,vAo,.4); float vis=mix(smoothstep(10.,190.,vP.y),1.,.18+uCrep.w); c+=alb*vec3(1.1,1.2,.45)*uSunCol*(pow(max(dot(V,uSunDir),0.),3.)*.9+.14)*vAo*vis*(1.-nv); }
  c+=alb*uLampCol*lampField(vP)*1.5*mix(1.,vAo,.6); o=vec4(c*uTint,packD(dist)); }`;
 const LIGHT_VS = /* glsl */`${COMMON}
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 aQ; in vec4 iP, iL; uniform vec3 uRight, uUp; uniform float uPx; out vec2 vQ; flat out vec3 vC; flat out float vDist;${VISIVEL}
@@ -90,7 +104,7 @@ const cobre = (B, P, i, f = .3) => { const c = Math.abs(Math.cos(P[i + 3])), n =
 export class CityView {
   constructor(shared) {
     this.scene = new T.Group(); this.glow = new T.Group(); this.sectors = new Map(); this.queue = []; this.radius = 2350; this.nearR = 760; this.det = 1; this.corte = { value: new T.Vector2(CORTE, LONGE) }; this.corteP = { value: new T.Vector2(CORTE, LONGE) };
-    this.lo = [unitBuilding(0, false), unitBuilding(4, false)]; this.hi = [unitBuilding(0, true), unitBuilding(6, true)]; this.cil = cilindro(8);
+    this.lo = [unitBuilding(0, false), unitBuilding(4, false)]; this.hi = [unitBuilding(0, true), unitBuilding(6, true)]; this.cil = cilindro(8); this.tp = [tampa(0), tampa(6)];
     const raw = (vs, fs, u, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...u }, blending: T.NoBlending, ...o });
     this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corte }); this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 }, uCorte: this.corte }, { defines: { LONGE: 1 } }); this.matPr = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corteP });
     this.matG = raw(GROUND_VS, GROUND_FS, { uDetail: { value: 1 } });
@@ -100,9 +114,9 @@ export class CityView {
     this.tree = treeGeo(1); this.treeL = treeGeo(2); /* a mais simples de todas, para lá dos 170 m */ this.RT = 72; this.MT = 160; this.pertoB = new T.InstancedInterleavedBuffer(new Float32Array(this.MT * 5), 5).setUsage(T.DynamicDrawUsage); this.perto = new T.Mesh(this.geo(treeGeo(false), this.pertoB, 5, [['iA', 4, 0], ['iR', 1, 4]], null), this.matTp); this.perto.frustumCulled = false; this.perto.geometry.instanceCount = 0; this.scene.add(this.perto); this.cT = [1e9, 0]; this.quad = { aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) };
     const A = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], LA = [['iP', 4, 0], ['iL', 4, 4]], TA = [['iA', 4, 0], ['iR', 1, 4]], C = this.scene, G = this.glow, b = (g, m, n, par = C, st = STRIDE, at = A) => new Balde(g, st, at, m, par, n), [l0, l1] = this.lo, [h0, h1] = this.hi, ci = this.cil;
     // por classe de peça (ver classe): longe e perto; as simples só mudam de material
-    this.bL = [b(l0, this.matLo, 3000), null, b(l1, this.matLo, 1500), null]; this.bL[1] = b(l0, this.matLo, 6000); this.bL[3] = b(ci, this.matLo, 2500); this.bH = [b(h0, this.matHi, 700), b(l0, this.matHi, 3000), b(h1, this.matHi, 500), b(ci, this.matHi, 1500)]; this.bP = [null, b(l0, this.matPr, 4000), b(l1, this.matPr, 1200), b(ci, this.matPr, 2500)];
+    this.bL = [b(l0, this.matLo, 3000), null, b(l1, this.matLo, 1500), null]; this.bL[1] = b(l0, this.matLo, 6000); this.bL[3] = b(ci, this.matLo, 2500); this.bH = [b(h0, this.matHi, 700), b(l0, this.matHi, 3000), b(h1, this.matHi, 500), b(ci, this.matHi, 1500)]; this.bP = [null, b(l0, this.matPr, 4000), b(l1, this.matPr, 1200), b(ci, this.matPr, 2500)]; this.bS = this.tp.map((g) => b(g, this.matLo, 900)); // e o lado de baixo do que está suspenso
     this.bPan = [b(this.caixa, this.matP, 300), b(this.caixaL, this.matP, 2500), b(this.quad, this.matPH, 2500, G)]; this.bT = [b(this.tree, this.matT, 1200, C, 5, TA), b(this.treeL, this.matT, 3000, C, 5, TA)]; this.bF = b(this.quad, this.matL, 3000, G, 8, LA); this.bB = b(this.quad, this.matL, 2000, G, 8, LA);
-    this.baldes = [...this.bL, ...this.bH, ...this.bP, ...this.bPan, ...this.bT, this.bF, this.bB].filter(Boolean); this.vis = new Visao(); this.R = []; this.oc = []; this.im = 0; this.cO = [1e9, 0, 0];
+    this.baldes = [...this.bL, ...this.bH, ...this.bP, ...this.bS, ...this.bPan, ...this.bT, this.bF, this.bB].filter(Boolean); this.vis = new Visao(); this.R = []; this.oc = []; this.im = 0; this.cO = [1e9, 0, 0];
     const g = new T.PlaneGeometry(6144, 6144, 8, 8).rotateX(-Math.PI / 2); this.ground = new T.Mesh(g, this.matG); this.ground.frustumCulled = false; this.ground.renderOrder = 5; this.scene.add(this.ground);
   }
   geo(base, data, stride, attrs, sphere) {
@@ -117,24 +131,28 @@ export class CityView {
   quarteirao(ix, iz) {
     const bl = block(ix, iz), x = ix * PX, z = iz * PZ, r = { id: ++serie, x, z, t: -99, B: caixa0(), D: 0, oc: [] }, mv = (P, st) => { const d = new Float32Array(P); for (let i = 0; i < d.length; i += st) { d[i] = P[i] - x; d[i + 2] = P[i + 2] - z; } return d; };
     const P = bl.parts; for (let i = 0; i < P.length; i += STRIDE) { cobre(r.B, P, i); const f = Math.min(1, P[i + 8]), e = P[i + 7] * .6 + .6, w = P[i + 4] * f - e, d = P[i + 6] * f - e, h = P[i + 5]; if (w > 11 && d > 11 && h > 15) r.oc.push([P[i], P[i + 1], P[i + 2], P[i + 3], w, h, d]); } r.p = ordena(mv(P, STRIDE), STRIDE, tam, classe);
+    r.s = this.baixo(P, [P], r);
     if (bl.pan?.length) { const q = r.Bp = caixa0(); for (let i = 0; i < bl.pan.length; i += 12) { const n = bl.pan, e = Math.max(n[i + 4], n[i + 6]) / 2 + 3; junta(q, n[i] - e, n[i + 1] - 3, n[i + 2] - e, n[i] + e, n[i + 1] + n[i + 5] + 3, n[i + 2] + e); } junta(r.B, ...q); r.pan = ordena(mv(bl.pan, 12), 12, tamP)[0]; }
     const L = [], B = [], E = bl.lights, Bl = r.Bl = caixa0(); for (let i = 0; i < E.length; i += 8) { const la = E[i + 7] < 0; (la ? L : B).push(E[i] - x, E[i + 1], E[i + 2] - z, 1, E[i + 4], E[i + 5], E[i + 6], E[i + 7]); junta(la ? Bl : r.B, E[i] - 2, E[i + 1] - 2, E[i + 2] - 2, E[i] + 2, E[i + 1] + 2, E[i + 2] + 2); }
     r.lamp = new Float32Array(L); r.far = new Float32Array(B); const A = bl.trees; r.tr = mv(A, 5); for (let i = 0; i < A.length; i += 5) { const e = 3.4 * A[i + 3]; junta(Bl, A[i] - e, A[i + 1] - .5, A[i + 2] - e, A[i] + e, A[i + 1] + 9.5 * A[i + 3], A[i + 2] + e); }
     // as peças da rua ficam numa caixa baixa à parte, que se tapa muito mais depressa do que os prédios
     const Q = bl.props; for (let i = 0; i < Q.length; i += STRIDE) cobre(Q[i + 1] + Q[i + 5] < 14 ? Bl : r.B, Q, i); r.raw = Q.length ? Q : null; if (Bl[0] < Bl[3]) junta(r.B, ...Bl); return r;
   }
+  /** lado de baixo: listas prontas a desenhar e a altura da mais alta (vistas de cima não contam) */
+  baixo(L, A, r) { let y = -1; const s = suspensas(L, A).map((q) => { if (!q.length) return null; for (let i = 0; i < q.length; i += STRIDE) { y = Math.max(y, q[i + 1]); q[i] -= r.x; q[i + 2] -= r.z; } return ordena(q, STRIDE, tam)[0]; }); return y < 0 ? null : { s, y }; }
   /** as peças pequenas só se arrumam quando alguém se aproxima */
-  detail(r) { const Q = r.raw, bx = [[], []]; r.raw = null; for (let i = 0; i < Q.length; i += STRIDE) { const q = bx[Q[i + 1] + Q[i + 5] < 14 ? 0 : 1]; q.push(Q[i] - r.x, Q[i + 1], Q[i + 2] - r.z); for (let j = 3; j < STRIDE; j++) q.push(Q[i + j]); } r.q = bx.map((q) => q.length ? ordena(q, STRIDE, tam, (P, i) => classe(P, i) || 1) : null); }
+  detail(r) { const Q = r.raw, bx = [[], []]; r.raw = null; r.sq = this.baixo(Q, [block(Math.round(r.x / PX), Math.round(r.z / PZ)).parts, Q], r); for (let i = 0; i < Q.length; i += STRIDE) { const q = bx[Q[i + 1] + Q[i + 5] < 14 ? 0 : 1]; q.push(Q[i] - r.x, Q[i + 1], Q[i + 2] - r.z); for (let j = 3; j < STRIDE; j++) q.push(Q[i + j]); } r.q = bx.map((q) => q.length ? ordena(q, STRIDE, tam, (P, i) => classe(P, i) || 1) : null); }
   /** imediatamente antes de desenhar, com a câmara desta imagem: escolhe os quarteirões à vista e enche os baldes */
   ve(c, org) {
     if (this.scene.visible === false) return; const px = c.position.x + org.x, py = c.position.y, pz = c.position.z + org.z, O = this.cO, V = this.vis, f = ++this.im;
     if (!O[2] || (px - O[0]) ** 2 + (pz - O[1]) ** 2 > 100) { O[0] = px; O[1] = pz; O[2] = 1; const R = this.R = [], L = []; for (const s of this.sectors.values()) for (const r of s.r) { const B = r.B; r.o = Math.hypot(Math.max(B[0] - px, 0, px - B[3]), Math.max(B[2] - pz, 0, pz - B[5])); R.push(r); if (r.o < 700) for (const q of r.oc) L.push([q[5] * Math.max(q[4], q[6]) / ((q[0] - px) ** 2 + (q[2] - pz) ** 2 + 400), q]); } R.sort((a, b) => a.o - b.o); L.sort((a, b) => b[0] - a[0]); this.oc = L.slice(0, 72).map((q) => q[1]); }
     V.comeca(c, .05); V.P[0] = px; V.P[2] = pz; for (const q of this.oc) { V.tapa(q[0], q[1], q[2], q[3], q[4], q[5], q[6]); if (V.oc >= 30) break; }
-    olho.V = V; olho.x = org.x; olho.z = org.z; const bx = Math.round(px / 512) * 512, bz = Math.round(pz / 512) * 512, h = (bx * 31 + bz) | 0; for (const q of this.baldes) q.comeca(h); const kd = CORTE * this.det, lg = this.corte.value.y, nr = this.nearR, { bL, bH, bP, bPan, bT, bF, bB } = this; let vistos = 0;
+    olho.V = V; olho.x = org.x; olho.z = org.z; const bx = Math.round(px / 512) * 512, bz = Math.round(pz / 512) * 512, h = (bx * 31 + bz) | 0; for (const q of this.baldes) q.comeca(h); const kd = CORTE * this.det, lg = this.corte.value.y, nr = this.nearR, { bL, bH, bP, bS, bPan, bT, bF, bB } = this; let vistos = 0;
     for (const r of this.R) {
       const B = r.B; if (!V.rect(B[0], B[1], B[2], B[3], B[4], B[5])) continue; if (!V.tapada()) r.t = f; else if (f - r.t > 5) continue; vistos++;
       const D = Math.hypot(Math.max(B[0] - px, 0, px - B[3]), Math.max(B[2] - pz, 0, pz - B[5])), t = D < 1 ? 0 : 2 ** (Math.floor(Math.log2(kd * D * (1 + D * lg)) * 5) / 5); // em degraus, para as listas não mudarem a cada metro
       for (let k = 0; k < 4; k++) { const q = r.p[k]; if (q) (D < (k === 0 ? 230 : k === 2 ? 170 : 330) ? bH : bL)[k].poe(q.d, quantos(q.k, t), r); }
+      for (let j = 0; j < 2; j++) { const q = j ? r.sq : r.s; if (q && q.y > py && (!j || D < nr)) for (let k = 0; k < 2; k++) if (q.s[k]) bS[k].poe(q.s[k].d, quantos(q.s[k].k, j ? t * PROP : t), r); }
       if (r.pan) { bPan[D < 60 ? 0 : 1].poe(r.pan.d, quantos(r.pan.k, t), r); bPan[2].poe(r.pan.d, quantos(r.pan.k, t * HALO), r); } if (r.far.length) bB.poe(r.far, r.far.length / 8, r);
       if (D < nr && r.q?.[1]) for (let k = 1; k < 4; k++) { const q = r.q[1][k]; if (q) bP[k].poe(q.d, quantos(q.k, t * PROP), r); }
       if (D < 900) { const b = r.Bl; if (b[0] > b[3] || !V.rect(b[0], b[1], b[2], b[3], b[4], b[5])) continue; if (!V.tapada()) r.tl = f; else if (!(f - r.tl <= 5)) continue;
@@ -157,7 +175,7 @@ export class CityView {
   update(px, pz, ox, oz, budget = 1) {
     const cx = Math.floor(px / SX), cz = Math.floor(pz / SZ), rx = Math.ceil(this.radius / SX), rz = Math.ceil(this.radius / SZ); let made = 0;
     if (cx !== this.cx || cz !== this.cz || this.pending) {
-      this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { if ((cx + a) * SX >= BORDA) continue; const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
+      this.cx = cx; this.cz = cz; const want = []; for (let a = -rx; a <= rx; a++) for (let b = -rz; b <= rz; b++) { const dx = (cx + a + .5) * SX - px, dz = (cz + b + .5) * SZ - pz, d = Math.hypot(dx, dz); if (d < this.radius) { const k = (cx + a) + ',' + (cz + b); if (!this.sectors.has(k)) want.push([d, k, cx + a, cz + b]); } }
       want.sort((a, b) => a[0] - b[0]); for (const w of want) { if (made >= budget || (budget === 1 && !this.aquece(w[2], w[3], 1.5))) break; this.build(w[1], w[2], w[3]); made++; } this.pending = want.length > made;
       for (const [k, s] of this.sectors) if (Math.hypot((s.sx + .5) * SX - px, (s.sz + .5) * SZ - pz) > this.radius + 500) this.larga(s, k);
     }

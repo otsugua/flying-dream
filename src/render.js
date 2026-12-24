@@ -8,22 +8,13 @@ import { fazTexturas, fazZonas, fazAcaso } from './texturas.js';
 const FSV = `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 const CLOUD = /* glsl */`
 uniform sampler3D uNoise; uniform vec3 uWind, uPl, uPlTail; uniform vec3 uCloudLit, uCloudShade, uCityGlow;
-vec3 gM; // manchas grandes: lidas uma vez por passo e reaproveitadas na luz
-void manchas(vec2 q){ float big=textureLod(uNoise,vec3(q/30720.+uWind.xz*.03,.37),0.).a*.55+textureLod(uNoise,vec3(q.yx/18432.+uWind.zx*.05,.71),0.).a*.45, gr=textureLod(uNoise,vec3(q/92160.,.11),0.).a; gM=vec3(big,(big-.5)*5200.,(gr-.5)*5200.); } // a torção desfaz a repetição da textura
-float mar(vec3 p, float y, float lod, bool fino){ // o mar de nuvens; y é a altitude sobre a curva do planeta
-  float h=(y-uAlto.x)/(uAlto.y-uAlto.x); if(h<=0.||h>=1.) return 0.; vec2 q=p.xz+uOrg.xy, to=gM.yz; float big=gM.x, gr=gM.z/5200.+.5;
-  float n=textureLod(uNoise,vec3(q.x+to.x,y*1.25,q.y+to.y)/2304.+uWind*.3,lod).r; float cr=.14+1.05*smoothstep(.28,.74,big*.62+n*.44);
-  float d=smoothstep(cr,cr-.40,h)*smoothstep(0.,.10,h)*smoothstep(1.-uAlt2.z,1.-uAlt2.z+.24,n*.42+big*.40+gr*.32);
-  if(d>.002){ vec3 e=vec3(.72,.62,.5); if(fino&&lod<3.) e=mix(e,textureLod(uNoise,vec3(q.x+to.y*.7,y*1.2,q.y-to.x*.7)/576.+uWind*.7+n*.12,lod+1.).rgb,smoothstep(3.,1.2,lod)); d=clamp((d-(1.-e.g)*.50*(1.-d*.6)-(1.-e.r)*.16)*1.65,0.,1.); }
-  return d*uAlto.w;
-}
 float cd(vec3 p, float lod, bool fine){
   float top=uCloud.x, h=p.y/top; if(h>1.75) return 0.;
   float big=textureLod(uNoise,vec3(p.xz/3072.+uWind.xz*.25,.37),0.).a;
   float n=textureLod(uNoise,vec3(p.x,p.y*1.4,p.z)/768.+uWind,lod).r;
   float crest=1.+(big-.5)*uCloud.y*.9+(n-.5)*uCloud.y*1.25;
   float d=smoothstep(crest,crest-.42,h)*smoothstep(.10,.55,h);
-  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62); if(uRio>.5&&p.x<uSerra.x) d*=mix(.10,1.,smoothstep(90.,340.,abs(rioZ(p.z))+(big-.5)*120.)); // o rio abre um corredor na neblina
+  d*=smoothstep(1.-uCloud.z,1.-uCloud.z+.30,n*.55+big*.62); if(uRio>.5) d*=mix(.10,1.,smoothstep(90.,340.,abs(rioZ(p.z))+(big-.5)*120.)); // o rio abre um corredor na neblina
   if(fine&&d>.002){ vec4 e=textureLod(uNoise,vec3(p.x,p.y*1.25,p.z)/128.+uWind*3.+n*.18,lod+1.); d=clamp((d-(1.-e.g)*.62*(1.-d*.75))*1.5,0.,1.); }
   return d;
 }`;
@@ -35,33 +26,22 @@ in vec2 vUv; out vec4 o; uniform sampler2D tScene; uniform float uFrame; uniform
 void main(){
   vec3 ro=uCam, rd=rayDir(vUv); float T=1.; vec3 L=vec3(0); float sa=texture(tScene,vUv).a; if(sa>5.96){ vec2 e=1.6/uCRes; sa=min(min(min(sa,texture(tScene,vUv+vec2(e.x,0.)).a),texture(tScene,vUv-vec2(e.x,0.)).a),min(texture(tScene,vUv+vec2(0.,e.y)).a,texture(tScene,vUv-vec2(0.,e.y)).a)); }
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(uFrame,64.),vec2(.06711056,.00583715)))), ph=pow(max(dot(rd,uSunDir),0.),5.);
-  if(uAlto.w>.001){ // ---- mar de nuvens
-    float a0, a1, B=uAlto.x, A=uAlto.y, y0=ro.y; if(y0>A){ a0=casca(y0,rd.y,A,true); a1=casca(y0,rd.y,B,true); if(a1<0.) a1=casca(y0,rd.y,A,false); } else if(y0<B){ a0=rd.y>-.02?casca(y0,rd.y,B,false):-1.; a1=casca(y0,rd.y,A,false); } else { a0=0.; a1=rd.y<0.?casca(y0,rd.y,B,true):-1.; if(a1<0.) a1=casca(y0,rd.y,A,false); }
-    float sm=sa<3e-4?4e5:unpackD(sa); a1=min(a1,sm); if(a0>=0.&&a1>a0){
-      float len=min(a1-a0,26000.), ex=mix(1.15,2.6,smoothstep(300.,9000.,len)), pr=0.; float rs=y0<B?smoothstep(-.02,.20,rd.y):1.; vec3 lz=uCloudLit*.86+uSunCol*.10, fr=uCloudShade*.34+uAmbUp*.30+uZenith*.24, bx=uCityGlow*.62;
-      for(int i=0;i<20;i++){ float e1=pow((float(i)+1.)/20.,ex)*len, dt=e1-pr, t=a0+pr+dt*j; pr=e1; vec3 p=ro+rd*t; float y=y0+rd.y*t+t*t*(1.-rd.y*rd.y)/(2.*RP), lod=clamp(log2(dt/60.),0.,5.); lod=max(lod,clamp(log2(t/9000.),0.,5.)); if(y<=B||y>=A) continue; manchas(p.xz+uOrg.xy); float d=mar(p,y,lod,true); if(d<=.004) continue;
-        if(t<90.){ vec3 ab=uPlTail-uPl; float u=clamp(dot(p-uPl,ab)/max(dot(ab,ab),1e-3),0.,1.), pd=length(p-uPl-ab*u); d*=smoothstep(1.5,16.,pd)*smoothstep(0.,40.,t+4.); }
-        float h=clamp((y-B)/(A-B),0.,1.), s1=mar(p+uSunDir*70.,y+uSunDir.y*70.,lod+1.,false), s2=mar(p+uSunDir*210.,y+uSunDir.y*210.,5.,false), sh=exp(-(s1*1.7+s2*2.5))*.88+.12*exp(-(s1+s2)*.4);
-        vec3 c=mix(fr,lz,sh*(.12+.88*smoothstep(.08,.70,h)))+uCloudLit*ph*sh*.7+bx*exp(-h*3.4)*(.35+.9*textureLod(uNoise,vec3((p.xz+uOrg.xy)/9216.,.5),0.).a);
-        if(uTempo.w>.01){ vec2 q=(p.xz-uCam.xz-uRaio.xz*5200.)/2600.; c+=vec3(.62,.72,1.05)*uTempo.w*3.2*exp(-dot(q,q))*(1.-.6*h); }
-        c=mix(hazeColor(rd),c,exp(-t/mix(5200.,70000.,smoothstep(1500.,12000.,y0)))*rs); float q=1.-exp(-d*.021*dt); L+=T*q*c; T*=1.-q; if(T<.012){ T=0.; break; } } }
-    if(T<.012||(y0>B&&rd.y>-.01)||uAlt2.x>.99||(y0<=B&&rd.y>=0.&&y0>260.)){ L=sao(L); o=vec4(L,T>=0.&&T<=1.?T:1.); return; }
-  }
   vec4 vazio=vec4(sao(L),T); float sc=min(unpackD(sa),2900.);
   float yt=uCloud.x*1.75; float t0=0., t1=sc; 
   if(rd.y<-1e-4){ if(ro.y>yt) t0=(yt-ro.y)/rd.y; t1=min(t1,(0.-ro.y)/rd.y); } else if(rd.y>1e-4){ if(ro.y>yt){ o=vazio; return; } t1=min(t1,(yt-ro.y)/rd.y); } else if(ro.y>yt){ o=vazio; return; }
   if(t0>=t1){ o=vazio; return; }
-  int N=uAlto.w>.5?12:int(uSteps.x); float len=t1-t0; float ex=mix(1.25,2.2,clamp((len-150.)/1200.,0.,1.)); float prev=0.;
+  if(uCloud.w<.0006){ o=vazio; return; } // ar limpo: não há neblina a percorrer
+  int N=int(uSteps.x); float len=t1-t0; float ex=mix(1.25,2.2,clamp((len-150.)/1200.,0.,1.)); float prev=0.;
   vec3 hz=hazeColor(rd);
   for(int i=0;i<N;i++){
     float a=(float(i)+1.)/float(N); float e1=pow(a,ex)*len; float dt=e1-prev; float t=t0+prev+dt*j; prev=e1; 
-    vec3 p=ro+rd*t; float lod=clamp(log2(dt/14.),0.,3.); float d=cd(p,lod,true)*(1.-uAlt2.x); { float bx=p.x-uSerra.x; d*=mix(1.,smoothstep(0.,1.,abs(bx)/(bx>0.?1500.:420.)),step(-420.,bx)); } if(p.x>uSerra.x) d*=.30*smoothstep(2850.,1500.,t)*smoothstep(.40,.66,textureLod(uNoise,vec3(p.xz/3072.+uWind.xz*.25,.37),0.).a);
+    vec3 p=ro+rd*t; float lod=clamp(log2(dt/14.),0.,3.); float d=cd(p,lod,true); 
     if(d>.003){
       // as nuvens abrem-se à passagem de quem voa
       vec3 ab=uPlTail-uPl; float u=clamp(dot(p-uPl,ab)/max(dot(ab,ab),1e-3),0.,1.); float pd=length(p-uPl-ab*u); d*=smoothstep(1.2,7.5+u*3.,pd)*smoothstep(0.,16.,t+3.);
       float h=clamp(p.y/(uCloud.x*1.25),0.,1.); float ds=cd(p+uSunDir*26.,lod+.5,false); float sh=exp(-ds*uCloud.w*62.)*.8+exp(-ds*uCloud.w*16.)*.2;
       vec3 c=mix(uCloudShade,uCloudLit,sh*(.35+.65*smoothstep(.15,.95,h))); c+=uCloudLit*ph*sh*1.1+uSunCol*ph*.12*sh;
-      vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),abs(mod(p.z+48.,96.)-48.)); float st=exp(-q.x*q.x/260.)+.55*exp(-q.y*q.y/120.)+.10; if(p.x>uSerra.x) st=0.; c+=uCityGlow*st*exp(-p.y/(uCloud.x*.42));
+      vec2 q=vec2(abs(mod(p.x+64.,128.)-64.),abs(mod(p.z+48.,96.)-48.)); float st=exp(-q.x*q.x/260.)+.55*exp(-q.y*q.y/120.)+.10; c+=uCityGlow*st*exp(-p.y/(uCloud.x*.42));
       c=mix(hz,c,hazeT(ro,rd,t)); float a_=1.-exp(-d*uCloud.w*dt); L+=T*a_*c; T*=1.-a_; if(T<.012){ T=0.; break; }
     }
   }
@@ -71,16 +51,16 @@ const TAA_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tCur, tHist, tScene; uniform mat4 uPrevVP; uniform vec3 uCamD; uniform vec2 uRes; uniform float uBlend;
 void main(){
   vec4 c=texture(tCur,vUv), mn=c, mx=c, av=c; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ if(x==0&&y==0) continue; vec4 s=textureLod(tCur,vUv+vec2(x,y)/uRes,0.); mn=min(mn,s); mx=max(mx,s); av+=s; } av/=9.;
-  vec3 rd=rayDir(vUv); float sc=unpackD(texture(tScene,vUv).a); float t=uCam.y>uCloud.x?(rd.y<-.02?(uCloud.x-uCam.y)/rd.y:1800.):90.; if(uAlto.w>.01){ float q=uCam.y>uAlto.y?casca(uCam.y,rd.y,mix(uAlto.x,uAlto.y,.6),true):uCam.y>uAlto.x?70.:rd.y>.0?casca(uCam.y,rd.y,uAlto.x,false):t; t=q<0.?90000.:q; if(sc<9e5) t=min(t,sc); } else t=min(min(t,sc),2500.);
+  vec3 rd=rayDir(vUv); float sc=unpackD(texture(tScene,vUv).a); float t=uCam.y>uCloud.x?(rd.y<-.02?(uCloud.x-uCam.y)/rd.y:1800.):90.; t=min(min(t,sc),2500.);
   vec4 q=uPrevVP*vec4(rd*t+uCamD,1.); vec2 uv=q.xy/q.w*.5+.5; float b=uBlend; if(q.w<=0.||any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(1)))) b=0.;
   vec4 h=texture(tHist,uv); vec4 m=(mx-mn)*.25+.002; h=clamp(h,mn-m,mx+m); o=mix(mix(c,av,.6),h,b);
 }`;
 const COMP_FS = /* glsl */`${COMMON}${RAY}
 in vec2 vUv; out vec4 o; uniform sampler2D tScene, tCloud; uniform vec2 uCRes, uRes; uniform sampler3D uNoise; uniform float uPix; uniform vec3 uWinA, uWinB, uCityGlow; uniform vec4 uWin;
 // a cidade vista de muito alto: quarteirões, ruas acesas e o rio, sem um único triângulo
-vec3 chao(vec3 rd, vec3 ceu){ float t=casca(uCam.y,rd.y,0.,true); if(t<0.||uCam.x+rd.x*t>uSerra.x) return ceu; vec2 p=uCam.xz+uOrg.zw+rd.xz*t; float f=t*uPix/max(-rd.y,.05); vec2 a=abs(vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.)); float perto=smoothstep(12.,4.,f);
+vec3 chao(vec3 rd, vec3 ceu){ if(rd.y>-1e-3) return ceu; float t=-uCam.y/rd.y; vec2 p=uCam.xz+uOrg+rd.xz*t; float f=t*uPix/max(-rd.y,.05); vec2 a=abs(vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.)); float perto=smoothstep(12.,4.,f);
   float ru=max(smoothstep(9.+f,9.-f,a.x),smoothstep(6.+f,6.-f,a.y)); ru=mix(.24,ru,perto); vec2 ib=floor((p+vec2(64.,48.))/vec2(128.,96.)); vec3 h=h33(ivec3(ib,9)); h=mix(vec3(.5),h,smoothstep(40.,12.,f)); float g=texture(uNoise,vec3(p/18432.,.6)).a; vec2 dt=floor(p/26.); float jn=mix(.5,h31(ivec3(dt,3)),smoothstep(12.,4.,f));
-  vec3 pr=(uSunCol*.10*(.5+jn)+uAmbUp*.62+uHorizon*.12)*mix(.10,.24,h.x*.6+jn*.4), c=mix(pr,pr*.45,ru); float tr=.25+1.5*h31(ivec3(floor(p/vec2(128.,384.)),5))*h31(ivec3(floor(p/vec2(512.,96.)),6)); vec3 lu=uLampCol*ru*(.16+.10*jn)*mix(1.,tr,perto)+mix(uWinA,uWinB,h.y)*uWin.x*uWin.y*(1.-ru)*(.05+1.6*h.z*h.z*jn)*.75+uCityGlow*.20; float m1=textureLod(uNoise,vec3(p/2304.,.31),log2(max(f/18.,1.))).r, m2=textureLod(uNoise,vec3(p.yx/900.,.77),log2(max(f/7.,1.))).g; lu*=mix(1.,.25+3.2*smoothstep(.36,.72,m1)*(.35+1.3*m2),1.-perto); c+=lu*(.12+1.5*smoothstep(.34,.60,g));
+  vec3 pr=(uSunCol*.10*(.5+jn)+uAmbUp*.62+uHorizon*.12)*mix(.10,.24,h.x*.6+jn*.4), c=mix(pr,pr*.45,ru); float tr=.25+1.5*h31(ivec3(floor(p/vec2(128.,384.)),5))*h31(ivec3(floor(p/vec2(512.,96.)),6)); vec3 lu=uLampCol*ru*(.16+.10*jn)*mix(1.,tr,perto)+mix(uWinA,uWinB,h.y)*uWin.x*uWin.y*(1.-ru)*(.05+1.6*h.z*h.z*jn)*.75+uCityGlow*.20; float m1=textureLod(uNoise,vec3(p/2304.,.31),log2(max(f/18.,1.))).r, m2=textureLod(uNoise,vec3(p.yx/900.,.77),log2(max(f/7.,1.))).g; lu*=mix(1.,.25+3.2*smoothstep(.36,.72,m1)*(.35+1.3*m2),1.-perto); if(uFim.y>.5) lu*=mix(1.,(.42+.75*m2)/(.25+3.2*smoothstep(.36,.72,m1)*(.35+1.3*m2)),(1.-perto)*.7); if(uFim.y>.5&&perto<1.){ float l=log2(max(f*1.5,20.)), e=exp2(floor(l)), k=fract(l); float h0=h31(ivec3(floor(p/e),11)), h1=h31(ivec3(floor(p/(e*2.)),11)); lu*=mix(1.,mix(.22+5.2*pow(h0,7.),.22+5.2*pow(h1,7.),k),1.-perto); } /* luzes soltas em vez de manchas lisas */ c+=lu*mix(.12+1.5*smoothstep(.34,.60,g),.45+.55*smoothstep(.34,.60,g),uFim.y);
   if(uRio>.5){ float s=abs(rioZ(p.y)-30.*sin(2.*mod(p.x,3072.)*.0020453)-14.*sin(5.*mod(p.x,3072.)*.0020453)), w=smoothstep(64.+f,64.-f,s); w*=min(1.,130./max(f,1.)); c=mix(c,uHorizon*.45+uZenith*.2,w); c+=uLampCol*.8*smoothstep(12.+f,2.,abs(s-68.))*min(1.,10./max(f,1.)); }
   return mix(ceu,c,hazeT(uCam,rd,t)*exp(-t/90000.)); }
 // sombras e reflexos calculados a metade da resolução (SOM_FS, REF_FS): cada ponto só aceita os vizinhos que estão à mesma distância
@@ -93,8 +73,8 @@ vec3 luzDaImagem(vec3 c, vec3 rd, float dist){
   if(uPos.z>0.&&dist<260.&&uCam.y+rd.y*dist<.12){ vec4 e=vec4(0.); w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 u=vUv+(vec2(x,y)*2.-1.)*vec2(.85,1.35)/uMRes; float k=1./(.05+abs(unpackD(texture(tSom,u).b)-dist)/dist); e+=texture(tRef,u)*k; w+=k; } e*=uPos.z/w; c=c*(1.-e.a)+e.rgb; }
   return c; }
 vec3 comp(vec4 s, vec3 rd){
-  float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ if(uPos.x+uPos.y+uPos.z>0.&&dist<900.) c=luzDaImagem(c,rd,dist); float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); if(uAlto.w>0.&&dist>400.&&rd.y<0.&&uCam.x+rd.x*dist<uSerra.x){ float k=max(uAlt2.x,uAlto.w*(uRio>.5?smoothstep(1750.,2300.,dist):smoothstep(1150.,1480.,dist))); if(k>0.) c=mix(c,chao(rd,hazeColor(rd)),k); } }
-  else if(uAlto.w>0.&&rd.y<0.) c=mix(c,chao(rd,c),smoothstep(0.,.6,uAlto.w));
+  float a=s.a, dist=unpackD(a); vec3 c=s.rgb; if(a>2e-4){ if(uPos.x+uPos.y+uPos.z>0.&&dist<900.) c=luzDaImagem(c,rd,dist); float T=hazeT(uCam,rd,dist); c=mix(hazeColor(rd),c,T); if(uLonge>0.&&dist>400.&&rd.y<0.){ float k=uLonge*(uRio>.5?smoothstep(1750.,2300.,dist):smoothstep(1150.,1480.,dist)); if(k>0.) c=mix(c,chao(rd,hazeColor(rd)),k); } }
+  else if(uLonge>0.&&rd.y<0.) c=mix(c,chao(rd,c),smoothstep(0.,.6,uLonge));
   if(uCyber.x>.001){ float d=min(dist,900.); vec3 g=neonG(uCam+rd*d*.22)*.30+neonG(uCam+rd*d*.55)*.34+neonG(uCam+rd*d*.95)*.36; c+=g*(1.-exp(-d*.0052))*uCyber.z; }
   vec2 p=vUv*uCRes-.5; vec2 i=floor(p), f=p-i; vec4 acc=vec4(0); float w=0.;
   for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec2 u=(i+vec2(x,y)+.5)/uCRes; float b=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y); float ta=texture(tScene,u).a, da=abs(ta-a)/(a+.002); if(ta>5.96&&a<5.96) da=.3; float k=(b+1e-3)/(.03+da); acc+=texture(tCloud,u)*k; w+=k; }
@@ -125,7 +105,7 @@ void main(){ vec2 u=(floor(vUv*uRes)+.5)/uRes; float a=texelFetch(tScene,ivec2(u
 const REF_FS = /* glsl */`${IMG}
 vec4 espelho(vec3 P, vec3 R, float j){ // segue o raio refletido pela imagem até bater em alguma coisa
   float t=.25, ta=0.; for(int i=0;i<16;i++){ t=.28*pow(1.48,float(i)+j); vec3 Q=P+R*t; vec4 h=uVP*vec4(Q,1.); vec2 u=h.xy/h.w*.5+.5; if(fora(h,u)) break; float g=length(Q)-fd(u); if(g>0.&&g<(t-ta)*1.6+.4){ for(int k=0;k<5;k++){ float m=(ta+t)*.5; Q=P+R*m; h=uVP*vec4(Q,1.); u=h.xy/h.w*.5+.5; if(length(Q)>fd(u)) t=m; else ta=m; } vec4 s=textureLod(tScene,u,0.); if(s.a<2e-4) break; vec2 q=min(u,1.-u); return vec4(min(s.rgb,vec3(5.)),smoothstep(0.,.10,q.x)*smoothstep(0.,.07,q.y)*smoothstep(140.,70.,t)); } ta=t; } return vec4(0.); }
-void main(){ o=vec4(0.); vec2 u=(floor(vUv*uRes)+.5)/uRes; float dist=fd(u); if(dist>260.) return; vec3 rd=rayDir(u), P=rd*dist; if(rd.y>-.002||uCam.x+P.x>=uSerra.x) return;
+void main(){ o=vec4(0.); vec2 u=(floor(vUv*uRes)+.5)/uRes; float dist=fd(u); if(dist>260.) return; vec3 rd=rayDir(u), P=rd*dist; if(rd.y>-.002) return;
   float y=P.y+uCam.y, w=uTempo.y*(1.-uTempo.z), F=0.; vec2 p=P.xz+uCam.xz; bool rua=abs(y)<.10&&w>.02, rio=uRio>.5&&y<-5.&&abs(rioZ(p.y))<70.; if(!rua&&!rio) return; vec3 N=normalD(u,P), M=vec3(0.,1.,0.); float j=ig(gl_FragCoord.xy+5.588238*mod(uQuadro,64.)), g=1.-max(-rd.y,0.); vec2 z=vec2(fract(j*17.3),fract(j*31.7))-.5;
   if(rio){ vec2 q=(vec2(n2(p*.9+uTime*.5),n2(p*.9-uTime*.4+7.))-.5)*.07+(vec2(n2(p*2.3-uTime*.9),n2(p*2.3+uTime))-.5)*.03+z*.012; M=normalize(vec3(q.x,1.,q.y)); F=(.05+.95*g*g*g)*.85; }
   else if(abs(N.y)>.9){ float wet=smoothstep(.45-.38*w,.70-.30*w,n2(p*.23)+.25*n2(p*.11)); wet=max(wet,w*.42); float l=smoothstep(90.,12.,dist); vec2 q=((vec2(n2(p*1.3),n2(p*1.3+40.))-.5)*mix(.05,.010,wet)+(vec2(n2(p*3.+uTime*1.7),n2(p*3.-uTime*1.7+9.))-.5)*.016*uTempo.x)*l+z*vec2(.007,.018)*(1.6-wet); M=normalize(vec3(q.x,1.,q.y)); F=(.13+.87*g*g*g)*(.10+.90*wet); }
@@ -285,7 +265,7 @@ export class Pipeline {
     const t = this.mTaa.uniforms; t.tCur.value = this.rtC.texture; t.tHist.value = this.rtH[0].texture; const D = this._d ||= new T.Vector3(); D.copy(c.position).sub(this.prevCam); if (shift) D.add(shift); const novo = this.novo || D.lengthSq() > 1e4; t.uPrevVP.value.copy(this.prevVP); t.uCamD.value.copy(D); t.uBlend.value = this.reset ? 0 : .88; this.reset = false;
     this.pass(this.mTaa, this.rtH[1]); this.rtH.reverse(); this.tC.value = this.rtH[0].texture;
     // sombras e reflexos: com a força a zero, ou sem nada molhado por perto, as passagens nem se fazem
-    { const e = this.mSom.uniforms.uPos.value, q = this.mComp.uniforms, k = this.luz, T3 = U.uTempo.value, p = c.position, comO = k > 0 && e.x + e.y > 0, comE = k > 0 && e.z > 0 && p.y < 262 && p.x < U.uSerra.value.x + 260 && (T3.y * (1 - T3.z) > .02 || U.uRio.value > .5 && Math.abs(zRio(p.z + U.uOrg.value.w)) < 340);
+    { const e = this.mSom.uniforms.uPos.value, q = this.mComp.uniforms, k = this.luz, T3 = U.uTempo.value, p = c.position, comO = k > 0 && e.x + e.y > 0, comE = k > 0 && e.z > 0 && p.y < 262 && (T3.y * (1 - T3.z) > .02 || U.uRio.value > .5 && Math.abs(zRio(p.z + U.uOrg.value.y)) < 340);
       q.uPos.value.set(e.x * k, e.y * k, comE ? e.z * k : 0, 0); q.tSom.value = this.rtO.texture; q.tRef.value = this.rtE.texture; if (comO || comE) this.pass(this.mSom, this.rtO); if (comE) this.pass(this.mRef, this.rtE); }
     R.setRenderTarget(this.rtHdr); R.clear(true, false, false); R.render(this.glow, c);
     // junta esta imagem às anteriores, à resolução do ecrã

@@ -88,7 +88,7 @@ vec3 pano(vec3 P, vec3 R, float dist, out float ceu){
   { float t=(db+4.1)/az; vec3 h=P+R*t; float lx=mod(h.x,32.)-16., w=.32+t*.012; c+=uLampCol*exp(-lx*lx/(w*w)-pow((h.y-7.7)/(.8+w*2.6),2.))*5.5*min(1.,2.2/(w+.6)); }
   return c; }
 void main(){
-  if(vP.x>uSerra.x) discard; gNe=vec3(0.); vec3 V=vP-uCam; float dist=length(V); V/=dist; vec2 p=vP.xz; float r=-rioR(p), f=max(fwidth(p.x),fwidth(p.y)), ve=uCeu.z; vec2 co=vec2(1.,.15)*uTime;
+  gNe=vec3(0.); vec3 V=vP-uCam; float dist=length(V); V/=dist; vec2 p=vP.xz; float r=-rioR(p), f=max(fwidth(p.x),fwidth(p.y)), ve=uCeu.z; vec2 co=vec2(1.,.15)*uTime;
   vec2 n=on(p/48.-co*.012)*.55+on(p.yx/24.+co.yx*.021+.37)*.45; if(f<1.) n+=(on(p/8.-co*.055+.7)*.42+on(p.yx/3.+co.yx*.12)*.30*smoothstep(.10,.02,f))*smoothstep(1.,.2,f); float am=mix(.050,.185,clamp(ve,0.,1.))*(1.+.5*uTempo.x);
   vec3 N=vec3(-n.x*am,1.,-n.y*am); if(dist<70.) N+=ondas(p,.0)*.34*smoothstep(70.,40.,dist); if(uTempo.x>.01&&dist<46.) N+=vec3(gotas(p),0.).xzy*.55*smoothstep(.12,.02,f); 
   float gz=max(-V.y,.0); N.xz*=mix(.45,1.,smoothstep(.0,.35,gz)); N=normalize(N); float cr=clamp(on(p/48.-co*.012+.2).x*.5+.5,0.,1.);

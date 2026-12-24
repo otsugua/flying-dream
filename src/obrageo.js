@@ -50,16 +50,6 @@ export function geoCais(j) {
     const PF = [[-.55, -7.2], [-.06, -.35], [-.12, -.35], [-.12, 0], [.03, 0], [.03, .80], [-.03, .80], [-.03, .95], [.45, .95], [.45, .80], [.39, .80], [.39, 0]]; for (let i = 0; i < N; i++) { const a = x0 + i * 12, b = a + 12; for (let q = 0; q < PF.length - 1; q++) { const [d0, y0] = PF[q], [d1, y1] = PF[q + 1], P0 = pt(a, d0), P1 = pt(b, d0), P2 = pt(b, d1), P3 = pt(a, d1), dl = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / dl, ny = (d1 - d0) / dl, c = q === 0 || q === 4 ? pe : co; void u; const n = [nd * P0[2], ny, nd * P0[3]], n2 = [nd * P1[2], ny, nd * P1[3]], v = [[P0, y0, n], [P1, y0, n2], [P2, y1, n2], [P3, y1, n]].map(([p, y, m], t) => k.v([p[0], y, p[1]], m, c, [t === 1 || t === 2 ? b : a, y + d0])); k.I.push(v[0], v[1], v[2], v[0], v[2], v[3]); } } }
   return k.geo();
 }
-/** cais do lago, onde a cidade acaba: L metros ao longo de z, com o lago para +x. m: 1 na Elétrica, com uma linha de luz */
-export function geoBeira(L, m) {
-  const k = new Kit(), pe = cor(m ? [.10, .105, .12] : [.36, .335, .29], m ? O.BETAO : O.PEDRA), co = cor(m ? [.15, .155, .17] : [.47, .445, .39], m ? O.BETAO : O.PEDRA), fe = cor([.05, .05, .055], O.ACO), S = linha(0, L, 8);
-  viga(k, 0, .55, S, () => -.35, () => -8, pe, 'td'); viga(k, -.02, .12, S, () => 0, () => -.35, co, 'td'); viga(k, -.40, -.03, S, () => .80, () => 0, pe, 'de'); viga(k, -.46, .03, S, () => .95, () => .80, co, 'tbde');
-  for (let i = 0; i < 8; i++) { const z = (i + .5) * L / 8; k.caixa(.42, -8, z, .9, 7.65, 1.5, pe, { t: .9 }); if (i % 3 === 1) { k.caixa(-1.5, 0, z, .42, .5, .42, fe, { t: .8 }); k.caixa(-1.5, .5, z, .62, .16, .62, fe); } }
-  for (const z of [L * .25, L * .75]) { k.caixa(-.22, .95, z, .20, 3.3, .20, fe, { t: .6 }); k.caixa(-.22, 4.25, z, .46, .10, .46, fe); k.caixa(-.22, 4.35, z, .30, .46, .30, cor(m ? [.30, .90, 1.1] : [1.25, .78, .36], O.LUZ)); k.caixa(-.22, 4.81, z, .50, .10, .50, fe, { t: .4 }); }
-  if (m) viga(k, .12, .17, S, () => -.10, () => -.22, cor([.10, .85, 1.1], O.LUZ), 'tbde'); return k.geo();
-}
-/** pilar à entrada do rio, com uma luz no topo: vermelha de um lado, verde do outro */
-export function geoFoz(l) { const k = new Kit(), pe = cor([.42, .39, .33], O.PEDRA), co = cor([.47, .445, .39], O.PEDRA), fe = cor([.05, .05, .055], O.ACO); k.caixa(-.9, -8, 0, 3.4, 8.9, 3.4, pe); k.caixa(-.9, .9, 0, 3.7, .35, 3.7, co, { fundo: 1 }); k.caixa(-.9, 1.25, 0, 2.3, 5.2, 2.3, pe, { t: .78 }); k.caixa(-.9, 6.45, 0, 2.3, .28, 2.3, co, { fundo: 1 }); k.caixa(-.9, 6.73, 0, .9, 1.1, .9, cor(l > 0 ? [.15, 1.5, .55] : [1.7, .16, .10], O.LUZ)); k.caixa(-.9, 7.83, 0, 1.3, .5, 1.3, fe, { t: .2 }); return k.geo(); }
 /** células do chão e da água: o chão tem o rio recortado */
 export function geoCelula() {
   const G = { p: [], i: [] }, W = { p: [], i: [] }, faixa = (o, za, zb, y) => { const b = o.p.length / 3; for (let i = 0; i <= 192; i++) { const x = i * 16; o.p.push(x, y, za(x), x, y, zb(x)); if (i < 192) { const a = b + i * 2; o.i.push(a, a + 1, a + 3, a, a + 3, a + 2); } } }, m = (l, d) => (x) => { const z = RIO.z + eixoRio(x) + l * meiaRio(x), g = {}; margem(x, z, g); return z + l * d; };

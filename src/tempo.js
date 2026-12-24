@@ -52,7 +52,7 @@ export class Tempo {
     const alto = 640; ramo([R() * 160, alto, R() * 160], [0, -1, 0], alto - y0, 1, 0); Q.fill(0, n * 8); this.rP.needsUpdate = this.rD.needsUpdate = this.rQ.needsUpdate = true;
   }
   update(dt, time, c) {
-    const a = this.a; if (this.auto && (this.T -= dt) < 0) { let j; do j = Math.random() * TEMPOS.length | 0; while (j === this.i); this.i = j; this.T = 95 + Math.random() * 70; this.k = .14; this.muda?.(j); }
+    const a = this.a; if (this.auto && (this.T -= dt) < 0) { let j; do j = Math.random() * TEMPOS.length | 0; while (j === this.i || this.claro && j === 2); /* com dia e noite, o nevoeiro só vem sozinho antes do nascer do sol */ this.i = j; this.T = 95 + Math.random() * 70; this.k = .14; this.muda?.(j); }
     const b = TEMPOS[this.i].p, k = damp(this.k, dt); for (const x in a) { a[x] += (b[x] - a[x]) * k; if (Math.abs(a[x] - b[x]) < .002) a[x] = b[x]; }
     this.molha += (clamp(a.c * 2.2) - this.molha) * damp(a.c > .05 ? .22 : .035, dt); this.neve += (smooth(.15, .8, a.s) - this.neve) * damp(a.s > .2 ? (this.auto ? .045 : .16) : .10, dt); if (this.neve < .004) this.neve = 0; if (this.molha < .004) this.molha = 0;
     // relâmpagos: um clarão com uma réplica, nunca em rajada

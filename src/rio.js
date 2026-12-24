@@ -17,7 +17,7 @@ export const terreno = (x, z, folga = 0) => { if (Math.abs(zRio(z)) > 125) retur
 
 // ---- pontes de estrada: uma avenida em cada quatro ou cinco
 const TIPOS = { 0: 'suspensa', 4: 'pedra', 7: 'trelica', 12: 'leque', 15: 'pedra', 20: 'arco' }, SUBIDA = { suspensa: 11, pedra: 6.4, trelica: 7.5, leque: 11.5, arco: 8.8 };
-export const temPonte = (ix) => (ix < 24 ? TIPOS[m(ix, 24)] : undefined); // a partir daí é o lago
+export const temPonte = (ix) => TIPOS[m(ix, 24)];
 export const AVPONTE = Object.keys(TIPOS).reduce((s, k) => s | (1 << k), 0);
 export const LP = 134, BP = 13; // meio comprimento e meia largura do tabuleiro
 export const tabuleiro = (s, H) => { if (Math.abs(s) >= LP) return 0; const c = Math.cos(Math.PI * s / (2 * LP)); return H * c * c; };
@@ -54,9 +54,9 @@ export function via(modo, n, z, o = []) {
   const u = (z - 490) / C, k = Math.floor(u), t = Math.min(1, (u - k) * C / 268), e = t * t * (3 - 2 * t), par = m(k, 2) === 0, d = 6 * t * (1 - t) * PX / 268; o[0] = x0 + PX * (par ? e : 1 - e); o[1] = 9.6; o[2] = par ? d : -d; o[3] = 0; return o;
 }
 /** passa o metro por cima desta avenida, neste quarteirão? */
-export const temMetro = (modo, ix, iz) => { if (ix > 22) return false; if (modo) return m(ix, 8) === 0; if (filaRio(iz)) return false; const k = Math.floor((iz * PZ + 48 - 490) / C); return m(ix - (m(k, 2) === 0 ? 2 : 1), 8) === 0; };
+export const temMetro = (modo, ix, iz) => { if (modo) return m(ix, 8) === 0; if (filaRio(iz)) return false; const k = Math.floor((iz * PZ + 48 - 490) / C); return m(ix - (m(k, 2) === 0 ? 2 : 1), 8) === 0; };
 export const temEstacao = (modo, iz) => m(iz, 8) === 3 && (modo === 1 || !filaRio(iz));
-const linhas = (modo, x0, x1) => { const L = [], a = VIA[modo].ini; for (let n = Math.floor((x0 / PX - a - 1) / 8); n <= Math.min(2, Math.ceil((x1 / PX - a) / 8)); n++) L.push(n); return L; };
+const linhas = (modo, x0, x1) => { const L = [], a = VIA[modo].ini; for (let n = Math.floor((x0 / PX - a - 1) / 8); n <= Math.ceil((x1 / PX - a) / 8); n++) L.push(n); return L; };
 /** sólidos fixos da linha num quarteirão */
 export function solMetro(modo, ix, iz, out) {
   const V = VIA[modo], M = V.mod, o = [], x0 = ix * PX - 20, x1 = x0 + PX, z0 = iz * PZ, rio = !modo && filaRio(iz), passo = rio ? 16 : modo ? 24 : PZ;

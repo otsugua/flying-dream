@@ -1,5 +1,5 @@
 // Banda sonora. Não há uma faixa gravada: há duas partituras que se tocam ao vivo, com os instrumentos de docs/som, e seguem o voo.
-//   Epica: cidade normal e serra. Orquestra e coro, com um tema próprio; parado ouve-se quase só cordas e piano, depressa entram violoncelos, trompas e tambores.
+//   Epica: cidade normal. Orquestra e coro, com um tema próprio; parado ouve-se quase só cordas e piano, depressa entram violoncelos, trompas e tambores.
 //   Tecno: Elétrica. 130 batidas por minuto; parado soa abafado, como se viesse de outra rua, e abre-se com a velocidade.
 // Tudo é marcado com antecedência no relógio do som, por isso uma imagem atrasada nunca se ouve.
 const lim = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), mist = (a, b, k) => a + (b - a) * k;

@@ -65,7 +65,7 @@ export function base(ix, iz, K) {
 
   const dt = downtown(cx, cz), kind = R(), near0 = (ix === 0 || ix === -1) && iz === -1, fix = { '-1,3': [470, 3], '0,5': [560, 0], '1,2': [380, 2], '-2,1': [420, 1], '2,-3': [500, 0], '-3,-2': [440, 2] }[ix + ',' + iz];
   const oco = ocoEm(1, ix, iz), fu = !oco && !near0 && !fix ? futuroEm(ix, iz) : 0; let ob = null, fb = null;
-  if (oco) { ob = fazOco(oco, { add, S, solids, trees, lights, cx, cz, W, D, modo: 1, ix, iz }); if (oco === 1) for (const h of [36.6, 169.2]) cinta(cx, h, cz, 62, 54, T[0], .5); }
+  if (oco) { ob = fazOco(oco, { add, S, solids, trees, lights, cx, cz, W, D, modo: 1, ix, iz }); if (oco === 1) for (const h of [36.6, 169.2]) for (const s of [-1, 1]) { led(cx, h, cz + s * 27.1, 62.5, .5, .3, T[0]); led(cx + s * 31.1, h, cz, .3, .5, 54.5, T[0]); } /* quatro fitas: por dentro é oca */ }
   else if (fu) fb = fazFuturo(fu, { add, led, cinta, beacon, mast, cobertura, S, TEC, trees, solids, cx, cz, W, D, T, ix, iz });
   else if (near0) { // cais de partida: plataforma entre duas torres
     const sx = ix === 0 ? 1 : -1, tx = sx * (AV / 2 + 21), tz = -ST / 2 - 26; add(tx, 0, tz, 42, 268, 46, { s: S.STEEL, seed: .31, p: .7 }); add(tx, 0, tz + 1, 44, 142, 50, { s: TEC, seed: .31, p: .7 }); add(tx, 268, tz, 26, 26, 30, { s: S.LOUVER, seed: .31, p: .5 }); mast(tx, 294, tz, 40); arestas(tx, 142, tz, 42, 126, 46, T[0], 4); cinta(tx, 139.6, tz + 1, 44, 50, 1, .5);
@@ -99,6 +99,7 @@ export function base(ix, iz, K) {
   function lamp(x, z, dx, dz) { add(x, 0, z, .2, 8.2, .2, { r: .1, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x + dx * 1.1, 8.1, z + dz * 1.1, dx ? 2.4 : .1, .1, dz ? 2.4 : .1, { s: S.METAL, prop: 1, ghost: 1 }); add(x + dx * 2.1, 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1); }
   for (const z of [16, 48, 80]) for (const sx of [1, -1]) lamp(ix * PX + (sx > 0 ? 11.6 : PX - 11.6), iz * PZ + z, sx > 0 ? -1 : 1, 0); for (const x of [16, 48, 80, 112]) for (const sz of [1, -1]) lamp(ix * PX + x, iz * PZ + (sz > 0 ? 7.2 : PZ - 7.2), 0, sz > 0 ? -1 : 1);
   if (kind > .78) for (let i = 0; i < 6; i++) for (const a of [13.4, PX - 13.4]) if (R() < .4) trees.push(ix * PX + a, 0, iz * PZ + 20 + i * 12, r(.5, .75), R() * 6.28);
+  for (let i = 0; i < parts.length; i += 12) { const e = (i / 12 % 7) * .014; parts[i + 4] += e; parts[i + 6] += e; } // milímetros de diferença, para duas faces nunca calharem no mesmo plano e tremerem
   return { ix, iz, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
 }
 

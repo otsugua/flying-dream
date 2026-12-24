@@ -15,9 +15,9 @@ Jogar: https://otsugua.github.io/flying-dream/
 O jogo compilado fica em `docs/`. O GitHub Pages serve a branch `main`; o `index.html` da raiz só encaminha para `docs/`.
 No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã principal para jogar em ecrã inteiro.
 
-## Os dois lugares
+## As duas cidades
 
-A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A cidade não tem fim para norte, sul e oeste; a leste acaba num cais, com um lago, e do outro lado começa um vale com floresta e montanhas que também não acabam. Chega-se lá a voar ou em Pausa, Mundo, Viajar.
+A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até aos 1600 metros. Escolhe-se em Pausa, Mundo.
 
 ## Controlos
 
@@ -32,7 +32,7 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 | Curva fechada (só em Perícia) | botão Curva | LT / L2 a meio da curva | X |
 | Sentar, deixar-se cair | botão que aparece junto à beira ou no ar | X / □ | F |
 | Pirueta | | LB, RB | Q, E |
-| Ambiente | botão redondo | Y / △ | M |
+| Momento seguinte do dia (ou outro ambiente, com o dia e noite desligado) | botão redondo | Y / △ | M |
 | Tempo | botão ao lado do ambiente | cruz, para cima | T |
 | Primeira ou terceira pessoa | botão do olho | R3 | V |
 | Pausa | botão pausa | Start | P ou Esc |
@@ -52,7 +52,7 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 
 **Elétrica:** o quarto ambiente é outra cidade, com desenho próprio: torres empilhadas, pontes habitadas, ecrãs, hologramas e naves vazias que se desviam de quem voa. As letras, os anúncios e os veículos são inventados. Ao mudar de cidade o ecrã escurece um instante.
 
-**Céu:** já não há teto a 1600 metros. Acima das nuvens o ar fica rarefeito e silencioso, voas muito mais depressa e, lá no alto (o limite é 24 km), aparecem as estrelas e a curva do planeta. Ao passares a velocidade do som ouve-se o estrondo e forma-se um cone de vapor. Na descida o ar mais denso trava-te, e chegas à rua à velocidade normal.
+**Dia e noite:** vem ligado, e desliga-se em Pausa, Mundo. O sol nasce atrás do terraço inicial e põe-se ao fundo das avenidas, em frente; do outro lado nasce a lua cheia, e a cidade acende-se. Escolhe-se a hora numa régua e a duração de um dia (10, 20 ou 40 minutos, ou parado); ao nascer e ao pôr do sol o tempo corre mais devagar. O ar é limpo: só há neblina rente às ruas antes de o sol nascer, a não ser que se escolha o tempo Nevoeiro. Com o dia e noite desligado ficam os quatro ambientes de sempre.
 
 **Edifícios para atravessar:** há três tipos, espalhados pelas duas cidades. A torre oca tem portais em baixo, portões altos, varandas, duas passagens e o topo aberto; a estufa tem as pontas, os lados e uma abertura no telhado; o parque de estacionamento tem seis pisos, rampas e um poço ao meio. Os três primeiros ficam perto do terraço inicial: a estufa e a torre em frente, à esquerda, e o parque à direita. Na estufa e no parque não chove nem neva.
 
@@ -66,7 +66,7 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 
 **Pausa:** as opções estão em cinco separadores (Mundo, Jogo, Controlos, Imagem e Som), uma por linha, com o jogo à vista ao lado para se ver o que muda. Tudo se faz com o comando: LB e RB trocam de separador, cima e baixo escolhem a linha, esquerda e direita mudam o valor, A confirma e B volta ao jogo. No teclado são as setas, Q e E, Enter e Esc. Em Controlos aparece o mapa de botões do aparelho que estás a usar.
 
-**Som:** a música acompanha o voo: quase nada quando estás parado, inteira quando aceleras. Na cidade normal e na serra é orquestral, com uma harmonia para cada ambiente; na Elétrica é techno a 130 batidas por minuto. O vento muda com a velocidade e a altura, os passos com o chão, e o que está na cidade ouve-se do lado certo. Os volumes da música, dos efeitos e do ambiente acertam-se em separado.
+**Som:** a música acompanha o voo: quase nada quando estás parado, inteira quando aceleras. Na cidade normal é orquestral, com uma harmonia para cada ambiente (com o dia e noite, muda com a hora); na Elétrica é techno a 130 batidas por minuto. O vento muda com a velocidade e a altura, os passos com o chão, e o que está na cidade ouve-se do lado certo. Os volumes da música, dos efeitos e do ambiente acertam-se em separado.
 
 Em Imagem há um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
@@ -92,10 +92,11 @@ Regras para mexer no motor:
 8. Uma peça que saia da caixa do seu quarteirão (`cobre`) desaparece cedo demais. Ao mexer na geometria dos prédios, correr `tapado`: só pode dar pontos isolados, que são luzes distantes a passar por frestas da malha e que assim deixam de se ver.
 9. Terceiro teste no iPad mini, já com a escolha por quarteirão: 60 fps no Dourado e 54 na Elétrica com chuva, com a qualidade normal. Os prédios deixaram de pesar; o maior custo é a reconstrução (3,4 ms), depois os pontos da cena (2,5 a 4 ms), a rua e as obras (1,5 a 1,8 ms) e o brilho (1,4 ms).
 
-10. Na serra manda a mesma ideia: uma ordem de desenho por tipo de árvore e nada do que está atrás de uma crista. `Serra.horizonte` guarda, em cada direção, até onde o relevo sobe, sempre por defeito: ao mexer no relevo ou na altura das árvores, comparar com e sem ele (`serra.atras = () => false`).
-11. Os efeitos de imagem ligam-se em `Pipeline.efeitos`, cada um de 0 a 1. `LEVES` está sempre ligado: o halo, as riscas, os raios e a claridade à volta de cada ponto juntam-se numa imagem a um quarto da resolução (`LUZ_FS`); feitos no ecrã inteiro custavam sete vezes mais.
-12. `PESADOS` são as sombras nos cantos e de contacto (`SOM_FS`) e os reflexos (`REF_FS`), a metade da resolução. `P.luz` (0 a 1) é a força de todos: a zero, as passagens não se fazem. Desligam-se em Pausa, Imagem, na Imagem Leve, e sozinhos nos três níveis mais baixos do Auto. Os reflexos só se calculam com chão molhado ou rio por perto e só mostram o que está no ecrã.
-13. A distância vai no alfa da cena, em 16 bits (`packD`). A fórmula tem erro proporcional à distância; com outra, as normais tiradas da profundidade enchem o chão de anéis ao pé da câmara.
+10. Os efeitos de imagem ligam-se em `Pipeline.efeitos`, cada um de 0 a 1. `LEVES` está sempre ligado: o halo, as riscas, os raios e a claridade à volta de cada ponto juntam-se numa imagem a um quarto da resolução (`LUZ_FS`); feitos no ecrã inteiro custavam sete vezes mais.
+11. `PESADOS` são as sombras nos cantos e de contacto (`SOM_FS`) e os reflexos (`REF_FS`), a metade da resolução. `P.luz` (0 a 1) é a força de todos: a zero, as passagens não se fazem. Desligam-se em Pausa, Imagem, na Imagem Leve, e sozinhos nos três níveis mais baixos do Auto. Os reflexos só se calculam com chão molhado ou rio por perto e só mostram o que está no ecrã.
+12. A distância vai no alfa da cena, em 16 bits (`packD`). A fórmula tem erro proporcional à distância; com outra, as normais tiradas da profundidade enchem o chão de anéis ao pé da câmara.
+13. Nenhuma peça suspensa pode ficar sem tampa por baixo, nem uma fita de luz tapar um telhado. `furos` pinta de cor viva o avesso das paredes em vistas ao acaso e conta o que sobra (as fitas de néon vermelhas também contam: ver as imagens); `apoio` procura peças soltas e faces no mesmo plano. Correr os dois ao mexer em `src/eletrica.js`.
+14. Com o dia e noite o ar é limpo, e a cidade só se esbate perto de onde deixa de ser desenhada (`uFim`). Quem mexer no raio de `CityView` tem de acertar `uFim` em `src/dia.js`.
 
 ## Som
 
@@ -114,13 +115,11 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/pericia.js`: as três técnicas do modo Perícia e os seus números; `src/rasto.js` desenha o rasto
 - `src/antigo.js` e `src/futuros.js`: onde estão os edifícios singulares de cada cidade, as peças simples e os sólidos; a geometria está em `antigogeo.js` e `futurogeo.js`, com as mesmas medidas, e os materiais em `antigoview.js` e `futuroview.js`. Cada edifício tem três versões, conforme a distância (`Leve` e `Minimo`, em `ruageo.js`). `antigos` e `futuros`, em `tools/desempenho/`, confirmam que o que se vê bate certo com o que se toca
 - `src/tempo.js`: meteorologia (`TEMPOS`: nuvens, escuridão, chuva, neve, nevoeiro, trovoada e vento de cada tempo)
-- `src/texturas.js`: os 13 materiais (betão, tijolo, pedra, metal, asfalto, rocha...), gerados ao arrancar
+- `src/texturas.js`: os 12 materiais (betão, tijolo, pedra, metal, asfalto...), gerados ao arrancar
 - `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
 - `src/rio.js`: traçado do rio, tipos de ponte, linhas, estações e horário do metro (é daqui que saem as colisões e o desenho); `src/obrageo.js`: as formas; `src/obra.js`: materiais, água e esteira; `src/metro.js`: comboios em movimento e quem vai às costas deles
-- `src/ceu.js`: o que muda com a altitude (`CIMA`: cores do céu alto de cada ambiente; `BASE`, `TOPO`, `TETO`, `SOM`), barreira do som e rastos; o mar de nuvens está em `src/render.js`
+- `src/dia.js`: dia e noite. `T` são as cores de cada hora, `NASCE` e `POE` as horas do sol, `MOMENTOS` as paragens do botão; as faixas do crepúsculo desenham-se em `hazeColor`, em `src/glsl.js`
 - `src/ocos.js`: edifícios para atravessar, onde ficam (`PERTO`, `ocoEm`), medidas e colisões; `src/ocogeo.js`: as formas; `src/interiores.js`: o desenho e o vidro
-- `src/serra.js`: a serra, que começa no lago onde a cidade acaba (`BORDA`): relevo, rio, bosques e colisões. O relevo vem de `src/serra.bin`, um mosaico de 24 por 12 km que se repete, feito com `tools/serra.py`
-- `src/serraview.js`: o que se desenha na serra (`KD`: detalhe do terreno; `D`: distâncias das árvores), materiais e água; `src/serrageo.js`: as formas das árvores, fetos e pedras. As cores de cada ambiente estão em `serra`, dentro de `src/moods.js`
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
