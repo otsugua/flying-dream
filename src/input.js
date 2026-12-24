@@ -25,6 +25,7 @@ export class Input {
       if (ax || ay) { mx = ax; my = -ay; } const c = (v) => v * (.35 + .65 * Math.abs(v)); this.px = (this.px || 0) + (c(cx) - (this.px || 0)) * (1 - Math.exp(-dt * 14)); this.py = (this.py || 0) + (c(cy) - (this.py || 0)) * (1 - Math.exp(-dt * 14)); lx -= this.px * 2.9 * this.sens * dt; ly -= this.py * 2.0 * this.sens * dt * (this.invert ? -1 : 1);
       up = Math.max(up, on(0)); dn = Math.max(dn, on(1)); /* gatilhos: a pressão conta do princípio ao fim do curso */ gas = T(7); br = T(6); if (on(10)) bo = true; const P = this.pb, hit = (i) => on(i) && !P[i]; if (hit(4)) this.roll = -1; if (hit(5)) this.roll = 1; if (hit(2)) this.ev.push('act'); if (hit(3)) this.ev.push('mood'); if (hit(12)) this.ev.push('tempo'); if (hit(11)) this.ev.push('vista'); if (hit(9)) this.ev.push('menu'); if (hit(8)) this.ev.push('hud'); if (act && !P.any) this.ev.push('start'); P.any = act; for (let i = 0; i < 17; i++) P[i] = on(i); this.gp = g;
     }
+    if (this.per && (b.curva || k.KeyX)) br = 1; // modo Perícia: no ecrã e no teclado, a curva fechada tem botão próprio
     if (this.blocked) { mx = my = up = dn = lx = ly = 0; bo = false; gas = br = 0; this.roll = 0; }
     if (bo) gas = 1;
     Object.assign(this, { mx: clamp(mx, -1, 1), my: clamp(my, -1, 1), up, down: dn, boost: gas > 0, gas, brake: br, lx, ly, look: Math.abs(lx) + Math.abs(ly) > 1e-4 });
