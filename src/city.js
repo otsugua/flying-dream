@@ -155,7 +155,7 @@ export let modo = 0; // 0: a cidade de sempre; 1: elétrica
 export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
-function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, oco: b.oco, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 /** já está feito? serve para espalhar o trabalho por várias imagens */
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {

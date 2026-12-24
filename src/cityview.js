@@ -64,7 +64,7 @@ void main(){ float r=dot(vQ,vQ); if(r>1.||unpackD(texture(tScene,gl_FragCoord.xy
 // detalhe por distância: cada lista vai da peça maior para a mais pequena e desenha-se só o princípio dela
 const LED = 15, HALO = 2.6, PROP = 1.9, CORTE = .0042, LONGE = 1 / 1800;
 /** tamanho com que uma peça conta (a mesma conta está em CITY_VS) */
-const tam = (P, i) => { const w = P[i + 4], h = P[i + 5], d = P[i + 6], k = Math.sqrt(h * Math.max(w, d)); return P[i + 9] === LED ? k * 3 : Math.max(k, Math.sqrt(w * d)); }, tamP = (P, i) => Math.sqrt(P[i + 4] * P[i + 5]) * (P[i + 7] < .5 ? 1.5 : 1);
+const tam = (P, i) => { const w = P[i + 4], h = P[i + 5], d = P[i + 6], k = Math.sqrt(h * Math.max(w, d)); return P[i + 9] > 17 ? k * .6 : P[i + 9] > 16 ? k : P[i + 9] === LED ? k * 3 : Math.max(k, Math.sqrt(w * d)); }, tamP = (P, i) => Math.sqrt(P[i + 4] * P[i + 5]) * (P[i + 7] < .5 ? 1.5 : 1);
 /** 0 caixa com platibanda, 1 caixa simples, 2 redondo grande, 3 poste ou cano */
 const classe = (P, i) => P[i + 7] <= .001 ? (P[i + 11] > .001 ? 0 : 1) : P[i + 7] < 1.3 && P[i + 11] < .001 && P[i + 4] === P[i + 6] && P[i + 7] > P[i + 4] / 2 - .001 ? 3 : 2;
 function ordena(P, st, key, cl) { // → uma lista por classe: { d: dados, k: tamanhos, do maior para o menor }

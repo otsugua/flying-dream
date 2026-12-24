@@ -78,7 +78,7 @@ in vec2 aU; // índice de face, t
 in vec4 iA, iB, iC; // xyz yaw | w h d r | taper estilo semente parapeito
 out vec3 vP; out vec3 vN; out vec2 vU; flat out vec4 vI; flat out vec4 vS; out vec2 vL;
 uniform vec2 uCorte; // peças pequenas demais para se verem à distância a que estão: tamanho mínimo por metro
-float grande(vec4 b, float s){ float m=max(b.x,b.z), k=sqrt(b.y*m); return s>14.5&&s<15.5?k*3.:max(k,sqrt(b.x*b.z)); } // a mesma conta está em cityview.js (tam)
+float grande(vec4 b, float s){ float m=max(b.x,b.z), k=sqrt(b.y*m); return s>17.5?k*.6:s>16.5?k:s>14.5&&s<15.5?k*3.:max(k,sqrt(b.x*b.z)); } // a mesma conta está em cityview.js (tam)
 void style(int s, float seed, out vec4 a);
 void main(){
   { float dc=max(0.,length((modelMatrix*vec4(iA.x,iA.y+iB.y*.5,iA.z,1.)).xyz-uCam)-.5*max(iB.x,max(iB.y,iB.z))); if(grande(iB,iC.y)<dc*uCorte.x*(1.+dc*uCorte.y)){ gl_Position=vec4(2.,2.,2.,1.); return; } }

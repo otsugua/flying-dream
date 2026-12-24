@@ -17,7 +17,7 @@ export class Kit {
     G.forEach((l, i) => l.forEach((p, j) => { const q = secs[i].p[j]; nn[i][j].normalize(); this.v(p.toArray(), nn[i][j].toArray(), col, [q[2] || 0, q[3] || 0]); })); for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < K - 1; j++) { const a = o + i * K + j, b = a + 1, c = b + K, d = a + K; this.I.push(a, d, c, a, c, b); }
     if (tampas) for (const [i, s] of [[0, -1], [G.length - 1, 1]]) { const c = G[i].reduce((a, p) => a.add(p), new T.Vector3()).divideScalar(K), m0 = this.v(c.toArray(), [0, 0, s], col), r = G[i].map((p) => this.v(p.toArray(), [0, 0, s], col)); for (let j = 0; j < K; j++) { const a = r[j], b = r[(j + 1) % K]; s > 0 ? this.I.push(m0, b, a) : this.I.push(m0, a, b); } } return this; }
   geo() { // garante o sentido certo de cada triângulo
-    const P = this.P, N = this.N, I = this.I; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], e = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], f = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; let d = 0; for (const q of [a, b, c]) d += N[q] * m[0] + N[q + 1] * m[1] + N[q + 2] * m[2]; if (d < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
+    const P = this.P, N = this.N, I0 = this.I, I = []; for (let i = 0; i < I0.length; i += 3) { const [a, b, c] = [I0[i] * 3, I0[i + 1] * 3, I0[i + 2] * 3], e = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], f = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; let d = 0; for (const q of [a, b, c]) d += N[q] * m[0] + N[q + 1] * m[1] + N[q + 2] * m[2]; if (Math.hypot(...m) < 1e-9) continue; /* sem área */ d < 0 ? I.push(I0[i], I0[i + 2], I0[i + 1]) : I.push(I0[i], I0[i + 1], I0[i + 2]); }
     return { position: new T.Float32BufferAttribute(P, 3), normal: new T.Float32BufferAttribute(N, 3), aC: new T.Float32BufferAttribute(this.C, 4), aU: new T.Float32BufferAttribute(this.U, 2), index: new T.Uint16BufferAttribute(I, 1) };
   }
 }
@@ -26,6 +26,13 @@ export class Leve extends Kit {
   tubo(pts, r, col) { const m = Array.isArray(r) ? Math.max(...r) : r; if (m < .2) return this; const n = pts.length > 6 ? Math.ceil(pts.length / 5) : 1; return super.tubo(n > 1 ? pts.filter((_, i) => i % n === 0 || i === pts.length - 1) : pts, Array.isArray(r) ? m : r, col, 3); }
   torno(x, y, z, pf, col, S = 12) { const q = Math.max(...pf.map((p) => p[0])), h = Math.abs(pf[pf.length - 1][1] - pf[0][1]); if (Math.max(q * 2, h) < 1.1) return this; const T2 = q < 2 ? Math.min(S, 5) : S > 14 ? Math.ceil(S * .55) : S, P = q < 1.6 && pf.length > 4 ? [[q * .82, pf[0][1]], [q * .7, pf[pf.length - 1][1]]] : pf; return super.torno(x, y, z, P, col, T2); }
   caixa(x, y, z, w, h, d, col, o) { return Math.max(w, h, d) < .8 ? this : super.caixa(x, y, z, w, h, d, col, o); }
+}
+/** para muito longe: só a silhueta */
+export class Minimo extends Leve {
+  quad(a, b, c, d, n, col, U) { const e = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return Math.max(e(a, b), e(c, d)) * Math.max(e(b, c), e(a, d)) < 1.1 ? this : super.quad(a, b, c, d, n, col, U); }
+  tubo(pts, r, col) { return (Array.isArray(r) ? Math.max(...r) : r) < .45 ? this : super.tubo(pts, r, col); }
+  torno(x, y, z, pf, col, S = 12) { const q = Math.max(...pf.map((p) => p[0])), h = Math.abs(pf[pf.length - 1][1] - pf[0][1]); if (Math.max(q * 2, h) < 3.4) return this; const P = pf.length > 5 ? pf.filter((_, i) => i % 2 === 0 || i === pf.length - 1) : pf; return super.torno(x, y, z, P, col, q < 2 ? 4 : Math.max(6, Math.ceil(S * .5))); }
+  caixa(x, y, z, w, h, d, col, o) { return [w, h, d].sort((a, b) => b - a)[1] < 1.3 ? this : super.caixa(x, y, z, w, h, d, col, o); }
 }
 const lerp = (a, b, t) => a + (b - a) * t, PRETO = [.018, .018, .02, 0], tabela = (L, z) => { let i = 0; while (i < L.length - 2 && z > L[i + 1][0]) i++; const a = L[i], b = L[i + 1], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))); return a.map((x, k) => lerp(x, b[k], t)); };
 

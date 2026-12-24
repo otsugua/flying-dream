@@ -1,7 +1,7 @@
 // Desenho dos monumentos antigos à volta de quem joga: material próprio (cantaria, ardósia, cobre, vitrais, relógios) e lotes à vista
 import * as T from 'three';
 import { modo, block, PX, PZ } from './city.js'; import { antigoEm, MON } from './antigo.js'; import { materialDe, Lote } from './obra.js';
-import { geoCatedral, geoBarroca, geoTeatro, geoRelogio, geoCupula, geoFonte, geoPortico, geoIgreja, longe } from './antigogeo.js';
+import { geoCatedral, geoBarroca, geoTeatro, geoRelogio, geoCupula, geoFonte, geoPortico, geoIgreja, longe, minimo } from './antigogeo.js'; import { CORPO_FU, TIPO_FU } from './futuroview.js'; import { futuroEm } from './futuros.js';
 const CORPO = /* glsl */`
   { float tp=vD.z, sd=vD.y, noite=.25+1.3*uWin.y; vec3 an=abs(N); vec2 tu=an.y>.62?vP.xz:an.x>an.z?vP.zy:vP.xy; vec3 Ta=an.y>.62||an.x<=an.z?vec3(1,0,0):vec3(0,0,1), Tb=an.y>.62?vec3(0,0,1):vec3(0,1,0); if(N.y<-.4) ao*=.72;
     float den=0.; if(tp>.5&&tp<1.5){ vec2 q=vL.xz; float az=abs(q.y); den=max(step(az,14.55)*step(-30.,q.x)*step(q.x,43.),step(abs(q.x+6.),7.55)*step(az,27.05)); den=max(den,step(length(q+vec2(30.,0.)),8.)*step(q.x,-29.)); den*=step(vL.y,az<7.6||abs(q.x+6.)<7.55?28.7:12.7); if(max(abs(q.x+6.),az)<7.5) den=max(den,step(vL.y,51.1)); }
@@ -24,19 +24,24 @@ const CORPO = /* glsl */`
     if(den<.5&&m>=20&&m<=22&&tp<6.5&&(tp<4.5||tp>6.)||den<.5&&m==20&&tp>7.5){ float an4=.30+smoothstep(.10,.46,uWin.y)*.9, y1=mod(vL.y,tp<1.5?33.8:tp>3.5&&tp<4.5?40.4:60.); float u=fract(tu.x/5.6)-.5, la=.7+y1*.17; float co=exp(-pow(u*5.6/la,2.)); em+=alb*vec3(1.,.66,.34)*(an.y<.7?1.:.35)*(.22+.78*co)*smoothstep(-.5,1.2,y1)/(1.+pow(y1*.085,1.6))*an4*uWin.y*2.6*(N.y<-.3?1.4:1.); } // projetores ao pé da pedra
   }`;
 // construtor, raio, altura do centro, distância máxima, distância a que passa à versão leve, distância das miudezas
-const TIPO = { [MON.CATEDRAL]: [geoCatedral, 66, 42, 1150, 210, 130], [MON.BARROCA]: [geoBarroca, 44, 24, 1050, 170, 110], [MON.TEATRO]: [geoTeatro, 54, 18, 1050, 180, 120], [MON.RELOGIO]: [geoRelogio, 47, 44, 1150, 170, 110], [MON.CUPULA]: [geoCupula, 13, 3, 620, 110, 0], [MON.FONTE]: [geoFonte, 8, 2, 330, 90, 70], [MON.PORTICO]: [geoPortico, 18, 8, 620, 130, 90], [MON.IGREJA]: [geoIgreja, 31, 16, 950, 190, 110] };
-export class Antigos {
-  constructor(shared, P, { org, pl }) {
-    Object.assign(this, { P, org, pl }); this.lx = 1e9; this.oxz = ''; this.scene = new T.Group(); P.scene.add(this.scene); this.dentro = { value: 0 }; const mat = materialDe(shared, CORPO); this.L = {}; this.todos = [];
-    for (const t in TIPO) { const [f, r, cy, l0, lm, l1] = TIPO[t], g = f(), n = +t === MON.CUPULA ? 160 : 40, L = (q, o) => q && new Lote(q, n, mat, this.scene, r, { cy, ...o }); this.L[t] = [L(g[0], { longe: lm }), L(longe(f), { longe: l0, perto: lm }), L(g[1], { longe: l1 })].filter(Boolean); this.todos.push(...this.L[t]); }
+const TIPO = { [MON.CATEDRAL]: [geoCatedral, 66, 42, 1150, 128, 96], [MON.BARROCA]: [geoBarroca, 44, 24, 1050, 115, 82], [MON.TEATRO]: [geoTeatro, 54, 18, 1050, 125, 88], [MON.RELOGIO]: [geoRelogio, 47, 44, 1150, 125, 82], [MON.CUPULA]: [geoCupula, 13, 3, 620, 110, 0], [MON.FONTE]: [geoFonte, 8, 2, 330, 90, 70], [MON.PORTICO]: [geoPortico, 18, 8, 620, 95, 70], [MON.IGREJA]: [geoIgreja, 31, 16, 950, 130, 80] };
+/** um conjunto de monumentos de uma das cidades: três versões de cada um, conforme a distância */
+class Conjunto {
+  constructor(shared, P, { org, pl }, { corpo, tipos, cidade, em }) {
+    Object.assign(this, { P, org, pl, cidade, em }); this.lx = 1e9; this.oxz = ''; this.scene = new T.Group(); P.scene.add(this.scene); const mat = materialDe(shared, corpo); this.L = {}; this.todos = [];
+    for (const t in tipos) { const [f, r, cy, l0, lm, l1] = tipos[t], g = f(), n = !cidade && +t === MON.CUPULA ? 160 : 40, L = (q, o) => q && new Lote(q, n, mat, this.scene, r, { cy, ...o }); const lx = Math.max(330, r * 4.4); this.L[t] = [L(g[0], { longe: lm }), ...(l0 > lx * 1.3 ? [L(longe(f), { longe: lx, perto: lm }), L(minimo(f), { longe: l0, perto: lx })] : [L(longe(f), { longe: l0, perto: lm })]), L(g[1], { longe: l1 }), L(g[2], { longe: 90 })].filter(Boolean); this.todos.push(...this.L[t]); }
     this.fr = new T.Frustum(); this.mx = new T.Matrix4(); const a = P.antes; P.antes = () => { a?.(); this.ve(); }; this.cat = [];
   }
   update() {
-    const p = this.pl.pos, o = this.org, k = o.x + ',' + o.z + ',' + modo; if (Math.abs(p.x - this.lx) < 48 && Math.abs(p.z - this.lz) < 48 && k === this.oxz) return; this.lx = p.x; this.lz = p.z; this.oxz = k; for (const l of this.todos) l.limpa(); this.cat = []; if (modo) return;
-    const i0 = Math.floor(p.x / PX), j0 = Math.floor(p.z / PZ), Q = []; for (let i = i0 - 9; i <= i0 + 9; i++) for (let j = j0 - 12; j <= j0 + 12; j++) if (antigoEm(i, j)) Q.push([Math.hypot((i + .5) * PX - p.x, (j + .5) * PZ - p.z), i, j]); Q.sort((a, b) => a[0] - b[0]);
-    for (const [, i, j] of Q) for (const [t, x, y, z, yaw, e, s, ts] of block(i, j).mon || []) { for (const l of this.L[t]) { l.poe(x - o.x, y, z - o.z, yaw, e, s, t, ts ?? -1); if (t === MON.CATEDRAL) this.cat.push([l, l.k - 1, x, y, z, yaw]); } }
+    const p = this.pl.pos, o = this.org, k = o.x + ',' + o.z + ',' + modo; if (Math.abs(p.x - this.lx) < 48 && Math.abs(p.z - this.lz) < 48 && k === this.oxz) return; this.lx = p.x; this.lz = p.z; this.oxz = k; for (const l of this.todos) l.limpa(); this.cat = []; if (modo !== this.cidade) return;
+    const i0 = Math.floor(p.x / PX), j0 = Math.floor(p.z / PZ), n = this.cidade ? [12, 16] : [9, 12], Q = []; for (let i = i0 - n[0]; i <= i0 + n[0]; i++) for (let j = j0 - n[1]; j <= j0 + n[1]; j++) if (this.em(i, j)) Q.push([Math.hypot((i + .5) * PX - p.x, (j + .5) * PZ - p.z), i, j]); Q.sort((a, b) => a[0] - b[0]);
+    for (const [, i, j] of Q) for (const [t, x, y, z, yaw, e, s, ts] of block(i, j).mon || []) for (const l of this.L[t] || []) { l.poe(x - o.x, y, z - o.z, yaw, e, s, t, ts ?? -1); if (!modo && t === MON.CATEDRAL) this.cat.push([l, l.k - 1, x, y, z, yaw]); }
   }
   /** a catedral precisa de saber se a câmara está lá dentro, para os vitrais */
   ve() { const c = this.P.cam; for (const [l, i, x, y, z, yaw] of this.cat) { const X = c.position.x + this.org.x - x, Z = c.position.z + this.org.z - z, co = Math.cos(yaw), s = Math.sin(yaw), u = X * co - Z * s, v = X * s + Z * co, h = c.position.y - y; const d = h < 51 && ((Math.abs(v) < 14.8 && u > -38 && u < 43.4) || (Math.abs(u + 6) < 7.8 && Math.abs(v) < 27.5)) && h < (Math.abs(v) < 8 || Math.abs(u + 6) < 7.8 ? (Math.max(Math.abs(u + 6), Math.abs(v)) < 8 ? 51 : 28.8) : 12.8); l.D[i * 8 + 4] = d ? -1 : 1; }
     this.mx.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const l of this.todos) l.ve(this.fr.planes, c.position); }
+}
+export class Antigos {
+  constructor(shared, P, o) { this.C = [new Conjunto(shared, P, o, { corpo: CORPO, tipos: TIPO, cidade: 0, em: antigoEm }), new Conjunto(shared, P, o, { corpo: CORPO_FU, tipos: TIPO_FU, cidade: 1, em: futuroEm })]; }
+  update() { for (const c of this.C) c.update(); }
 }
