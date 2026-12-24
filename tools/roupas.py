@@ -133,26 +133,47 @@ class Hoodie:
         P2=C0+N0*(folga+.004)[:,None]; P2=alisa(P2,E2,10,.5); S=np.ones((len(P2),2)); S[:,0]+=(.10*b_+.06*(1-b_))*solto; S[:,1]+=(.004+.016*(1-b_))*solto
         M=np.ones(len(P2)); M[dg<.012]=0; M[manga<.040]=0; M[alt<.030]=0; P2=np.where((alt<.052)[:,None],C0+N0*.008,P2); P2=np.where((manga<.052)[:,None],s.justo(C0,corpo,.0065),P2); z=ss(.040,.075,manga)[:,None]; P2=np.where((manga<.075)[:,None],P2*z+alisa(P2,E2,8,.5)*(1-z),P2)
         P3=assenta(P2,P2,M,np.full(len(P2),.004),q2,C0,N0,S,A,passos,exe,1.6); s.P2=alisa(P3,E2,2,.35,M); s.P=alisa(P3,E2,5,.4,M)[:n1]; s.w=w1; s.n1=n1; s.rib=np.minimum(alt-.050,manga-.052)[:n1]; s.solto=(solto*(1-.35*b_))[:n1]; s.hem=hem; s.C0=C0
-        s.T=tris(q1); s.N=normais(s.P,s.T); s.exe=exe; s.J=J
+        s.T=tris(q1); s.N=normais(s.P,s.T); s.exe=exe; s.J=J; s.I=I; s.corpo=corpo
     def justo(s,P,corpo,e):
         j,_=nn(P,corpo[0]); n=corpo[1][j]; return P-n*(((P-corpo[0][j])*n).sum(1)-e)[:,None]
     def normais_finas(s,img): # as normais leves são as da malha leve, interpoladas
         Nl=subdivide(s.q,s.qu,[s.N],s.uv)[2][0]; Nl/=np.linalg.norm(Nl,axis=1,keepdims=True); fator(s.q2,s.qu2,s.uv2,s.P2,Nl,normais(s.P2,tris(s.q2)),None,img)
-    def capuz(s,nu=49,nv=17):
-        """capuz caído: nasce na gola, sobe, vira e assenta nas costas"""
-        L=s.P2[s.gola]; c=L.mean(0); ph=np.arctan2(L[:,0]-c[0],L[:,2]-c[2])%(2*np.pi); o=np.argsort(ph); ph,L=ph[o],L[o]; a=np.linspace(np.radians(-2),np.radians(362),nu); B=np.stack([np.interp(a,ph,L[:,k],period=2*np.pi) for k in range(3)],1); B=B+(c-B)*[1,0,1]*.15+[0,.010,0]
-        for _ in range(14): B[1:-1]=(B[:-2]+2*B[1:-1]+B[2:])/4
-        f=np.clip(np.minimum(a,2*np.pi-a)/np.pi,0,1); out=np.stack([np.sin(a),0*a,np.cos(a)],1); back=ss(.35,.95,f)[:,None]; g=out*(1-.55*back)+np.array([0,-.55,0])-np.array([1,0,0])*(np.sin(a)[:,None]*back*.55); pt,no=anda(s.P,s.N,B,g,24)
-        
-        for _ in range(4): pt[:,1:-1]=(pt[:,:-2]+2*pt[:,1:-1]+pt[:,2:])/4; no[:,1:-1]=(no[:,:-2]+2*no[:,1:-1]+no[:,2:])/4
-        D=.034+.040*ss(.10,.45,f)+.115*ss(.55,1,f); H=.026+.030*ss(.05,.8,f); t=np.linspace(0,1,nv); R=np.zeros((nv,nu,3))
-        for i in range(nu):
-            C=np.array([[0,-.004],[.001,H[i]*.62],[.010+.012*f[i],H[i]*1.02],[D[i]*.42+.008,H[i]*(.95)+.006*f[i]],[D[i]*.82,.020+.022*f[i]],[D[i],.011+.006*f[i]],[D[i]*.90,.003]]); c2=crom(C,t); d=np.clip(c2[:,0]/.01,0,23.99); j=d.astype(int); z=(d-j)[:,None]; p=pt[j,i]*(1-z)+pt[j+1,i]*z; n=no[j,i]*(1-z)+no[j+1,i]*z; up=ss(.055,.0,c2[:,0])[:,None]; n=n*(1-.55*up)+np.array([0,.85,0])*up; n/=np.linalg.norm(n,axis=1,keepdims=True); R[:,i]=p+n*c2[:,1:]
-        P=R.reshape(-1,3); q=grelha(nu,nv); q=orienta(P,q,(P-c)*[1,.2,1]); v=np.repeat(t,nu); fu=np.tile(f,nv); M=np.where((v<.10)|(fu<.05),0,1.).astype(float); n0=len(P)
-        r=P.copy(); S=np.ones((n0,2))*[1.0,1.01]; A=np.tile([0.,1,0],(n0,1)); BP=np.concatenate([s.P2,s.C0]); BN=np.concatenate([normais(s.P2,tris(s.q2)),normais(s.C0,tris(s.q2))]); P=assenta(P,r,M*.45,np.full(n0,.005),q,BP,BN,S,A,26,s.exe,3.); s.hu=(nu,nv)
-        # espessura aparente: a dobra de cima fica redonda
-        E=vizinhos(q,n0); P=alisa(P,E,4,.4,M); i,_=nn(P,s.P); w=s.w[i].copy(); cz=ss(.30,.95,v)*ss(.30,.85,fu)*.9; uv=np.stack([np.tile(np.linspace(0,1,nu),nv),v],1); s.capB=(pt[4,nu//2],pt[2,0]*.5+pt[2,-1]*.5); s.cordB=[P[int(nv*.42)*nu+1],P[int(nv*.42)*nu+nu-2]]
-        return P,q,uv,w,cz
+    def capuz(s,cab,nu=57,nv=20):
+        """capuz posto: cada linha nasce na gola, contorna a cabeça e o cabelo (cab: nuvem de pontos) e acaba na abertura à volta da cara; três filas a mais dobram a orla para dentro"""
+        from scipy.spatial import ConvexHull
+        L=s.P2[s.gola]; c=L.mean(0); ph=np.arctan2(L[:,0]-c[0],L[:,2]-c[2])%(2*np.pi); o=np.argsort(ph); ph,L=ph[o],L[o]; a=np.linspace(np.radians(1.5),np.radians(358.5),nu); B=np.stack([np.interp(a,ph,L[:,k],period=2*np.pi) for k in range(3)],1)+[0,.004,0]
+        for _ in range(10): B[1:-1]=(B[:-2]+2*B[1:-1]+B[2:])/4
+        pt,no=anda(s.P,s.N,B,np.stack([np.sin(a),0*a-.35,np.cos(a)],1),2,.008); B=pt[2]+no[2]*.0015
+        for _ in range(4): B[1:-1]=(B[:-2]+2*B[1:-1]+B[2:])/4
+        q_=ConvexHull(cab).equations; C=np.array([0,(cab[:,1].min()*.42+cab[:,1].max()*.58),(cab[:,2].min()+cab[:,2].max())/2]); un=lambda x:x/np.linalg.norm(x,axis=-1,keepdims=True)
+        def casco(d): k=d@q_[:,:3].T; r=-(q_[:,:3]@C+q_[:,3]); return np.where(k>1e-6,r/np.maximum(k,1e-6),9.).min(1)
+        folga=lambda d: .015+.034*np.clip(d@un(np.array([0,.10,-1.])),0,1)**2.2+.012*np.clip(d@np.array([0,1.,0]),0,1)**3+.045*np.clip(d@un(np.array([0,-.75,-.66])),0,1)**3
+        al=np.minimum(a,2*np.pi-a); sg=np.where(a<np.pi,1,-1.)*np.sign(np.sin(a[nu//4])*B[nu//4,0]); f=al/np.pi; Z=np.zeros_like(al)
+        # abertura: queixo → maçã do rosto → têmpora → testa
+        zf=np.interp(f,[0,.2,.5,.75,1],[.75,.62,.46,.62,.80]); dR=un(np.stack([sg*np.sin(al),-np.cos(al),zf],1)); R=C+dR*(casco(dR)+.017)[:,None]; frente=(B[0]+B[-1])/2+[0,.005,.002]; k=ss(.30,.02,f)[:,None]; R=R*(1-k)+(frente+np.stack([sg*.0,Z,Z],1))*k
+        dB=un(B-C); rB=np.linalg.norm(B-C,axis=1); dm=un(np.stack([sg*np.sin(al),(1-np.cos(al))/2*.72-(1+np.cos(al))/2*.62,-(1-np.cos(al))/2*.70+(1+np.cos(al))/2*.70],1)); n=nv-3; t=np.linspace(0,1,n); P=np.zeros((n,nu,3)); rR=np.linalg.norm(R-C,axis=1)
+        for i,x in enumerate(t):
+            p=(1-x)*(1-2*x)*dB+4*x*(1-x)*dm+x*(2*x-1)*dR; d=un(p); h=casco(d)+folga(d); u=ss(.0,1,x/(.42-.16*ss(.45,1,f))); r=rB*(1-u)+h*u; z=ss(.72,1,x); r=r*(1-z)+(rR if x==1 else h*(1-z)+rR*z)*z; P[i]=C+d*r[:,None]; kf=ss(.30,.10,f)[:,None]; P[i]=P[i]*(1-kf)+(B*(1-x)+R*x+np.stack([np.sin(a),0*a,np.cos(a)],1)*.010*np.sin(np.pi*x))*kf # à frente vai direito da gola à orla
+        P[0]=B; P[-1]=R; P=P.reshape(-1,3); q=grelha(nu,n); q=orienta(P,q,P-C); v=np.repeat(t,nu); fu=np.tile(f,n); N0=n*nu; E=vizinhos(q,N0); borda=(v<.01)|(v>.99); m=1-borda.astype(float)
+        def solta(P):
+            d=un(P-C); r=np.linalg.norm(P-C,axis=1); h=casco(d)+.013; alto=ss(C[1]-.13,C[1]-.07,P[:,1]); return C+d*np.maximum(r,h*alto)[:,None]
+        for _ in range(18): P=solta(alisa(P,E,1,.5,m))
+        # assenta com o próprio peso sobre a cabeça e os ombros, com pano a mais para fazer pregas
+        k=np.arange(3600)+.5; e=np.arccos(1-2*k/3600); g=np.pi*(1+5**.5)*k; D=np.stack([np.cos(g)*np.sin(e),np.cos(e),np.sin(g)*np.sin(e)],1); K=C+D*casco(D)[:,None]; o=K[:,1]>C[1]-.10; BP=np.concatenate([s.P2,s.C0,K[o]]); BN=np.concatenate([normais(s.P2,tris(s.q2)),normais(s.C0,tris(s.q2)),D[o]])
+        M=np.where(v<.04,0,1.)*np.where(v>.99,.22,1.)*np.where(fu<.03,.2,1); S=np.ones((N0,2))*[1.035,1.045]; A=np.tile([0.,1,0],(N0,1)); P=assenta(P,P.copy(),M*.6,np.full(N0,.010),q,BP,BN,S,A,46,s.exe,3.); P=solta(alisa(P,E,3,.4,np.where(v<.04,0,1.)))
+        def longe(P,e): # não toca no pescoço
+            for _ in range(3): j,_d=nn(P,s.corpo[0]); n_=s.corpo[1][j]; d=((P-s.corpo[0][j])*n_).sum(1); P=P+n_*np.maximum(e-d,0)[:,None]
+            return P
+        G=longe(P,.011).reshape(n,nu,3); G[:,0,0]=G[:,-1,0]=0; G[:,0]=G[:,-1]=(G[:,0]+G[:,-1])/2; aro=G[-1].copy()
+        for _ in range(3):
+            for _ in range(6): aro[1:-1]=(aro[:-2]+2*aro[1:-1]+aro[2:])/4
+            aro=longe(aro,.015)
+        aro[0]=aro[-1]=(aro[0]+aro[-1])/2*[0,1,1]; G[-1]=aro; G[-2]=(G[-2]+(G[-3]+aro)/2)/2; tg=un(aro-G[-3]); ou=un(aro-C); ou=un(ou-tg*(ou*tg).sum(1)[:,None]); gd=(.12+.88*ss(.10,.34,f))[:,None]; G=np.concatenate([G,[aro+(tg*.0035-ou*.0035)*gd,aro+(tg*.0005-ou*.0095)*gd,longe(aro-(tg*.026+ou*.0085)*gd,.004)]]); P=G.reshape(-1,3); q=grelha(nu,nv); q=orienta(P[:N0],q[(q<N0).all(1)],P[:N0]-C)
+        q=np.concatenate([q,grelha(nu,nv)[(n-1)*(nu-1):][:,::(1 if (q[0]==grelha(nu,n)[0]).all() else -1)]]); s.hu=(nu,nv)
+        ds=np.linalg.norm(np.diff(G[:n],axis=0),axis=2); dr=np.concatenate([np.cumsum(ds[::-1],0)[::-1],np.zeros((4,nu))]); vv=np.clip(1-dr/.30,0,1).ravel(); uv=np.stack([np.tile(np.linspace(0,1,nu),nv),vv],1)
+        i,_=nn(P,s.P); w=s.w[i].copy(); yb=np.tile(B[:,1],nv); H_=ss(yb+.004,s.J['Head'][1]+.045,P[:,1]); Nk=ss(yb-.002,yb+.05,P[:,1])*.6*(1-H_); w*=(1-H_-Nk)[:,None]; w[:,s.I['Head']]+=H_; w[:,s.I['Neck']]+=Nk
+        tr=np.clip(un(P-C)@un(np.array([0,.05,-1.])),0,1); cz=.55*ss(.50,.95,tr)*ss(C[1]+.06,C[1]-.02,P[:,1])*H_; cz[(n-1)*nu:]=0; vv_=np.repeat(np.concatenate([t,[1,1,1]]),nu); s.capB=(C+[0,.03,.0],C+un(np.array([0,.05,-1.]))*(casco(un(np.array([[0,.05,-1.]])))[0]+.05)); kc=1+int(np.argmin(abs(abs(aro[1:nu//4,0])-.037))); s.cordB=[P[(n-4)*nu+k_]+[0,0,.004] for k_ in (kc,nu-1-kc)]
+        s.dentro=np.repeat(np.arange(nv)>=n+1,nu); return P,q,uv,w,cz,np.clip(ss(.0,.25,vv_),0,1)
     def bolso(s,nu=19,nv=11):
         y0,y1=s.hem+.050,s.hem+.205; u=np.linspace(-1,1,nu); v=np.linspace(0,1,nv); U,V=np.meshgrid(u,v); hw=.148-.050*ss(.30,1,V); X=U*hw; Y=y0+(y1-y0)*V; z=raio_frente(s.P2,tris(s.q2),X.ravel(),Y.ravel()); ok=~np.isnan(z); z[~ok]=np.interp(np.where(~ok)[0],np.where(ok)[0],z[ok]); P=np.stack([X.ravel(),Y.ravel(),z],1); q=grelha(nu,nv); E=vizinhos(q,len(P)); P=alisa(P,E,3,.5); i,_=nn(P,s.P); n=s.N[i]; e=np.abs(U).ravel(); vv=V.ravel(); b=.0045+.010*ss(1,.80,e)*ss(1.0,.75,vv)*ss(0,.2,vv)+.007*ss(.86,1,e)*ss(.35,.7,vv)*ss(1,.9,vv); P=P+n*b[:,None]; q=orienta(P,q,np.array([[0,0,1.]])); return P,q,np.stack([(U.ravel()+1)/2,vv],1),s.w[i]
     def cordoes(s,comp=.235):

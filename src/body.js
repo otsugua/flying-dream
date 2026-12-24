@@ -78,7 +78,7 @@ void main(){
  // vista de dentro: a câmara só desenha a partir de 12 cm e a manga passa mais perto do que isso. Abaixo de 16 cm a profundidade é comprimida, para o corpo nunca ser cortado
  if(uFP.x>.5&&gl_Position.w<.16) gl_Position.z=-.4483*gl_Position.w-.00828; }`;
 const FS = /* glsl */`${COMMON}
-in vec3 vP, vN, vL, vT; in vec2 vU; in float vX, vH, vD; uniform vec3 uFP; uniform float uHeroi, uPe; uniform vec3 uHairC, uWinA, uCityGlow; uniform vec4 uWin; uniform float uPreto;
+in vec3 vP, vN, vL, vT; in vec2 vU; in float vX, vH, vD; uniform vec3 uFP; uniform float uHeroi, uPe, uRabo; uniform vec3 uHairC, uWinA, uCityGlow; uniform vec4 uWin; uniform float uPreto;
 #define PRETO (uPreto>.5)
  flat in int vK; uniform sampler2D uMap, uNrm; uniform vec3 uCoat, uRim, uFill; out vec4 o; uniform float uRimK;
 vec3 bump(vec3 N, vec3 m, float k){ vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 ux=dFdx(vU), uy=dFdy(vU); vec3 a=cross(dy,N), b=cross(N,dx), t=a*ux.x+b*uy.x, s=a*ux.y+b*uy.y; float q=inversesqrt(max(max(dot(t,t),dot(s,s)),1e-12)); return normalize(mat3(t*q,s*q,N)*vec3(m.xy*k,m.z)); }
@@ -114,7 +114,7 @@ void main(){
 #else
     if(a<.62) discard;
 #endif
-    if(dot(N,V)<0.) N=-N; lum=t.r; float g=n2(vL.xz*vec2(70.,55.)+vL.y*31.); alb=uHairC*mix(.35,1.55,lum)*(.82+.36*g); N=normalize(N+normalize(vT)*(lum-.5)*.9); wrap=.45; rough=1.; rim=.42; ao=mix(.42,1.,lum)*mix(.62,1.,smoothstep(1.50,1.68,vL.y))*mix(.75,1.,vX); }
+    if(dot(N,V)<0.) N=-N; lum=t.r; float g=n2(vL.xz*vec2(70.,55.)+vL.y*31.); alb=uHairC*mix(.35,1.55,lum)*(.82+.36*g); N=normalize(N+normalize(vT)*(lum-.5)*.9); wrap=.45; rough=1.; rim=.42; float rb=uRabo*smoothstep(-.055,-.085,vL.z)*smoothstep(1.70,1.60,vL.y); alb*=1.+.85*rb; ao=mix(.42,1.,lum)*mix(.62,1.,max(rb,smoothstep(1.50,1.68,vL.y)))*mix(.75,1.,max(rb,vX)); }
 #elif KIND==4
   { alb=pow(texture(uMap,vU).rgb,vec3(2.2)); rough=.1; }
 #elif KIND==6
@@ -149,7 +149,11 @@ void main(){
 #endif
   if(couro>.5){ float g=n2(vU*vec2(260.,210.)), v2=n2(vU*vec2(31.,17.)+7.); vec3 q=vec3(n2(vP.yz*9.+vU*20.),n2(vP.zx*9.+vU*23.+3.),n2(vP.xy*9.+vU*19.+9.))-.5; N=normalize(N+q*.05+(g-.5)*.05*V.yzx+(v2-.5)*.06*V.zxy); }
   vec3 c=lit(alb,N,vP,ao,wrap); float vis=mix(smoothstep(10.,190.,vP.y),1.,.35);
-  float fr=pow(1.-max(dot(N,V),0.),3.2); vec3 rimC=uRim; if(PRETO&&KIND!=0){ fr*=.34; rimC=mix(vec3(dot(uRim,vec3(.3,.55,.15))),uRim,.35); } vec3 L=normalize(uSunDir); float tr=pow(max(dot(-V,L),0.),2.);
+  float fr=pow(1.-max(dot(N,V),0.),3.2); vec3 rimC=uRim;
+#if KIND==8 || KIND==9
+  fr*=.68*smoothstep(-.34,.14,dot(N,V)); // numa dobra, um ponto virado de costas não é contorno
+#endif
+  if(PRETO&&KIND!=0){ fr*=.34; rimC=mix(vec3(dot(uRim,vec3(.3,.55,.15))),uRim,.35); } vec3 L=normalize(uSunDir); float tr=pow(max(dot(-V,L),0.),2.);
   c+=rimC*fr*(.10+.55*tr*vis+.28*max(N.y,0.)+.30*max(dot(N,L)*.5+.5,0.)*vis)*rim*ao;
 #if KIND==5 || KIND==12
   c+=alb*uSunCol*vis*max(dot(-N,L),0.)*(PRETO?.10:back?.42:.10)*ao; // o sol atravessa um pouco o tecido
@@ -181,13 +185,13 @@ export async function makeBody() {
   const bruto = parse(bin), D = [corpo(bruto, 0), corpo(bruto, 1)], R = D.map((d) => new Rig(d)), get = bruto.get, group = new T.Group(), M = bruto.meshes, ix = R[0].ix; const L = new T.TextureLoader(), tex = async (u) => { const t = await L.loadAsync(u); t.anisotropy = 4; t.colorSpace = T.NoColorSpace; return t; };
   const [o, on, sh, sk, h, e, bw, ls, skM, hM, bwM, hn, gg, he, hen] = await Promise.all([tOutfit, tOutN, tShoes, tSkin, tHair, tEyes, tBrows, tLash, tSkinM, tHairM, tBrowsM, tHoodN, tGanga, tHeroi, tHeroiN].map(tex)); const white = new T.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); white.needsUpdate = true;
   const esc = [1, D[1].ring.y / D[0].ring.y], pes = R.map((g, i) => (g.head[ix.LeftFoot].x + g.head[ix.LeftToeBase].x) / 2 / esc[i]), olhos = D.map((d) => d.eye.map((v) => new T.Vector3(...v)));
-  const face = { uHairW: { value: new T.Vector4() }, uVn: { value: new T.Vector4() }, uBlink: { value: 0 }, uGaze: { value: new T.Vector4() }, uEye: { value: olhos[0] }, uHairC: { value: new T.Vector3(.050, .034, .024) }, uPreto: { value: 0 }, uHeroi: { value: 0 }, uFP: { value: new T.Vector3(0, ix.Head, ix.Neck) }, uEsc: { value: 1 }, uMus: { value: .55 }, uPe: { value: pes[0] } }, B = { value: R[0].dq };
+  const face = { uHairW: { value: new T.Vector4() }, uVn: { value: new T.Vector4() }, uBlink: { value: 0 }, uGaze: { value: new T.Vector4() }, uEye: { value: olhos[0] }, uHairC: { value: new T.Vector3(.050, .034, .024) }, uPreto: { value: 0 }, uHeroi: { value: 0 }, uFP: { value: new T.Vector3(0, ix.Head, ix.Neck) }, uEsc: { value: 1 }, uMus: { value: .55 }, uPe: { value: pes[0] }, uRabo: { value: 0 } }, B = { value: R[0].dq };
   const mk = (kind, map, nrm, def, side) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: { KIND: kind, OSSOS: R[0].n * 3, MUSC: bruto.mus.toFixed(4), ...def }, uniforms: { ...U, ...face, uB: B, uMap: { value: map }, uNrm: { value: nrm || white } }, side: side ?? T.FrontSide, ...(def.PONTAS ? { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } : { blending: T.NoBlending }) });
   const SFS = 'precision highp float; out vec4 o; void main(){ o=vec4(1.); }', meshes = [], S = { SKIN: 1, PACK: 1 }, DS = T.DoubleSide;
   /** g: geometria de cada corpo; fatos: em que roupas aparece; mapas: textura de cada corpo */
   const add = (g, m, { late, fatos, mapas, cab } = {}) => { const x = new T.Mesh(g[0], m); x.frustumCulled = false; x.renderOrder = late ? -4 : -5; Object.assign(x.userData, { g, fatos, mapas, cab, main: m }); x.userData.sh = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: SFS, defines: m.defines, uniforms: m.uniforms, side: DS, depthTest: false, depthWrite: false }); group.add(x); meshes.push(x); return x; };
   const guard = new Map(), at = (d, n, norm = false) => { const k = d[0] + '/' + n; if (!guard.has(k)) guard.set(k, new T.BufferAttribute(get(d), n, norm)); return guard.get(k); };
-  const geo = (d, troca) => [0, 1].map((s) => { const E = d.s[s] || d.s[1 - s], g = new T.BufferGeometry(), X = troca?.[s]; g.setAttribute('position', X ? X.pos : at(E.pos, 4, true)); g.setAttribute('normal', at(E.nrm, 4, true)); g.setAttribute('uv', at(d.uv, 2, true)); g.setAttribute('aSI', X ? X.si : at(d.si, 4)); g.setAttribute('aSW', X ? X.sw : at(d.sw, 4, true)); if (d.x) g.setAttribute('aX', at(d.x, 1, true)); if (E.morph) g.setAttribute('aMorph', at(E.morph, 3, true)); if (d.part) g.setAttribute('aPart', at(d.part, 1)); g.setIndex(at(d.idx, 1)); return g; });
+  const geo = (d, troca) => [0, 1].map((s) => { const E = d.s[s] || d.s[1 - s], g = new T.BufferGeometry(), X = troca?.[s]; g.setAttribute('position', X ? X.pos : at(E.pos, 4, true)); g.setAttribute('normal', at(E.nrm, 4, true)); g.setAttribute('uv', at(d.uv, 2, true)); g.setAttribute('aSI', X ? X.si : at(d.si, 4)); g.setAttribute('aSW', X ? X.sw : at(d.sw, 4, true)); if (d.x) g.setAttribute('aX', at(E.x || d.x, 1, true)); g.userData.corte = d.corte; if (E.morph) g.setAttribute('aMorph', at(E.morph, 3, true)); if (d.part) g.setAttribute('aPart', at(d.part, 1)); g.setIndex(at(d.idx, 1)); return g; });
   const junta = (g, p) => { const n = g.attributes.position.count; g.setAttribute('aPart', new T.BufferAttribute(new Uint8Array(n).fill(p), 1)); return g; };
   // casaco comprido: os remates das mangas e o cinto calculam-se sobre a malha de cada corpo
   const casaco = D.map((d, s) => { const O = M.outfit, a = get(O.s[s].pos), n = a.length / 4, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = a[i * 4] / 32767; P[i * 3 + 1] = a[i * 4 + 1] / 32767 + .9; P[i * 3 + 2] = a[i * 4 + 2] / 32767; } const c = { P, UV: Float32Array.from(get(O.uv), (v) => v / 65535), SI: get(O.si).slice(), SW: get(O.sw).slice(), pt: get(O.part) }; c.punho = punhos(R[s], c); const q = new Int16Array(a); for (let i = 0; i < n; i++) { q[i * 4] = P[i * 3] * 32767; q[i * 4 + 1] = (P[i * 3 + 1] - .9) * 32767; q[i * 4 + 2] = P[i * 3 + 2] * 32767; } c.troca = { pos: new T.BufferAttribute(q, 4, true), si: new T.BufferAttribute(c.SI, 4), sw: new T.BufferAttribute(c.SW, 4, true) }; return c; });
@@ -214,11 +218,11 @@ export async function makeBody() {
   const abas = D.map((d, s) => [new Coat(R[s], d), new Coat(R[s], d, .74, .70, 5, .08), new Capa(R[s], d)]); [[1, 5], [2, 5], [3, 12]].forEach(([f, k], i) => add(abas.map((a) => a[i].geo), mk(k, white, 0, {}, DS), { fatos: [f] }));
   // cabelo, pestanas e sobrancelhas
   const cb = [geo(M.cabeloh)[0], geo(M.cabelom)[1]], sb = [geo(M.browsh)[0], geo(M.browsm)[1]], fio = { ...S, FIO: 1 }; add(cb, mk(3, h, 0, { ...fio, EXTRA: 1 }, DS), { mapas: [h, hM], cab: 1 }); add(cb, mk(3, h, 0, { ...fio, EXTRA: 1, PONTAS: 1 }, DS), { late: 1, mapas: [h, hM], cab: 1 }); add(geo(M.lashes), mk(3, ls, 0, { ...fio, MORPH: MO, LASH: 1, PONTAS: 1 }, DS), { late: 1, cab: 1 }); add(sb, mk(3, bw, 0, { ...fio, LASH: 1, PONTAS: 1 }, DS), { late: 1, mapas: [bw, bwM], cab: 1 });
-  const soltos = D.map((d, s) => new Soltos(R[s], d)), est = { s: 0, f: 0 }, COR = [[[.050, .034, .024], [.026, .020, .017]], [[.088, .036, .017], [.030, .018, .014]]];
+  const soltos = D.map((d, s) => new Soltos(R[s], d)), est = { s: 0, f: 0 }, COR = [[[.050, .034, .024], [.026, .020, .017]], [[.078, .042, .022], [.034, .022, .016]]];
   /** fato: 0 hoodie e ganga, 1 sobretudo amarelo, 2 sobretudo preto, 3 herói; sexo: 0 homem, 1 mulher. Devolve o esqueleto e os tecidos a simular */
   const vestir = (f = est.f, s = est.s) => {
-    est.f = f; est.s = s; B.value = R[s].dq; face.uEye.value = olhos[s]; face.uEsc.value = esc[s]; face.uPe.value = pes[s]; face.uPreto.value = f === 2 ? 1 : 0; face.uHeroi.value = f === 3 ? 1 : 0; face.uHairC.value.set(...COR[s][f === 2 ? 1 : 0]); face.uMus.value = [.18, .15, .15, s ? .55 : .85][f];
-    for (const m of meshes) { const u = m.userData; m.geometry = u.g[s]; m.visible = !u.fatos || u.fatos.includes(f); if (u.mapas) u.main.uniforms.uMap.value = u.mapas[s]; } const c = f ? abas[s][f - 1] : null; if (c) c.first = true; soltos[s].first = true; return { rig: R[s], coat: c, soltos: soltos[s] }; };
+    est.f = f; est.s = s; B.value = R[s].dq; face.uEye.value = olhos[s]; face.uEsc.value = esc[s]; face.uPe.value = pes[s]; face.uRabo.value = s; face.uPreto.value = f === 2 ? 1 : 0; face.uHeroi.value = f === 3 ? 1 : 0; face.uHairC.value.set(...COR[s][f === 2 ? 1 : 0]); face.uMus.value = [.18, .15, .15, s ? .55 : .85][f];
+    for (const m of meshes) { const u = m.userData; m.geometry = u.g[s]; { const c = m.geometry.userData.corte; if (c) m.geometry.setDrawRange(0, f ? Infinity : c); } m.visible = !u.fatos || u.fatos.includes(f); if (u.mapas) u.main.uniforms.uMap.value = u.mapas[s]; } const c = f ? abas[s][f - 1] : null; if (c) c.first = true; soltos[s].first = true; return { rig: R[s], coat: c, soltos: soltos[s] }; };
   const v0 = vestir(0, 0);
   /** vista de dentro: a cabeça, o capuz e o cabelo só existem para a sombra */
   const cab = meshes.filter((m) => m.userData.cab), dentro = (v, f) => { if (!v) return f(); const q = cab.map((m) => m.visible); for (const m of cab) m.visible = false; face.uFP.value.x = 1; f(); face.uFP.value.x = 0; cab.forEach((m, i) => { m.visible = q[i]; }); };

@@ -62,7 +62,7 @@ A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até a
 
 **Personagens e roupa:** em Pausa, Jogo, escolhe-se homem ou mulher e uma de quatro roupas: hoodie com capuz e calças de ganga (a de origem), sobretudo amarelo, sobretudo preto com óculos escuros e o Rasante, um super-herói próprio deste jogo, de grafite, marfim e verde-azulado, com capa. São desenhos originais: não copiam figurinos de filmes nem personagens conhecidas. A escolha fica guardada.
 
-**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. Os músculos contraem com o esforço, e o capuz, os cordões, a trança, os casacos e a capa reagem ao vento.
+**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. Os músculos contraem com o esforço, e o capuz, os cordões, o rabo de cavalo, os casacos e a capa reagem ao vento.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
@@ -134,13 +134,13 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
 - `src/cityview.js`: o que se desenha a cada distância (`CORTE`, `HALO`, `PROP`: quanto mais altos, mais cedo desaparecem as peças pequenas)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
-- `src/cloth.js`: o tecido do sobretudo (`Coat`) e da capa (`Capa`); `src/soltos.js`: capuz, cordões e trança
+- `src/cloth.js`: o tecido do sobretudo (`Coat`) e da capa (`Capa`); `src/soltos.js`: capuz, cordões e rabo de cavalo
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`
 - `tools/build_character.py`: gera `assets/char.bin` e as texturas da roupa a partir das fontes abaixo (só é preciso para mudar as personagens); `tools/roupas.py` corta e assenta o hoodie, o canelado, o fato e a capa, com o tecido simulado por `tools/pano.cpp`; `tools/heroi.py` pinta o fato do Rasante
 
 ## Créditos
 
-- Corpo e roupa: MakeHuman, CC0. Cabelo: culturalibre, pacote comunitário hair01 do MakeHuman, CC0; a trança é do MakeHuman, CC0.
+- Corpo e roupa: MakeHuman, CC0. Cabelo: culturalibre, pacote comunitário hair01 do MakeHuman, CC0; o rabo de cavalo é do MakeHuman, CC0.
 - Estar parado, andar e correr: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Letra: Josefin Sans, SIL Open Font License.
 - Motor gráfico: three.js, licença MIT.
