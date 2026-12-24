@@ -16,8 +16,8 @@ export const GA = { hx: 38, hz: 24, y: .5, p: 4.6, n: 6, e: .45, poco: [8, 7], r
 export const LAJES = [[-38, 38, -24, -7], [-38, -8, -7, 7], [8, 38, -7, 7], [-38, 38, 7, 13], [-38, -12, 13, 19], [12, 38, 13, 19], [-38, 38, 19, 24]];
 
 /** o edifício coberto mais perto da câmara e se um ponto está debaixo do telhado dele: lá dentro não chove (a mesma conta está em tempo.js, no desenho das gotas) */
-export const teto = { x: 0, z: 0, t: 0 };
-export const coberto = (x, y, z) => { const a = Math.abs(x - teto.x), b = Math.abs(z - teto.z); return teto.t === 2 ? a < 23 && b < 33 && !(a < 5 && b < 6) && y < arco(a) : teto.t === 3 ? a < 38 && b < 24 && !(a < 8 && b < 7) && y < 28 : false; };
+export const teto = { x: 0, z: 0, t: 0, s: 1 }; // 2 estufa, 3 parque, 4 catedral (s = lado para onde está virada)
+export const coberto = (x, y, z) => { if (teto.t === 4) { const u = (x - teto.x) * teto.s, v = Math.abs(z - teto.z), c = Math.abs(u + 6); return (v < 7.6 && u > -37 && u < 43 && y < 28.5) || (v < 14.6 && u > -30 && u < 34 && y < 12.8) || (c < 7.6 && v < 27 && y < 28.5) || (c < 8 && v < 8 && y < 51); } const a = Math.abs(x - teto.x), b = Math.abs(z - teto.z); return teto.t === 2 ? a < 23 && b < 33 && !(a < 5 && b < 6) && y < arco(a) : teto.t === 3 ? a < 38 && b < 24 && !(a < 8 && b < 7) && y < 28 : false; };
 
 export function fazOco(t, { add, S, solids, trees, lights, cx, cz, W, D, modo, ix, iz }) {
   const R = rng((hash2(ix, iz, 947) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R(), sol = (x, z, hw, hd, y0, y1, o = {}) => { const s = { x: cx + x, z: cz + z, y0, y1, hw, hd, r: 0, t: 1, p: 0, c: 1, s: 0, R: Math.hypot(hw, hd), ...o }; solids.push(s); return s; }, arv = (x, y, z, s) => trees.push(cx + x, y, cz + z, s, R() * 6.28), o = { t, x: cx, z: cz, s: hash2(ix, iz, 331), car: [] };

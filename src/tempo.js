@@ -15,7 +15,7 @@ export const TEMPOS = [
   { id: 'neve', nome: 'Neve', p: { n: .90, e: .06, c: 0, s: 1, f: .22, t: 0, v: .4 }, d: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2' },
 ];
 const QUEDA = (neve) => /* glsl */`${COMMON}
-uniform vec4 uTeto; bool seco(vec3 w){ vec2 q=abs(w.xz-uTeto.xy); return uTeto.z<1.5?false:uTeto.z<2.5?q.x<23.&&q.y<33.&&!(q.x<5.&&q.y<6.)&&w.y<-5.35+sqrt(720.92-q.x*q.x):q.x<38.&&q.y<24.&&!(q.x<8.&&q.y<7.)&&w.y<28.; }
+uniform vec4 uTeto; bool seco(vec3 w){ vec2 q=abs(w.xz-uTeto.xy); if(uTeto.z>3.5){ vec2 a=(w.xz-uTeto.xy)*uTeto.w; float v=abs(a.y), u=a.x, c=abs(u+6.); return (v<7.6&&u>-37.&&u<43.&&w.y<28.5)||(v<14.6&&u>-30.&&u<34.&&w.y<12.8)||(c<7.6&&v<27.&&w.y<28.5)||(c<8.&&v<8.&&w.y<51.); } return uTeto.z<1.5?false:uTeto.z<2.5?q.x<23.&&q.y<33.&&!(q.x<5.&&q.y<6.)&&w.y<-5.35+sqrt(720.92-q.x*q.x):q.x<38.&&q.y<24.&&!(q.x<8.&&q.y<7.)&&w.y<28.; }
 uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uOff, uRel, uB, uRight, uUp; uniform float uPx, uF; in vec2 aQ; in vec4 iS; out vec2 vQ; out float vA, vDist; out vec3 vC;
 void main(){ vec3 p=mod(iS.xyz*uB-uOff,uB)-uB*.5; ${neve ? 'p.xz+=vec2(sin(uTime*(.7+iS.w)+iS.x*40.),cos(uTime*(.6+iS.w*.8)+iS.z*40.))*.28;' : ''} vec3 w=uCam+p; float d=length(p); vec3 v=p/max(d,.01); float sp=length(uRel); vec3 dr=uRel/max(sp,.01), s=normalize(cross(dr,v)+1e-4);
  ${neve ? 'float r=max(.010+.016*iS.w,d*uPx*1.1), L=max(r,sp*.007); w+=(sp>5.?dr*aQ.y*L+s*aQ.x*r:(uRight*aQ.x+uUp*aQ.y)*r); vA=min(1.,(.010+.016*iS.w)/r*1.5)*mix(1.,.55,clamp((L-r)/.2,0.,1.));' : 'float r=max(.0045,d*uPx*.75), L=(.20+.26*iS.w)*(.6+sp*.035); w+=dr*aQ.y*L+s*aQ.x*r; vA=pow(.0045/r,.6)*(.45+.55*iS.w);'}

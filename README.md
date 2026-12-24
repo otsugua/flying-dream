@@ -27,6 +27,7 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 | Descer, aterrar | Descer | B / ○ | C |
 | Acelerar | Acelerar, ou stick até ao limite | RT / R2, conforme a pressão | Shift |
 | Travar | | LT / L2, conforme a pressão | |
+| Curva fechada (só em Perícia) | botão Curva | LT / L2 a meio da curva | X |
 | Sentar, deixar-se cair | botão que aparece junto à beira ou no ar | X / □ | F |
 | Pirueta | | LB, RB | Q, E |
 | Ambiente | botão redondo | Y / △ | M |
@@ -34,6 +35,8 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 | Primeira ou terceira pessoa | botão do olho | R3 | V |
 | Pausa | botão pausa | Start | P |
 | Esconder botões | | View | H |
+
+**Voo livre ou Perícia:** na Pausa escolhes como voas. O Livre é o de sempre. Em Perícia a velocidade ganha-se: mergulhar dá balanço, subir e curvar apertado gastam-no, passar rente às paredes, à rua ou ao rio empurra-te, e tocar custa quase tudo. Um toque de travão a meio de uma curva roda-te depressa; se o largares quando já olhas para a saída, sais mais rápido. Não há pontos: sentes no vento, no rasto, na câmara e no som.
 
 **Fachadas:** voa contra uma parede sem acelerar e corres por ela. Parado, ficas agarrado; Subir salta, Descer larga.
 
@@ -50,6 +53,10 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 **Céu:** já não há teto a 1600 metros. Acima das nuvens o ar fica rarefeito e silencioso, voas muito mais depressa e, lá no alto (o limite é 24 km), aparecem as estrelas e a curva do planeta. Ao passares a velocidade do som ouve-se o estrondo e forma-se um cone de vapor. Na descida o ar mais denso trava-te, e chegas à rua à velocidade normal.
 
 **Edifícios para atravessar:** há três tipos, espalhados pelas duas cidades. A torre oca tem portais em baixo, portões altos, varandas, duas passagens e o topo aberto; a estufa tem as pontas, os lados e uma abertura no telhado; o parque de estacionamento tem seis pisos, rampas e um poço ao meio. Os três primeiros ficam perto do terraço inicial: a estufa e a torre em frente, à esquerda, e o parque à direita. Na estufa e no parque não chove nem neva.
+
+**Cidade antiga:** nos ambientes Dourado, Noite azul e Névoa verde há bairros de casas com mansardas, pátios e chaminés, e, entre eles, catedral, igreja barroca, teatro, palácio, câmara com torre do relógio e igrejas de bairro. Na catedral voas pelo portal, pela nave e sais pela torre. São desenhos próprios, sem copiar edifícios reais.
+
+**Edifícios da Elétrica:** oito tipos singulares: argola, torre em hélice, árvore de jardins suspensos, colmeia de cápsulas, zigurate com túnel e poço, torre de telhados, esfera entre agulhas e reator aberto. Quase todos se atravessam a voar.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
@@ -86,6 +93,8 @@ Regras para mexer no motor:
 
 ## Onde mexer
 
+- `src/pericia.js`: as três técnicas do modo Perícia e os seus números; `src/rasto.js` desenha o rasto
+- `src/antigo.js` e `src/futuros.js`: onde estão os edifícios singulares de cada cidade, as peças simples e os sólidos; a geometria está em `antigogeo.js` e `futurogeo.js`, com as mesmas medidas, e os materiais em `antigoview.js` e `futuroview.js`. Cada edifício tem três versões, conforme a distância (`Leve` e `Minimo`, em `ruageo.js`). `antigos` e `futuros`, em `tools/desempenho/`, confirmam que o que se vê bate certo com o que se toca
 - `src/tempo.js`: meteorologia (`TEMPOS`: nuvens, escuridão, chuva, neve, nevoeiro, trovoada e vento de cada tempo)
 - `src/texturas.js`: os 13 materiais (betão, tijolo, pedra, metal, asfalto, rocha...), gerados ao arrancar
 - `src/mobilia.js`: o que há em cada rua e onde (carros, semáforos, bancos, toldos, letreiros, vapor); `src/ruageo.js`: as formas; `src/rua.js`: materiais, luzes, letras e reações
