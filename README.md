@@ -4,7 +4,9 @@ Sandbox de voo num sonho: uma pessoa normal, de sobretudo, a voar entre arranha-
 Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (teclado e rato, comando).
 
     npm install
-    npm run build      # gera docs/index.html, um único ficheiro que funciona sozinho
+    npm run build      # gera docs/index.html, um único ficheiro; só os sons ficam à parte, em docs/som
+
+Aberto como ficheiro, o jogo funciona mas não tem som, porque o browser não deixa ler os sons do disco. Para o ouvir no computador: `python3 -m http.server --directory docs`.
 
 ## Pôr online
 
@@ -15,7 +17,7 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 ## Os dois lugares
 
-A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A cidade não tem fim para norte, sul e oeste; a leste acaba num cais, com um lago, e do outro lado começa um vale com floresta e montanhas que também não acabam. Chega-se lá a voar ou em Pausa, Lugar.
+A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A cidade não tem fim para norte, sul e oeste; a leste acaba num cais, com um lago, e do outro lado começa um vale com floresta e montanhas que também não acabam. Chega-se lá a voar ou em Pausa, Mundo, Viajar.
 
 ## Controlos
 
@@ -33,7 +35,7 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 | Ambiente | botão redondo | Y / △ | M |
 | Tempo | botão ao lado do ambiente | cruz, para cima | T |
 | Primeira ou terceira pessoa | botão do olho | R3 | V |
-| Pausa | botão pausa | Start | P |
+| Pausa | botão pausa | Start | P ou Esc |
 | Esconder botões | | View | H |
 
 **Voo livre ou Perícia:** na Pausa escolhes como voas. O Livre é o de sempre. Em Perícia a velocidade ganha-se: mergulhar dá balanço, subir e curvar apertado gastam-no, passar rente às paredes, à rua ou ao rio empurra-te, e tocar custa quase tudo. Um toque de travão a meio de uma curva roda-te depressa; se o largares quando já olhas para a saída, sais mais rápido. Não há pontos: sentes no vento, no rasto, na câmara e no som.
@@ -62,7 +64,11 @@ A cidade e a serra são o mesmo mundo, sem ecrãs de carregamento entre eles. A 
 
 **Meteorologia:** limpo, nublado, nevoeiro, chuva, tempestade e neve, em qualquer ambiente. Em "Vai mudando" (o que vem de origem) o tempo muda sozinho. A chuva molha as ruas e as fachadas; a neve acumula-se, guarda pegadas e derrete. Com "Reduzir movimento" ligado no iPad, os clarões são mais fracos.
 
-Na Pausa há também a roupa, a qualidade da imagem e um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
+**Pausa:** as opções estão em cinco separadores (Mundo, Jogo, Controlos, Imagem e Som), uma por linha, com o jogo à vista ao lado para se ver o que muda. Tudo se faz com o comando: LB e RB trocam de separador, cima e baixo escolhem a linha, esquerda e direita mudam o valor, A confirma e B volta ao jogo. No teclado são as setas, Q e E, Enter e Esc. Em Controlos aparece o mapa de botões do aparelho que estás a usar.
+
+**Som:** a música acompanha o voo: quase nada quando estás parado, inteira quando aceleras. Na cidade normal e na serra é orquestral, com uma harmonia para cada ambiente; na Elétrica é techno a 130 batidas por minuto. O vento muda com a velocidade e a altura, os passos com o chão, e o que está na cidade ouve-se do lado certo. Os volumes da música, dos efeitos e do ambiente acertam-se em separado.
+
+Em Imagem há um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
 **Fluidez:** a cidade é desenhada com menos pontos do que o ecrã tem, e cada imagem junta-se às anteriores até ter a resolução toda. Em Auto, o jogo escolhe quantos pontos desenha; só corta no detalhe ao longe em último caso. "Testar desempenho", na Pausa, demora cerca de um minuto e dá um texto para copiar: quanto custa cada parte e a quantos fps se voa em cada nível.
 
@@ -88,10 +94,22 @@ Regras para mexer no motor:
 
 10. Na serra manda a mesma ideia: uma ordem de desenho por tipo de árvore e nada do que está atrás de uma crista. `Serra.horizonte` guarda, em cada direção, até onde o relevo sobe, sempre por defeito: ao mexer no relevo ou na altura das árvores, comparar com e sem ele (`serra.atras = () => false`).
 11. Os efeitos de imagem ligam-se em `Pipeline.efeitos`, cada um de 0 a 1. `LEVES` está sempre ligado: o halo, as riscas, os raios e a claridade à volta de cada ponto juntam-se numa imagem a um quarto da resolução (`LUZ_FS`); feitos no ecrã inteiro custavam sete vezes mais.
-12. `PESADOS` são as sombras nos cantos e de contacto (`SOM_FS`) e os reflexos (`REF_FS`), a metade da resolução. `P.luz` (0 a 1) é a força de todos: a zero, as passagens não se fazem. Desligam-se em Pausa, Sombras e reflexos, na Imagem Leve, e sozinhos nos três níveis mais baixos do Auto. Os reflexos só se calculam com chão molhado ou rio por perto e só mostram o que está no ecrã.
+12. `PESADOS` são as sombras nos cantos e de contacto (`SOM_FS`) e os reflexos (`REF_FS`), a metade da resolução. `P.luz` (0 a 1) é a força de todos: a zero, as passagens não se fazem. Desligam-se em Pausa, Imagem, na Imagem Leve, e sozinhos nos três níveis mais baixos do Auto. Os reflexos só se calculam com chão molhado ou rio por perto e só mostram o que está no ecrã.
 13. A distância vai no alfa da cena, em 16 bits (`packD`). A fórmula tem erro proporcional à distância; com outra, as normais tiradas da profundidade enchem o chão de anéis ao pé da câmara.
 
+## Som
+
+Todos os sons e as duas músicas são originais, feitos por síntese em `tools/som`, sem gravações nem amostras de terceiros.
+
+- `src/audio.js`: o que se ouve, a que volume e em que espaço (`EF`: sons de cada acontecimento; `VOL`: equilíbrio geral; `update`: vento, chuva, rio e cidade)
+- `src/musica.js`: as duas partituras (`Epica`, `Tecno`, `MODOS`: acordes e melodias de cada ambiente). Tocam ao vivo a partir de sons soltos, com um segundo de avanço, e seguem a intensidade do voo
+- `src/ouvido.js`: onde está quem ouve, o chão que pisa e o que há à volta; `src/salas.js`: os ecos; `src/banco.js`: descarrega os bancos
+- `tools/som/`: `base`, `orquestra`, `techno`, `efeitos` e `ambiente` fazem os sons; `montar.py` junta-os em `docs/som/*.mp3` e escreve `src/som.json` (precisa de numpy, scipy e ffmpeg; depois, `npm run build`)
+- Medir: `ver.py` (espectros), `emendas.py` (estalos nos laços), `ouve.mjs` (grava uma das músicas), `cenas.sh` (um voo inteiro, com o nível de cada canal) e `mede.py`
+
 ## Onde mexer
+
+- `src/menu.js`: a Pausa (`ABAS`: separadores e linhas; `AJUDA`: mapa de botões; `nav`: comandos do menu); `src/ui.js`: o resto do ecrã; `src/input.js`: toque, teclado e comando
 
 - `src/pericia.js`: as três técnicas do modo Perícia e os seus números; `src/rasto.js` desenha o rasto
 - `src/antigo.js` e `src/futuros.js`: onde estão os edifícios singulares de cada cidade, as peças simples e os sólidos; a geometria está em `antigogeo.js` e `futurogeo.js`, com as mesmas medidas, e os materiais em `antigoview.js` e `futuroview.js`. Cada edifício tem três versões, conforme a distância (`Leve` e `Minimo`, em `ruageo.js`). `antigos` e `futuros`, em `tools/desempenho/`, confirmam que o que se vê bate certo com o que se toca
@@ -106,7 +124,7 @@ Regras para mexer no motor:
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
 - `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto, por fora e por dentro, com bainha debruada a cinzento e óculos escuros; escolhe-se em Pausa, Roupa)
+- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto, por fora e por dentro, com bainha debruada a cinzento e óculos escuros; escolhe-se em Pausa, Jogo)
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/punho.js`: punhos das mangas
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
