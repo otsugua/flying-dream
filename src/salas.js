@@ -1,0 +1,5 @@
+// Os espaços: uma sala grande (catedral e música) e a rua, entre prédios. São feitas ao arrancar, só com ruído moldado.
+export function salas(c) {
+  const sr = c.sampleRate, faz = (s, rt, cru, g0, g1, ecos = []) => { const n = sr * s | 0, b = c.createBuffer(2, n, sr); let e = 0; for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let a = 0, z = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = Math.random() * 2 - 1, k = g0 + (g1 - g0) * Math.min(1, t / rt); a += (w - a) * k; z += (a - z) * .012; d[i] = (a - z) * Math.exp(-6.9 * t / rt) * Math.min(1, t / cru); } for (const [at, g] of ecos) { const i0 = sr * at * (1 + (Math.random() - .5) * .08) | 0; for (let i = 0; i < 700 && i0 + i < n; i++) d[i0 + i] += (Math.random() * 2 - 1) * g * Math.exp(-i / 170); } for (let i = 0; i < n; i++) e += d[i] * d[i]; } const k = 1 / Math.sqrt(e / 2); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] *= k; } return b; };
+  return { grande: faz(4.6, 4.2, .03, .55, .10), rua: faz(1.9, 1.5, .004, .5, .14, [[.043, .9], [.071, .7], [.118, .55], [.19, .4], [.31, .25]]) };
+}
