@@ -1,0 +1,12 @@
+"""Mede uma gravação: força de 8 em 8 s, equilíbrio por oitavas, notas fora da escala, e uma imagem do espectro."""
+import sys, numpy as np; from scipy.io import wavfile; from scipy import signal as sg; from PIL import Image
+f, img, esc = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ''; sr, x = wavfile.read(f); x = x.T / 32768.; m = x.mean(0)
+K = sg.sosfilt(sg.butter(2, 60, 'high', fs=sr, output='sos'), x) ; hs = sg.sosfilt(sg.butter(1, 1700, 'high', fs=sr, output='sos'), K) * .58 + K; P = (hs ** 2).sum(0); w = 8 * sr
+print('LUFS aprox. por 8 s:', ' '.join(f'{-.69 + 10 * np.log10(P[i:i + w].mean() + 1e-12):.1f}' for i in range(0, len(P) - w // 2, w))); print('pico', np.abs(x).max().round(3), 'amostras no limite', int((np.abs(x) > .999).sum()), 'correlação E/D', np.corrcoef(x)[0, 1].round(2), 'dc', m.mean().round(5))
+F, T, S = sg.stft(m, sr, nperseg=8192, noverlap=6144); A = np.abs(S) ** 2; o = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+for a, b in ((0, .33), (.33, .66), (.66, 1)): q = A[:, int(a * A.shape[1]):int(b * A.shape[1])].mean(1); v = np.array([10 * np.log10(q[(F >= c / 1.41) & (F < c * 1.41)].sum() + 1e-15) for c in o]); print('oitavas dB', ' '.join(f'{c}:{y:.0f}' for c, y in zip(o, v - v.max())))
+if esc:
+    r, tp = esc.split(':'); r = int(r); e = {'M': (0, 2, 4, 5, 7, 9, 11), 'm': (0, 2, 3, 5, 7, 8, 10), 'd': (0, 2, 3, 5, 7, 9, 10), 'f': (0, 1, 3, 5, 7, 8, 10)}[tp]; k = (F > 80) & (F < 1800); n = np.round(69 + 12 * np.log2(F[k] / 440)).astype(int) % 12; C = np.array([A[k][n == i].sum(0) for i in range(12)]); C /= C.sum(0) + 1e-12; fora = [i for i in range(12) if (i - r) % 12 not in e]; q = C[fora].sum(0); print('energia fora da escala: média %.3f' % q.mean(), 'pior por 4 s', np.round(sorted([q[i:i + 86].mean() for i in range(0, len(q), 86)])[-4:], 3))
+W = 1500; Q = np.geomspace(30, 17000, 300); L = 10 * np.log10(A + 1e-12); L = L[np.searchsorted(F, Q).clip(0, len(F) - 1)][:, np.linspace(0, A.shape[1] - 1, W).astype(int)][::-1]; L = np.clip((L - L.max() + 75) / 75, 0, 1); g = np.stack([np.clip(L * 1.6, 0, 1), np.clip(L * 1.7 - .6, 0, 1), np.clip(.4 * np.sin(L * 3.1) + np.clip(L * 3 - 2, 0, 1), 0, 1)], -1); y = np.abs(x).max(0); e = np.array([y[int(i * len(y) / W):int((i + 1) * len(y) / W)].max() for i in range(W)]); H = np.zeros((60, W, 3)); 
+for i in range(W): H[60 - int(e[i] * 59):, i] = .8
+Image.fromarray((np.concatenate([g, H]) * 255).astype('u1')).save(img)

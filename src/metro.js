@@ -9,7 +9,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), C = 3072, md = (a, n)
 const NE = 72; // pontos da esteira
 export class Obras {
   constructor(shared, P, { snd, fx, pl, org, cam, tail, matG, ground }) {
-    Object.assign(this, { snd, fx, pl, org, cam, tail, ground, P }); this.t = 0; this.lx = 1e9; this.oxz = ''; this.carros = new Map(); this.cl = []; this.L = []; this.tac = 0; this.scene = new T.Group(); P.scene.add(this.scene); this.planos = Array.from({ length: 6 }, () => new T.Plane());
+    Object.assign(this, { snd, fx, pl, org, cam, tail, ground, P }); this.t = 0; this.lx = 1e9; this.oxz = ''; this.carros = new Map(); this.cl = []; this.L = []; this.scene = new T.Group(); P.scene.add(this.scene); this.planos = Array.from({ length: 6 }, () => new T.Plane());
     const M = materiais(shared), par = this.scene, raw = (vs, fs, u, o) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...u }, blending: T.NoBlending, ...o }), ADD = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true };
     // células do chão e da água, 3 x 3 à volta de quem joga
     this.sky = new T.DataTexture(new Float32Array(768 * 2 * 4), 768, 2, T.RGBAFormat, T.FloatType); this.sky.wrapS = T.RepeatWrapping; this.sky.minFilter = this.sky.magFilter = T.NearestFilter; this.sky.needsUpdate = true; this.colunas = new Map();
@@ -53,7 +53,7 @@ export class Obras {
     const pl = this.pl; if (pl.carro && pl.mode === 'air' && this.mAnt !== 'air') { pl.vel.add(pl.carro.vel); pl.carro = null; }
     // som do comboio mais próximo
     const p = pl.pos, S = this.snd; let d = 1e9, b = null; for (const c of this.cl) { const q = Math.hypot(c.x - p.x, (c.y + 1.5 - p.y) * 1.1, c.z - p.z); if (q < d) { d = q; b = c; } } const v = b ? b.vel.length() : 0; S.comboio = { g: b ? smooth(210, 6, d) ** 1.6 : 0, v: v / VIA[modo].v, f: modo };
-    if (b) { if (!modo && v > 4 && d < 85) { if ((this.tac -= v * dt) < 0) { this.tac = this.par ? 2.1 : 10.2; this.par = !this.par; S.noise(210, 90, .07, .30 * smooth(85, 5, d), 'lowpass', 1.4); } } const u = b.train.u, k = u > .5 && u < 2 ? 1 : u > VIA[modo].p - 1.9 && u < VIA[modo].p - .6 ? 2 : 0; if (k && this.tom !== b.train.id + k && d < 95) { this.tom = b.train.id + k; const g = .055 * smooth(95, 8, d), N = modo ? (k > 1 ? [932, 1245] : [1245, 1661]) : k > 1 ? [784, 622, 698] : [622, 932]; N.forEach((f, i) => S.sino(f, i * .19, 1.1, g)); } if (k === 0 && u > 3) this.tom = ''; }
+    if (b) { const u = b.train.u, k = u > .5 && u < 2 ? 1 : u > VIA[modo].p - 1.9 && u < VIA[modo].p - .6 ? 2 : 0; if (k && this.tom !== b.train.id + k && d < 95) { this.tom = b.train.id + k; S.play((k > 1 ? 'fecha' : 'porta') + (modo ? 'E' : ''), smooth(95, 8, d), { x: b.x, y: b.y + 2, z: b.z }); } if (k === 0 && u > 3) this.tom = ''; }
     this.agua(dt, p, pl.vel);
   }
   agua(dt, p, v) { // esteira e salpicos
