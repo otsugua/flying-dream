@@ -1,6 +1,6 @@
 # Pairar
 
-Sandbox de voo num sonho: uma pessoa normal, de sobretudo, a voar entre arranha-céus vazios.
+Sandbox de voo num sonho: uma pessoa normal, de hoodie e calças de ganga, a voar entre arranha-céus vazios.
 Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (teclado e rato, comando).
 
     npm install
@@ -59,6 +59,10 @@ A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até a
 **Cidade antiga:** nos ambientes Dourado, Noite azul e Névoa verde há bairros de casas com mansardas, pátios e chaminés, e, entre eles, catedral, igreja barroca, teatro, palácio, câmara com torre do relógio e igrejas de bairro. Na catedral voas pelo portal, pela nave e sais pela torre. São desenhos próprios, sem copiar edifícios reais.
 
 **Edifícios da Elétrica:** oito tipos singulares: argola, torre em hélice, árvore de jardins suspensos, colmeia de cápsulas, zigurate com túnel e poço, torre de telhados, esfera entre agulhas e reator aberto. Quase todos se atravessam a voar.
+
+**Personagens e roupa:** em Pausa, Jogo, escolhe-se homem ou mulher e uma de quatro roupas: hoodie com capuz e calças de ganga (a de origem), sobretudo amarelo, sobretudo preto com óculos escuros e o Rasante, um super-herói próprio deste jogo, de grafite, marfim e verde-azulado, com capa. São desenhos originais: não copiam figurinos de filmes nem personagens conhecidas. A escolha fica guardada.
+
+**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. Os músculos contraem com o esforço, e o capuz, os cordões, a trança, os casacos e a capa reagem ao vento.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
@@ -121,22 +125,22 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/dia.js`: dia e noite. `T` são as cores de cada hora, `NASCE` e `POE` as horas do sol, `MOMENTOS` as paragens do botão; as faixas do crepúsculo desenham-se em `hazeColor`, em `src/glsl.js`
 - `src/ocos.js`: edifícios para atravessar, onde ficam (`PERTO`, `ocoEm`), medidas e colisões; `src/ocogeo.js`: as formas; `src/interiores.js`: o desenho e o vidro
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
-- `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão)
-- `src/rig.js`: poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: pele, cabelo, olhos e roupa (`vestir`: 0 é o sobretudo amarelo, 1 é o preto, por fora e por dentro, com bainha debruada a cinzento e óculos escuros; escolhe-se em Pausa, Jogo)
+- `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão), meia-volta no chão (`meiaVolta`) e no ar (`rv`)
+- `src/rig.js`: esqueleto dos dois corpos, músculos (`musculos`), capturas de movimento (`sample`, `gesto`), poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
+- `src/body.js`: pele, cabelo, olhos e roupa (`vestir(roupa, pessoa)`: roupa 0 hoodie, 1 sobretudo amarelo, 2 preto, 3 Rasante; pessoa 0 homem, 1 mulher). A pele usa quaterniões duais, com mistura linear nos ombros e na anca
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/punho.js`: punhos das mangas
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
 - `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
 - `src/cityview.js`: o que se desenha a cada distância (`CORTE`, `HALO`, `PROP`: quanto mais altos, mais cedo desaparecem as peças pequenas)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
-- `src/cloth.js`: o tecido do sobretudo
+- `src/cloth.js`: o tecido do sobretudo (`Coat`) e da capa (`Capa`); `src/soltos.js`: capuz, cordões e trança
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`
-- `tools/`: gera `assets/char.bin` a partir das fontes abaixo (só é preciso para mudar a personagem)
+- `tools/build_character.py`: gera `assets/char.bin` e as texturas da roupa a partir das fontes abaixo (só é preciso para mudar as personagens); `tools/roupas.py` corta e assenta o hoodie, o canelado, o fato e a capa, com o tecido simulado por `tools/pano.cpp`; `tools/heroi.py` pinta o fato do Rasante
 
 ## Créditos
 
-- Corpo e roupa: MakeHuman, CC0. Cabelo: culturalibre, pacote comunitário hair01 do MakeHuman, CC0.
+- Corpo e roupa: MakeHuman, CC0. Cabelo: culturalibre, pacote comunitário hair01 do MakeHuman, CC0; a trança é do MakeHuman, CC0.
 - Estar parado, andar e correr: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Letra: Josefin Sans, SIL Open Font License.
 - Motor gráfico: three.js, licença MIT.

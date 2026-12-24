@@ -7,6 +7,8 @@ export function parse(bytes) {
   const A = { '<f4': Float32Array, '|i1': Int8Array, '|u1': Uint8Array, '<u2': Uint16Array, '<i2': Int16Array };
   j.get = ([o, len, t]) => new A[t](buf, 4 + n + o, len); return j;
 }
+/** um dos dois corpos (0 homem, 1 mulher): a topologia é comum, mudam posições, normais e ossos */
+export function corpo(j, s) { const X = j.sexos[s]; return { ...j, sexo: s, bones: j.bones.map((b, i) => ({ n: b.n, p: b.p, h: X.h[i], t: X.t[i] })), eye: X.eye, ring: X.ring, capa: X.capa }; }
 const frame = (d, h) => { const x = d.clone().normalize(), z = h.clone().addScaledVector(x, -h.dot(x)).normalize(), y = V().crossVectors(z, x); return new T.Matrix4().makeBasis(x, y, z); };
 export const between = (d0, h0, d1, h1) => Q().setFromRotationMatrix(frame(d1, h1).multiply(frame(d0, h0).transpose()));
 const eul = (e) => Q().setFromEuler(new T.Euler(e[0], e[1], e[2], 'YXZ'));
@@ -39,15 +41,16 @@ export class Rig {
     for (const [si, s] of ['Left', 'Right'].entries()) { const x = si ? -1 : 1, H = I[s + 'Hand'], at = (n) => this.head[I[s + 'Hand' + n]].clone().sub(this.head[H]).applyQuaternion(this.C[H]); const n = V().crossVectors(at('Index1'), at('Pinky1')).multiplyScalar(-x); const roll = Math.atan2(n.z, -n.y); const fix = Q().setFromAxisAngle(V(1, 0, 0), roll); this.C[H].premultiply(fix); for (const b of this.B) if (b.n.startsWith(s + 'Hand') && b.n !== s + 'Hand') this.C[I[b.n]].copy(this.C[H]);
       const pn = V(0, -1, 0); DEDOS.forEach((d, k) => { const j = [1, 2, 3].map((q) => I[s + 'Hand' + d + q]), dir = at(d + 2).sub(at(d + 1)).normalize(); let ax; if (k === 0) { const pad = V(0, -.55, -.83); pad.addScaledVector(dir, -pad.dot(dir)).normalize(); ax = V().crossVectors(dir, pad).normalize(); } else { dir.y = 0; dir.normalize(); ax = V().crossVectors(dir, pn).normalize(); if (k > 2) ax.applyAxisAngle(V(0, 1, 0), x * (k - 2) * -.05); } this.fing.push({ si, k, j, ax, op: V(1, 0, 0), sp: V(0, -x, 0) }); }); }
     this.leg = this.head[I.LeftUpLeg].y - this.head[I.LeftFoot].y; this.hip = this.head[0].y;
-    this.cur = this.B.map(() => Q()); this.G = this.B.map(() => Q()); this.R = this.B.map(() => Q()); this.P = this.B.map(() => V()); this.mats = new Float32Array(this.n * 12); this.tmp = this.B.map(() => Q());
-    this.clips = {}; for (const k in data.clips) this.clips[k] = this.clip(data.clips[k], data); for (const k of ['walk', 'run']) this.clips[k].stride = this.passo(this.clips[k]);
+    this.cur = this.B.map(() => Q()); this.G = this.B.map(() => Q()); this.R = this.B.map(() => Q()); this.P = this.B.map(() => V()); this.mats = new Float32Array(this.n * 12); this.dq = new Float32Array(this.n * 12); this.act = new Float32Array(this.n); this.B.forEach((b, i) => { this.dq[i * 12 + 10] = /Shoulder|Spine2|Neck/.test(b.n) ? .15 : /(Left|Right)Arm$/.test(b.n) ? .35 : /UpLeg|Hips/.test(b.n) ? .4 : 1; }); this.solido = I.Capuz ?? this.n; this.tmp = this.B.map(() => Q());
+    this.clips = {}; for (const k in data.clips) this.clips[k] = this.clip(data.clips[k], data); for (const k of ['walk', 'jog', 'run', 'sprint']) this.clips[k].stride = this.passo(this.clips[k]);
+    for (const k of ['trava', 'arranca']) this.clips[k].espelho = this.clips[k].frames.map((f) => this.espelho(f));
   }
   clip(c, data) {
     const q = data.get(c.q), hip = data.get(c.hip), nb = c.bones.length, frames = []; let my = 0; for (let f = 0; f < c.n; f++) my += hip[f * 3 + 1] / c.n;
     for (let f = 0; f < c.n; f++) { const G = this.B.map(() => null); for (let b = 0; b < nb; b++) { const o = (f * nb + b) * 4; G[c.bones[b]] = new T.Quaternion(q[o], q[o + 1], q[o + 2], q[o + 3]).normalize(); } this.arrumaMaos(G); const L = this.toLocal(G); frames.push(L); }
     // fase 0 = coxa esquerda mais à frente
     let best = 0, bv = -9; const t = V(); for (let f = 0; f < c.n; f++) { t.set(0, -1, 0).applyQuaternion(frames[f][0]).set(0, -1, 0).applyQuaternion(frames[f][this.ix.LeftUpLeg]); if (t.z > bv) { bv = t.z; best = f; } }
-    return { n: c.n, frames, off: best / c.n, dur: c.dur, stride: c.speed * this.leg * c.dur, hip: Array.from({ length: c.n }, (_, f) => [hip[f * 3] * this.leg, (hip[f * 3 + 1] - my) * this.leg, hip[f * 3 + 2] * this.leg]) };
+    return { n: c.n, frames, yaw: c.yaw, v: c.v, off: best / c.n, dur: c.dur, stride: c.speed * this.leg * c.dur, hip: Array.from({ length: c.n }, (_, f) => [hip[f * 3] * this.leg, (hip[f * 3 + 1] - my) * this.leg, hip[f * 3 + 2] * this.leg]) };
   }
   arrumaMaos(G) { // a captura não tem mãos fiáveis: antebraço e pulso seguem o plano do cotovelo, palma virada para o corpo
     const I = this.ix, v = V(); for (const s of ['Left', 'Right']) { const x = s === 'Left' ? 1 : -1, d0 = V(x, 0, 0), a = d0.clone().applyQuaternion(G[I[s + 'Arm']]), f = d0.clone().applyQuaternion(G[I[s + 'ForeArm']]), hn = v.crossVectors(a, f).clone(); if (hn.length() < .12) hn.copy(V(0, -x, 0).applyQuaternion(G[I[s + 'ForeArm']])); hn.normalize(); const pal = V(-x, -.12, -.28 - .35 * Math.max(0, f.z)), el = between(d0, V(0, -x, 0), f, hn), pl = between(d0, V(0, -1, 0), f, pal); G[I[s + 'ForeArm']] = el.slerp(pl, .5); const h = f.clone(); h.x -= x * .05; h.z += .06; G[I[s + 'Hand']] = between(d0, V(0, -1, 0), h.normalize(), pal); }
@@ -61,7 +64,7 @@ export class Rig {
       if (f.k === 0) { cur[f.j[0]].setFromAxisAngle(f.op, a * .9).multiply(q.setFromAxisAngle(f.ax, b)); cur[f.j[1]].setFromAxisAngle(f.ax, c); cur[f.j[2]].setFromAxisAngle(f.ax, d); }
       else { const e = d * (1 - Math.min(1, Math.max(0, a) * .75)); cur[f.j[0]].setFromAxisAngle(f.sp, e).multiply(w.setFromAxisAngle(f.ax, a)); cur[f.j[1]].setFromAxisAngle(f.ax, b); cur[f.j[2]].setFromAxisAngle(f.ax, c); } }
   }
-  espelho(L) { const o = L.map(() => Q()); this.B.forEach((b, i) => { const n = b.n.startsWith('Left') ? 'Right' + b.n.slice(4) : b.n.startsWith('Right') ? 'Left' + b.n.slice(5) : b.n, q = L[i]; o[this.ix[n]].set(q.x, -q.y, -q.z, q.w); }); o.hand = new Float32Array(40); o.hand.set(L.hand.subarray(20), 0); o.hand.set(L.hand.subarray(0, 20), 20); return o; }
+  espelho(L) { const o = L.map(() => Q()); this.B.forEach((b, i) => { const n = b.n.startsWith('Left') ? 'Right' + b.n.slice(4) : b.n.startsWith('Right') ? 'Left' + b.n.slice(5) : b.n, q = L[i]; o[this.ix[n]].set(q.x, -q.y, -q.z, q.w); }); if (!L.hand) return o; o.hand = new Float32Array(40); o.hand.set(L.hand.subarray(20), 0); o.hand.set(L.hand.subarray(0, 20), 20); return o; }
   /** pose por direções no espaço do corpo. Membros: {a: braço, f: antebraço, p: palma, c: dedos} e {t: coxa, s: canela, k: ponta do pé} */
   pose(o) {
     const G = this.B.map(() => null), I = this.ix, sp = o.spine || [0, 0, 0]; const h = eul(o.hips || [0, 0, 0]); G[0] = h; const s3 = eul(sp.map((v) => v / 3));
@@ -78,6 +81,8 @@ export class Rig {
     const L = this.toLocal(G); L.hand = hand; return L;
   }
   sample(clip, ph, out) { ph = (ph + clip.off) % 1; if (ph < 0) ph += 1; const f = ph * clip.n, a = f | 0, b = (a + 1) % clip.n, t = f - a; for (let i = 0; i < this.n; i++) out[i].copy(clip.frames[a % clip.n][i]).slerp(clip.frames[b][i], t); const h = clip.hip[a % clip.n], k = clip.hip[b]; (this.hipS ||= [0, 0, 0]).forEach((_, i) => { this.hipS[i] = lerp(h[i], k[i], t); }); return this.hipS; }
+  /** um gesto de uma só vez, u de 0 a 1; devolve o rumo da anca (rad) nesse instante, já espelhado */
+  gesto(clip, u, esp, out) { const F = esp ? clip.espelho : clip.frames, f = clamp(u) * (clip.n - 1), a = Math.min(clip.n - 2, f | 0), t = f - a; for (let i = 0; i < this.n; i++) out[i].copy(F[a][i]).slerp(F[a + 1][i], t); return lerp(clip.yaw[a], clip.yaw[a + 1], t) * (esp ? -1 : 1); }
   /** cinemática direta a partir de `cur`, com raiz (posição da anca, rotação) */
   solve(rootP, rootQ) {
     const { B, G, R, P, C, head, cur, mats } = this, v = V(), m = mats; for (let i = 0; i < this.n; i++) {
@@ -86,6 +91,18 @@ export class Rig {
       const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - w * z), c = 2 * (x * z + w * y), d = 2 * (x * y + w * z), e = 1 - 2 * (x * x + z * z), f = 2 * (y * z - w * x), g = 2 * (x * z - w * y), k = 2 * (y * z + w * x), l = 1 - 2 * (x * x + y * y);
       m[o] = a; m[o + 1] = b; m[o + 2] = c; m[o + 3] = t.x - (a * h.x + b * h.y + c * h.z); m[o + 4] = d; m[o + 5] = e; m[o + 6] = f; m[o + 7] = t.y - (d * h.x + e * h.y + f * h.z); m[o + 8] = g; m[o + 9] = k; m[o + 10] = l; m[o + 11] = t.z - (g * h.x + k * h.y + l * h.z);
     } void v;
+  }
+  /** posição de um osso solto cuja rotação já está em R */
+  poeOsso(i) { const p = this.B[i].p, h = this.head[i], t = this.P[i].copy(h).sub(this.head[p]).applyQuaternion(this.R[p]).add(this.P[p]), q = this.R[i], x = q.x, y = q.y, z = q.z, w = q.w, o = i * 12, m = this.mats; this.G[i].copy(q); const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - w * z), c = 2 * (x * z + w * y), d = 2 * (x * y + w * z), e = 1 - 2 * (x * x + z * z), f = 2 * (y * z - w * x), g = 2 * (x * z - w * y), k = 2 * (y * z + w * x), l = 1 - 2 * (x * x + y * y); m[o] = a; m[o + 1] = b; m[o + 2] = c; m[o + 3] = t.x - (a * h.x + b * h.y + c * h.z); m[o + 4] = d; m[o + 5] = e; m[o + 6] = f; m[o + 7] = t.y - (d * h.x + e * h.y + f * h.z); m[o + 8] = g; m[o + 9] = k; m[o + 10] = l; m[o + 11] = t.z - (g * h.x + k * h.y + l * h.z); }
+  /** músculos: cada um incha com o esforço da sua articulação. `h`: dedos; devolve também quanto cada zona está dobrada, para as pregas da roupa */
+  musculos(dt, h, esf) {
+    const I = this.ix, c = this.cur, A = this.act, k = 1 - Math.exp(-9 * dt), an = (n) => { const w = Math.abs(c[I[n]].w); return 2 * Math.acos(w > 1 ? 1 : w); }, poe = (n, v, d) => { const i = I[n]; A[i] += (clamp(v) - A[i]) * k; const o = i * 12; this.dq[o + 8] = A[i]; this.dq[o + 9] += (clamp(d) - this.dq[o + 9]) * k; };
+    for (const [j, s] of ['Left', 'Right'].entries()) { const el = an(s + 'ForeArm'), kn = an(s + 'Leg'), an_ = an(s + 'Foot'), g = clamp((h[j * 20 + 8] + h[j * 20 + 9]) / 3); poe(s + 'Arm', .10 + .62 * el / 1.6 + .35 * g * esf, el / 1.7); poe(s + 'ForeArm', .12 + .75 * g + .2 * el, el / 1.7); poe(s + 'UpLeg', .10 + .55 * kn / 1.5 + .25 * esf, kn / 1.6); poe(s + 'Leg', .08 + .75 * Math.max(0, an_ - .2) + .25 * kn / 1.5, kn / 1.6); poe(s + 'Shoulder', .2 + .5 * Math.min(1, an(s + 'Arm') / 1.6), an(s + 'Arm') / 2.4); }
+    const sp = an('Spine') + an('Spine1'); for (const n of ['Spine', 'Spine1', 'Hips']) poe(n, 0, sp / .6);
+  }
+  /** quaterniões duais para o shader: a pele roda à volta das articulações sem perder volume */
+  duais() {
+    const { R, mats: m, dq: d } = this; for (let i = 0; i < this.n; i++) { const q = R[i], o = i * 12, x = m[o + 3], y = m[o + 7], z = m[o + 11]; d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = q.w; d[o + 4] = .5 * (x * q.w + y * q.z - z * q.y); d[o + 5] = .5 * (y * q.w + z * q.x - x * q.z); d[o + 6] = .5 * (z * q.w + x * q.y - y * q.x); d[o + 7] = -.5 * (x * q.x + y * q.y + z * q.z); }
   }
   passo(clip) { // metros por ciclo que deixam o pé apoiado parado no chão
     const I = V(), q = Q(), S = this.B.map(() => Q()), z = [], n = 80; const keep = this.cur.map((c) => c.clone()); for (let f = 0; f <= n; f++) { this.sample(clip, f / n, S); this.cur.forEach((c, i) => c.copy(S[i])); this.solve(I, q); z.push(['Left', 'Right'].map((s) => { const p = this.P[this.ix[s + 'ToeBase']]; return [p.y, p.z]; })); } this.cur.forEach((c, i) => c.copy(keep[i]));
@@ -103,7 +120,7 @@ export function makePoses(r) {
   const P = {};
   P.stand = r.pose({ spine: [.02, 0, 0], head: [-.02, 0, 0], L: { a: [.17, -1, -.03], f: [.08, -1, .16], h: [.03, -1, .22], p: [-1, 0, -.25], c: 'solta' }, R: { a: [-.19, -1, .0], f: [-.09, -1, .20], h: [-.03, -1, .24], p: [1, 0, -.25], c: 'solta' }, LL: { t: [.10, -1, .02], s: [.055, -1, -.03], k: 0 } });
   // pairar: braços a flutuar em arco, cotovelos soltos, pulsos caídos e dedos longos
-  P.hover = r.pose({ spine: [-.06, .03, .02], head: [.06, -.03, -.02], L: { a: [.66, -1, -.10], f: [.44, -1, .34], h: [.60, -1, .22], p: [-.42, -.75, .12], c: 'danca' }, R: { a: [-.56, -1, -.20], f: [-.40, -1, .26], h: [-.58, -1, .12], p: [.5, -.7, .10], c: 'danca' }, LL: { t: [.09, -1, .34], s: [.05, -1, -.48], k: .72 }, RL: { t: [-.08, -1, .05], s: [-.05, -1, -.15], k: .92 } });
+  P.hover = r.pose({ spine: [-.09, .05, .05], head: [.07, -.05, -.04], L: { a: [.74, -1, -.06], f: [.50, -.86, .46], h: [.66, -.80, .20], p: [-.42, -.75, .12], c: 'danca' }, R: { a: [-.50, -1, -.26], f: [-.36, -1, .16], h: [-.54, -1, .02], p: [.5, -.7, .10], c: 'danca' }, LL: { t: [.13, -1, .66], s: [.05, -1, -.52], k: .88 }, RL: { t: [-.09, -1, -.08], s: [-.06, -1, -.32], k: 1.06 } });
   // 2 e 4 da folha: braços abertos para trás, peito aberto, um joelho dobrado
   P.glide = r.pose({ spine: [-.26, .03, .0], head: [-.42, -.02, 0], L: { a: [.80, -.64, -.40], f: [.66, -.86, -.12], h: [.80, -.84, -.30], p: [.12, -.42, -1], c: 'asa' }, R: { a: [-.72, -.74, -.44], f: [-.58, -.94, -.14], h: [-.72, -.92, -.30], p: [-.10, -.40, -1], c: 'asa' }, LL: { t: [.10, -1, .02], s: [.07, -1, -.14], k: 1.02 }, RL: { t: [-.13, -1, .34], s: [-.08, -1, -.52], k: .98 } });
   P.fast = r.pose({ spine: [-.20, 0, 0], head: [-.62, 0, 0], L: { a: [.40, -1, -.36], f: [.25, -1, -.18], h: [.22, -1, -.26], p: [-.55, .1, -.95], c: 'seta' }, R: { a: [-.38, -1, -.40], f: [-.23, -1, -.24], h: [-.20, -1, -.30], p: [.55, .1, -.95], c: 'seta' }, LL: { t: [.055, -1, -.02], s: [.035, -1, -.07], k: 1.16 }, RL: { t: [-.055, -1, .05], s: [-.035, -1, -.16], k: 1.16 } });
@@ -117,12 +134,14 @@ export function makePoses(r) {
   P.crouch = r.pose({ hips: [.42, 0, 0], spine: [.30, 0, 0], head: [-.42, 0, 0], L: { a: [.45, -1, -.62], f: [.34, -1, .02], h: [.34, -1, -.22], p: [-.6, -.1, -1], c: ['aberta', .5, 'solta', .5] }, LL: { t: [.26, -.62, .78], s: [.06, -1, -.52], k: -.42 } });
   P.kneel = r.pose({ hips: [.40, 0, 0], spine: [.42, 0, 0], head: [-.40, 0, 0], L: { a: [.9, -.35, -.55], f: [.8, -.42, -.25], h: [.9, -.2, -.3], p: [0, -1, 0], c: 'aberta' }, R: { a: [-.22, -1, .42], f: [-.06, -1, .26], p: [0, -.2, 1], c: 'punho' }, LL: { t: [.34, -.18, .95], s: [.05, -1, -.16], k: .05 }, RL: { t: [-.22, -.98, .12], s: [-.05, -.12, -1], k: .15, b: -.5 } });
   P.soft = r.pose({ hips: [.16, 0, 0], spine: [.14, 0, 0], head: [-.14, 0, 0], L: { a: [.62, -1, -.26], f: [.50, -1, .16], h: [.72, -.9, .14], p: [-.2, -1, .05], c: 'apoio' }, R: { a: [-.54, -1, -.20], f: [-.44, -1, .22], h: [-.64, -.95, .20], p: [.2, -1, .05], c: ['apoio', .6, 'solta', .4] }, LL: { t: [.16, -.9, .46], s: [.05, -1, -.36], k: -.16 }, RL: { t: [-.16, -.95, .30], s: [-.05, -1, -.30], k: -.10 } });
+  // inverter o sentido no ar: peito aberto a travar, ombros já virados para o novo rumo, pernas levadas pela inércia
+  P.vira = r.pose({ spine: [.02, .44, -.10], head: [.06, .42, 0], L: { a: [.95, -.30, -.22], f: [.92, .10, .10], h: [.80, .42, .10], p: [.10, -.45, .9], c: 'aberta' }, R: { a: [-.62, -.52, .58], f: [-.16, -.18, 1], h: [-.06, .22, 1], p: [.25, -.7, .6], c: ['aberta', .7, 'solta', .3] }, LL: { t: [.10, -.78, .62], s: [.06, -1, -.06], k: .52 }, RL: { t: [-.18, -.60, .78], s: [-.10, -1, -.34], k: .62 } });
   // sentado na beira: mãos no parapeito, pernas para fora
   P.senta = r.pose({ hips: [-.06, 0, 0], spine: [.16, .02, 0], head: [.02, 0, 0], L: { a: [.34, -1, -.20], f: [.10, -1, .14], h: [.10, -.55, .8], p: [0, -1, -.3], c: 'apoio' }, R: { a: [-.32, -1, -.26], f: [-.10, -1, .10], h: [-.14, -.55, .8], p: [0, -1, -.3], c: 'apoio' }, LL: { t: [.13, -.16, .97], s: [.05, -1, .02], k: .45 }, RL: { t: [-.15, -.20, .96], s: [-.03, -1, -.14], k: .60 } });
   // agarrado à fachada: mãos altas, joelhos abertos, pontas dos pés apoiadas
   P.agarra = r.pose({ hips: [-.10, 0, .10], spine: [-.02, .08, -.08], head: [-.20, -.34, 0], L: { a: [.62, .66, .42], f: [.10, .92, .38], h: [.06, .98, .16], p: [0, -.1, 1], c: 'apoio' }, R: { a: [-.90, -.12, .42], f: [-.42, .80, .42], h: [-.20, .97, .14], p: [0, -.1, 1], c: 'apoio' }, LL: { t: [.86, -.10, .50], s: [-.18, -1, -.10], k: .10 }, RL: { t: [-.30, -.95, .16], s: [-.04, -1, -.12], k: .16 } });
   // queda de costas: tudo solto, o ar empurra braços e pernas para a frente do corpo
   P.queda = r.pose({ spine: [.14, .03, 0], head: [-.16, .04, 0], L: { a: [.80, .10, .62], f: [.46, .34, .82], h: [.30, .55, .78], p: [-.5, -.5, .5], c: 'solta' }, R: { a: [-.86, -.16, .56], f: [-.54, .20, .84], h: [-.34, .46, .82], p: [.5, -.5, .5], c: 'solta' }, LL: { t: [.16, -.82, .56], s: [.10, -.96, .10], k: .75 }, RL: { t: [-.14, -.94, .36], s: [-.10, -.98, -.14], k: .85 } });
-  for (const k of ['hover', 'glide', 'boost', 'down', 'up']) P[k + 'M'] = r.espelho(P[k]);
+  for (const k of ['hover', 'glide', 'boost', 'down', 'up', 'vira']) P[k + 'M'] = r.espelho(P[k]);
   return P;
 }

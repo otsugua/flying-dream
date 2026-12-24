@@ -2,8 +2,8 @@
 // a ponta da manga e veste-se por cima um remate com espessura, que dobra com o pulso por igual em toda a volta.
 import * as T from 'three';
 const N = 32, dobra = (t) => .10 + .16 * Math.min(1, Math.max(0, (t + .045) / .07));
-export function punhos(rig, data) {
-  const O = data.meshes.outfit, P = data.get(O.pos), UV = data.get(O.uv), SI = data.get(O.si), SW = data.get(O.sw), pt = data.get(O.part), V = T.Vector3, g = { p: [], uv: [], si: [], sw: [], ix: [] };
+export function punhos(rig, { P, UV, SI, SW, pt }) {
+  const V = T.Vector3, g = { p: [], uv: [], si: [], sw: [], ix: [] };
   for (const [lado, x] of [['Left', 1], ['Right', -1]]) {
     const iF = rig.ix[lado + 'ForeArm'], iH = rig.ix[lado + 'Hand'], F = new V(...rig.B[iF].h), W = new V(...rig.B[iH].h), a = W.clone().sub(F).normalize(), u = new V(0, 1, 0).addScaledVector(a, -a.y).normalize(), q = new V().crossVectors(a, u), M = [];
     for (let i = 0; i < pt.length; i++) { if (pt[i] > .5 || P[i * 3] * x < .3) continue; const d = new V(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(W), t = d.dot(a); if (t < -.075) continue; const b = d.dot(u), c = d.dot(q); M.push({ i, t, r: Math.hypot(b, c), an: Math.atan2(c, b) }); }
