@@ -21,6 +21,12 @@ export class Kit {
     return { position: new T.Float32BufferAttribute(P, 3), normal: new T.Float32BufferAttribute(N, 3), aC: new T.Float32BufferAttribute(this.C, 4), aU: new T.Float32BufferAttribute(this.U, 2), index: new T.Uint16BufferAttribute(I, 1) };
   }
 }
+/** a mesma peça para ver ao longe: menos lados, sem fios nem miudezas */
+export class Leve extends Kit {
+  tubo(pts, r, col) { const m = Array.isArray(r) ? Math.max(...r) : r; if (m < .2) return this; const n = pts.length > 6 ? Math.ceil(pts.length / 5) : 1; return super.tubo(n > 1 ? pts.filter((_, i) => i % n === 0 || i === pts.length - 1) : pts, Array.isArray(r) ? m : r, col, 3); }
+  torno(x, y, z, pf, col, S = 12) { const q = Math.max(...pf.map((p) => p[0])), h = Math.abs(pf[pf.length - 1][1] - pf[0][1]); if (Math.max(q * 2, h) < 1.1) return this; const T2 = q < 2 ? Math.min(S, 5) : S > 14 ? Math.ceil(S * .55) : S, P = q < 1.6 && pf.length > 4 ? [[q * .82, pf[0][1]], [q * .7, pf[pf.length - 1][1]]] : pf; return super.torno(x, y, z, P, col, T2); }
+  caixa(x, y, z, w, h, d, col, o) { return Math.max(w, h, d) < .8 ? this : super.caixa(x, y, z, w, h, d, col, o); }
+}
 const lerp = (a, b, t) => a + (b - a) * t, PRETO = [.018, .018, .02, 0], tabela = (L, z) => { let i = 0; while (i < L.length - 2 && z > L[i + 1][0]) i++; const a = L[i], b = L[i + 1], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))); return a.map((x, k) => lerp(x, b[k], t)); };
 
 export function geoCarro(c, longe) {

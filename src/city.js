@@ -2,9 +2,9 @@
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
 import { ocoEm, fazOco } from './ocos.js'; import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
-import { IXB, BORDA, AGUA, chao, solo } from './serra.js'; import { mata } from './mata.js';
+import { IXB, BORDA, AGUA, chao, solo } from './serra.js'; import { mata } from './mata.js'; import { antigoEm, fazAntigo } from './antigo.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
-export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13 };
+export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13, CLASSICA: 16, MANSARDA: 17, LUCARNA: 18, PEDRA: 19 }; // 14 e 15 são da Elétrica
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
 
 export function downtown(x, z) {
@@ -95,8 +95,9 @@ export function makeBlock(ix, iz) {
     for (const x of [16, 48, 80, 112]) { if (k === 5) lamp(ix * PX + x, iz * PZ + 7.2, 0, 1); if (k === 7) lamp(ix * PX + x, iz * PZ + PZ - 7.2, 0, -1); }
     solMetro(0, ix, iz, solids); return { ix, iz, parts: new Float32Array(0), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees), rio: m };
   }
-  const oco = ocoEm(0, ix, iz); let ob = null;
+  const oco = ocoEm(0, ix, iz), ant = antigoEm(ix, iz); let ob = null, an = null;
   if (oco) ob = fazOco(oco, { add, S, solids, trees, lights, cx, cz, W, D, modo: 0, ix, iz });
+  else if (ant) an = fazAntigo(ant, { add, S, solids, trees, lights, beacon, cx, cz, W, D, X0, Z0, ix, iz });
   else if (near0) { // torres gémeas do ponto de partida, ligadas por uma ponte sobre a avenida
     const sx = ix === 0 ? 1 : -1, tx = sx * (AV / 2 + 21), tz = -ST / 2 - 26;
     add(tx, 0, tz, 42, 236, 46, { s: S.PIERS, seed: .31, p: .7 }); add(tx, 236, tz, 28, 22, 30, { s: S.PIERS, seed: .31, p: .5 }); mast(tx, 258, tz, 34); corners(tx, 236, tz, 42, 46);
@@ -145,7 +146,7 @@ export function makeBlock(ix, iz) {
     add(x + dx * 2.1, y + 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, y + 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
   }
   if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
-  solMetro(0, ix, iz, solids); return { ix, iz, oco: ob, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+  solMetro(0, ix, iz, solids); return { ix, iz, oco: ob, mon: an && an.mon, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
 }
 
 // ---- colisões: campo de distância à volta de um ponto

@@ -42,7 +42,7 @@ export function fazMobilia(ix, iz, bl) {
   // pilaretes nas esquinas
   if (!rio) for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (R() < .45) for (let i = 0; i < 4; i++) { const x = X + (a > 0 ? 0 : PX) + a * (10.95 + (i > 1 ? 1.5 * (i - 1) : 0)), z = Z + (b > 0 ? 0 : PZ) + b * (6.42 + (i < 2 ? 1.5 * (i ? 0 : 1) + 1.6 : 0)); if (i === 1) continue; item(IT.PILARETE, x, z, 0); }
   // ---- fachadas de rua: toldos, letreiros e esplanadas, alinhados com os vãos das montras
-  const P = bl.parts, X0 = X + AV / 2, X1 = X + PX - AV / 2, Z0 = Z + ST / 2, Z1 = Z + PZ - ST / 2, noite = clamp(.25 + .5 * R()); const base = []; for (let i = 0; i < P.length; i += 12) if (P[i + 1] < .6) base.push(i);
+  const P = bl.parts, X0 = X + AV / 2, X1 = X + PX - AV / 2, Z0 = Z + ST / 2, Z1 = Z + PZ - ST / 2, noite = clamp(.25 + .5 * R()); const base = []; for (let i = 0; i < P.length; i += 12) if (P[i + 1] < .6 && !(P[i + 9] === 16 && P[i + 10] > 1.5)) base.push(i);
   for (const i of base) {
     const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10]; if (s > 5 || P[i + 7] > .05 || P[i + 8] !== 1 || h < 8 || P[i + 1] > .1) continue;
     const pal = R(), comToldo = R() < .56, cor = R() * 8 | 0, F = [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]];
