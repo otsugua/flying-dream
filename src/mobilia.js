@@ -11,13 +11,13 @@ export const CARROS = [
   { n: 'táxi', L: 4.6, hw: .91, belt: .93, top: 1.43, c0: -1.62, c1: 1.02, zf: 1.42, zt: -1.38, rr: .33 },
   { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 },
 ];
-export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11 };
+export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18 };
 const cel = [1.65, 0, 0, 3.2, 2.9, 4.4], fr = (x) => x - Math.floor(x);
 const celula = (s, seed) => s === 1 ? 2.7 + .9 * fr(seed * 7) : s === 2 ? 2.3 + .8 * fr(seed * 5) : cel[s];
 
 export function fazMobilia(ix, iz, bl) {
   const R = rng((hash2(ix, iz, 131) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R(), X = ix * PX, Z = iz * PZ, k = ix + ',' + iz;
-  const o = { car: [], it: [], tol: [], neo: [], vap: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
+  const o = { car: [], it: [], tol: [], neo: [], vap: [], dec: [], cab: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
   const sol = (x, z, yaw, y0, y1, hw, hd, q = .05) => o.sol.push({ x, z, y0, y1, hw, hd, r: q, t: 1, p: 0, c: Math.cos(yaw), s: Math.sin(yaw), R: Math.hypot(hw, hd) });
   const arv = bl.trees, livre = (x, z, d) => { for (let i = 0; i < arv.length; i += 5) if (Math.hypot(arv[i] - x, arv[i + 2] - z) < d) return false; return true; };
   const carro = (x, z, yaw, t, y = 0) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; o.car.push({ x, y, z, yaw, t, s: R(), id: k + '/' + o.car.length }); if (t === 5) sol(x, z, yaw, 0, c.top, c.hw, c.L / 2, .2); else { sol(x, z, yaw, y, y + c.belt, c.hw, c.L / 2 - .04, .3); sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, y + c.belt - .1, y + c.top, c.hw * .74, (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), .1); } };
@@ -55,6 +55,28 @@ export function fazMobilia(ix, iz, bl) {
       if (h > 15 && R() < .20 + noite * .45) { const t = (R() < .5 ? .5 + (R() * Math.min(3, nc) | 0) : nc - .5 - (R() * Math.min(3, nc) | 0)) * c + c / 2, H = r(3.3, 5.4), y = Math.min(6.0 + H / 2 + r(0, 3.4), h - H / 2 - 1), [a, b, tapa] = dentro(clamp(t, .8, len - .8), .92); if (!tapa) o.neo.push({ x: a, y, z: b, yaw: yaw + P2, w: 1.02, h: H, c: R() * 24 | 0, rot: 1, cor: R() * 6 | 0, s: R(), nx, nz }); }
     }
   }
+  // ---- o que a cidade foi deixando: estores corridos, graffitis, cartazes, lixo, ervas e cabos (acaso à parte, para não mexer no resto)
+  const Q = rng((hash2(ix, iz, 733) * 4294967296) >>> 0), dec = (x, y, z, yaw, w, h, t, lim) => o.dec.push({ x, y, z, yaw, w: w / 2, h: h / 2, t, s: Q(), d: lim * lim }), perto = (x, z, d) => o.it.some((q) => q.t !== IT.AC && Math.hypot(q.x - x, q.z - z) < d);
+  for (const i of base) {
+    const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10], cl = s === 16; if ((s > 5 && !cl) || P[i + 7] > .05 || P[i + 8] !== 1 || P[i + 1] > .1 || h < 4) continue; const gasto = Q(), montra = !cl && h >= 8;
+    for (const [nx, nz, fora, len, sg] of [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]]) {
+      if (fora < -2.7 || len < 3) continue; const nc = Math.max(1, Math.floor(len / (cl ? 3 : celula(s, seed)) + .5)), c = len / nc, L = 2 * c, yaw = Math.atan2(nx, nz), fx = x + nx * w / 2, fz = z + nz * d / 2, em = (t, f = 0) => [fx + nx * f + (nz ? sg * (t - len / 2) : 0), fz + nz * f + (nx ? sg * (t - len / 2) : 0)], tapa = (a, b) => base.some((j) => j !== i && Math.abs(a - P[j]) < P[j + 4] / 2 + .05 && Math.abs(b - P[j + 2]) < P[j + 6] / 2 + .05);
+      if (montra && L < 9.2) for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, [a, b] = em(t, .02), u = Q(), v = Q(); if (tapa(a + nx * .3, b + nz * .3)) continue; if (u < .16 + .34 * gasto) dec(a, 2.58, b, yaw, L * .912, 3.86, 40, 230); else if (v < .10) { const [e, g] = em(t + (Q() - .5) * L * .4, .02); dec(e, 1.7 + Q() * .6, g, yaw, 1.3, .65, 8 + (Q() * 8 | 0), 70); } // etiqueta no vidro
+        if (Q() < .55) { const [e, g] = em(2 * q * c, .02); if (!tapa(e + nx * .3, g + nz * .3) && q) { const lw = Math.min(.62, L * .092); dec(e, 1.75 + Q() * .2, g, yaw, lw, lw * 1.5, 16 + (Q() * 8 | 0), 60); if (Q() < .5) dec(e, 2.74 + Q() * .1, g, yaw, lw * .8, lw * 1.2, 16 + (Q() * 8 | 0), 55); if (Q() < .6) dec(e + nz * .05, 1.05, g - nx * .05, yaw, .22, .22, 24 + (Q() * 16 | 0), 30); } } }
+      if (cl) for (let t = 1.2 + Q() * 3; t < len - 1.5; t += 3.5 + Q() * 9) { const [a, b] = em(t, .02); if (tapa(a + nx * .3, b + nz * .3)) continue; const u = Q(); if (u < .5) dec(a, .95 + Q() * .35, b, yaw, 2.1, 1.05, 8 + (Q() * 8 | 0), 85); else if (u < .72) dec(a, 1.7, b, yaw, .56, .84, 16 + (Q() * 8 | 0), 60); }
+      // aparelhos de ar condicionado, com o escorrido por baixo
+      if (!cl && h > 14 && s !== 0 && s !== 5) for (let t = c * .5; t < len; t += c) { if (Q() > .07 + .16 * gasto) continue; const fl = [3.9, 3.6, 3.7, 3.8, 3.5][s] || 3.7, k0 = 2 + (Q() * Math.min(4, (h - 9) / fl) | 0), y = k0 * fl - .32, [a, b] = em(t, .02); if (y > h - 1.5 || y < 5.4) continue; o.it.push({ t: IT.AC, x: a, y, z: b, yaw, s: Q() }); dec(a, y - 1.05, b, yaw, .75, 2.1, 41, 110); }
+      // lixo e ervas encostados à parede
+      for (let t = 1 + Q() * 3; t < len - 1; t += 1.6 + Q() * 5.5) { const u = Q(), T = u < .13 + .07 * gasto ? IT.SACOS : u < .25 ? IT.CAIXAS : u < .275 ? IT.CONTENTOR : u < .32 ? IT.PALETE : u < .86 ? IT.ERVAS : -1; if (T < 0) continue; const [a, b] = em(t, T === IT.CONTENTOR ? .72 : T === IT.ERVAS ? .10 : T === IT.PALETE ? .16 : .46); if (tapa(a, b) || (T !== IT.ERVAS && (perto(a, b, T === IT.CONTENTOR ? 2 : 1.25) || !livre(a, b, .9)))) continue; o.it.push({ t: T, x: a, z: b, yaw: yaw + (T === IT.SACOS || T === IT.CAIXAS ? (Q() - .5) * 1.2 : 0), s: Q() }); if (T === IT.CONTENTOR) sol(a, b, yaw, 0, 1.28, .92, .56); else if (T === IT.CAIXAS) sol(a, b, yaw, 0, .5, .42, .3); }
+    }
+  }
+  // caixas de elevador e casas de máquinas nos telhados: as paredes que só vê quem voa
+  for (let i = 0; i < P.length; i += 12) { const s = P[i + 9]; if ((s !== 6 && s !== 7 && s !== 12) || P[i + 1] < 12 || P[i + 7] > .05 || P[i + 8] < .97) continue; const w = P[i + 4], h = P[i + 5], d = P[i + 6]; if (h < 2.6 || Q() > .62) continue; const [nx, nz, len] = [[0, 1, w], [1, 0, d], [0, -1, w], [-1, 0, d]][Q() * 4 | 0]; if (len < 4.5) continue; const W = Math.min(len * .86, h * 1.9, 11); dec(P[i] + nx * (w / 2 + .02), P[i + 1] + Math.min(h / 2, W * .30 + .2), P[i + 2] + nz * (d / 2 + .02), Math.atan2(nx, nz), W, W / 2, Q() * 8 | 0, 330); }
+  // ervas e lixo na berma, e obras paradas
+  if (!rio) for (let b = 0; b < 4; b++) { const av = b < 2, lado = b % 2 ? -1 : 1, eixo = av ? X + (b ? PX : 0) : Z + (b === 3 ? PZ : 0), n = av ? PZ : PX, bs = av ? Z : X, em = (d, t) => av ? [eixo + lado * d, bs + t] : [bs + t, eixo + lado * d], rumo = av ? (lado > 0 ? -P2 : P2) : (lado > 0 ? Math.PI : 0); for (let t = 16; t < n - 16; t += 2.5 + Q() * 7) { const u = Q(); if (u < .55) { const [a, e] = em(av ? 10.78 : 6.28, t); o.it.push({ t: IT.ERVAS, x: a, z: e, yaw: Q() * 6.28, s: Q() * .5 }); } else if (u < .66) { const [a, e] = em(av ? 11.25 : 6.75, t); if (!perto(a, e, 1.5) && livre(a, e, 1)) { o.it.push({ t: IT.SACOS, x: a, z: e, yaw: Q() * 6.28, s: Q() }); } } }
+    if (Q() < .10) { const t0 = 26 + Q() * (n - 60); if (!o.car.some((c) => { const p = av ? c.z - bs : c.x - bs, e = Math.abs((av ? c.x : c.z) - eixo); return e < 12 && Math.sign((av ? c.x : c.z) - eixo) === lado && p > t0 - 4 && p < t0 + 9; })) for (let i = 0; i < 3; i++) { const [a, e] = em(av ? 9.1 : 4.8, t0 + i * 2.1); o.it.push({ t: IT.BARREIRA, x: a, z: e, yaw: rumo + (Q() - .5) * .25, s: Q() }); sol(a, e, rumo, 0, 1.02, .95, .12); } } }
+  // cabos entre candeeiros, ao longo e por cima da avenida
+  if (!rio) { const H = 7.9, lj = (x0, z0, x1, z1, n) => { for (let i = 0; i < n; i++) o.cab.push([x0, H - i * .42 - Q() * .15, z0, .7 + Q() * 1.3, x1, H - i * .42 - Q() * .15, z1, .014 + .008 * Q()]); }; if (Q() < .8) { const x = X + 11.6; lj(x, Z + 16, x, Z + 48, 3); lj(x, Z + 48, x, Z + 80, 3); } if (Q() < .6) { const x = X + PX - 11.6; lj(x, Z + 16, x, Z + 48, 2); lj(x, Z + 48, x, Z + 80, 2); } for (const q of [16, 80]) if (Q() < .35) lj(X + 11.6, Z + q, X - 11.6, Z + q, 2); if (Q() < .6) for (const q of [16, 48, 80]) lj(X + q, Z + 7.2, X + q + 32, Z + 7.2, 2); }
   return o;
 }
 /** fase dos semáforos: 0 vermelho, 1 amarelo, 2 verde */

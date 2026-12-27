@@ -1,6 +1,6 @@
-// Materiais: 12 texturas repetíveis geradas na GPU ao arrancar. RG = relevo (normal), B = tom, A = máscara própria de cada material
+// Materiais: 14 texturas repetíveis geradas na GPU ao arrancar. RG = relevo (normal), B = tom, A = máscara própria de cada material
 import * as T from 'three'; import { zona } from './eletrica.js';
-export const MAT = { BETAO: 0, TIJOLO: 1, PEDRA: 2, METAL: 3, BETUME: 4, ASFALTO: 5, LAJE: 6, MADEIRA: 7, RELVA: 8, CASCA: 9, GRAVILHA: 10, REBOCO: 11 };
+export const MAT = { BETAO: 0, TIJOLO: 1, PEDRA: 2, METAL: 3, BETUME: 4, ASFALTO: 5, LAJE: 6, MADEIRA: 7, RELVA: 8, CASCA: 9, GRAVILHA: 10, REBOCO: 11, SUJO: 12, CHAO: 13 };
 const FS = /* glsl */`precision highp float; precision highp int; in vec2 vUv; out vec4 o; uniform int uL; uniform float uPx;
 uint hu(uvec2 v){ v=v*1664525u+1013904223u; v.x+=v.y*1664525u; v.y+=v.x*1664525u; v^=v>>16u; v.x+=v.y*1664525u; v.y+=v.x*1664525u; v^=v>>16u; return v.x^(v.y<<7); }
 float h(vec2 p, float per, float s){ p=mod(p,per)+s*131.; return float(hu(uvec2(p+.5))>>8u)/16777215.; }
@@ -22,11 +22,21 @@ vec3 M(vec2 u){ // altura, tom, máscara
   if(uL==8){ float a=fb(u,vec2(7.),1.,4), b=vn(u+vec2(vn(u,vec2(40.),7.)*.02,0.),vec2(170.,46.),2.), c=vn(u+vec2(0.,vn(u,vec2(40.),8.)*.02),vec2(60.,190.),3.); float l=max(b,c); vec3 k=cel(u,20.,5.); float tr=smoothstep(.30,.1,k.x)*step(.9,k.z); return vec3(l*.9+a*.5,.55+l*.62+(a-.5)*.7,tr); }
   if(uL==9){ vec2 q=u+vec2((fb(u,vec2(5.,4.),1.,3)-.5)*.16,0.); float r=abs(vn(q,vec2(13.,3.),2.)*2.-1.), r2=abs(vn(q,vec2(30.,8.),3.)*2.-1.); float k=smoothstep(.0,.5,r)*.7+smoothstep(0.,.5,r2)*.3; float a=fb(u,vec2(40.),4.,3); return vec3(k*1.2+a*.2,.48+k*.62+(a-.5)*.35,k); }
   if(uL==10){ vec3 k=cel(u,44.,1.), q=cel(u+.37,70.,5.); float s=sqrt(max(0.,1.-k.x*k.x*2.6)), s2=sqrt(max(0.,1.-q.x*q.x*2.6)); float a=fb(u,vec2(5.),3.,3); return vec3(max(s,s2*.8)*1.1,.46+.42*max(s,s2*.75)+(k.z-.5)*.46+(a-.5)*.3,k.z); }
+  // em baixo, só máscaras (sem relevo): as duas últimas devolvem quatro valores em S()
   float a=fb(u,vec2(4.),1.,5), b=fb(u,vec2(70.),2.,3), sc=fb(u,vec2(11.,9.),3.,4), cai=smoothstep(.735,.755,fb(u,vec2(4.,5.),7.,5)), f=fenda(u,2.,5.,.014); return vec3(b*.30+sc*.35-cai*.7-f*.9,.90+(a-.5)*.42+(b-.5)*.16-cai*.20-f*.34,cai);
 }
-void main(){ vec3 c=M(vUv); float s=uL==10||uL==5?1.4:uL==8||uL==9?1.8:uL==4||uL==3?1.6:2.2; vec2 n=vec2(M(vUv-vec2(uPx,0.)).x-M(vUv+vec2(uPx,0.)).x,M(vUv-vec2(0.,uPx)).x-M(vUv+vec2(0.,uPx)).x)*s*.5; float l=length(n); n*=min(1.,.92/max(l,1e-4)); o=vec4(n*.5+.5,clamp(c.y*.5,0.,1.),clamp(c.z,0.,1.)); }`;
+vec4 S(vec2 u){
+  if(uL==12){ // paredes e chapa: escorridos, manchas, falhas, grão
+    float dr=0.; for(int k=0;k<2;k++){ float n=k==0?34.:71., x=u.x*n+(vn(u,vec2(6.,9.),20.+float(k))-.5)*.9, i=floor(x), s=h2(vec2(i,0.),vec2(n,1.),21.+float(k)), l=.10+.75*s*s, y=fract(u.y+h2(vec2(i,1.),vec2(n,2.),23.)); dr=max(dr,smoothstep(.5,.12,abs(fract(x)-.5))*smoothstep(1.-l,1.,y)*step(.35,s)*(k==0?1.:.7)); }
+    float g=fb(u,vec2(5.),31.,6), g2=fb(u,vec2(26.),32.,3), p=fb(u,vec2(6.,7.),33.,5), e=max(smoothstep(.585,.60,p+.05*(vn(u,vec2(90.),34.)-.5)),fenda(u,3.,35.,.016)); return vec4(dr*(.5+.7*g2),clamp((g-.5)*1.9+.5+(g2-.5)*.30,0.,1.),e,clamp(.5+(h(floor(u*170.),170.,36.)-.5)*.55+(fb(u,vec2(44.),37.,3)-.5)*1.3,0.,1.)); }
+  // chão: fendas, óleo, papéis e folhas, musgo
+  float f=max(fenda(u,3.,41.,.020),max(fenda(u,7.,42.,.016)*.8,fenda(u,13.,43.,.022)*.55*smoothstep(.5,.6,fb(u,vec2(3.),44.,3)))); vec3 k=cel(u,6.,45.); float ol=smoothstep(.40,.05,k.x+(vn(u,vec2(30.),46.)-.5)*.22)*step(.45,k.z); ol=max(ol,smoothstep(.56,.70,fb(u,vec2(5.),47.,5))*.7);
+  float li=0.; for(int j=0;j<2;j++){ float c=j==0?26.:41.; vec2 q=u*c, i=floor(q); float r=h(i,c,50.+float(j)); if(r<.80) continue; vec2 d=fract(q)-.5-(vec2(h(i,c,52.),h(i,c,53.))-.5)*.4; float an=h(i,c,54.)*6.28; d=vec2(d.x*cos(an)-d.y*sin(an),d.x*sin(an)+d.y*cos(an)); float w=.10+.14*h(i,c,55.); if(abs(d.x)<w&&abs(d.y)<w*(.45+.5*h(i,c,56.))) li=.35+.65*h(i,c,57.); }
+  return vec4(f,ol,li,clamp((fb(u,vec2(6.),61.,6)-.5)*2.4+.5,0.,1.));
+}
+void main(){ if(uL>=12){ o=S(vUv); return; } vec3 c=M(vUv); float s=uL==10||uL==5?1.4:uL==8||uL==9?1.8:uL==4||uL==3?1.6:2.2; vec2 n=vec2(M(vUv-vec2(uPx,0.)).x-M(vUv+vec2(uPx,0.)).x,M(vUv-vec2(0.,uPx)).x-M(vUv+vec2(0.,uPx)).x)*s*.5; float l=length(n); n*=min(1.,.92/max(l,1e-4)); o=vec4(n*.5+.5,clamp(c.y*.5,0.,1.),clamp(c.z,0.,1.)); }`;
 export function fazTexturas(R, N = 512) {
-  const n = 12, rt = new T.WebGLArrayRenderTarget(N, N, n, { depthBuffer: false, type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, generateMipmaps: false, anisotropy: Math.min(4, R.capabilities.getMaxAnisotropy()) });
+  const n = 14, rt = new T.WebGLArrayRenderTarget(N, N, n, { depthBuffer: false, type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, generateMipmaps: false, anisotropy: Math.min(4, R.capabilities.getMaxAnisotropy()) });
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'precision highp float; in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: FS, uniforms: { uL: { value: 0 }, uPx: { value: 1 / N } }, depthTest: false, depthWrite: false, blending: T.NoBlending });
   const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), q = new T.Mesh(g, m), s = new T.Scene(), c = new T.Camera(); q.frustumCulled = false; s.add(q);
   for (let i = 0; i < n; i++) { rt.texture.generateMipmaps = i === n - 1; m.uniforms.uL.value = i; R.setRenderTarget(rt, i); R.render(s, c); } R.setRenderTarget(null); g.dispose(); m.dispose(); return rt.texture;
