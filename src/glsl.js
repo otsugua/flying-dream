@@ -68,11 +68,12 @@ vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p
 uniform vec4 uSala, uSalaD, uSalaL, uVao, uVaoN;
 bool naSala(vec3 p, out float z){ z=0.; if(uSalaL.w<.5) return false; vec2 q=p.xz-uSala.xy; float x=q.x*uSala.w-q.y*uSala.z; z=q.x*uSala.z+q.y*uSala.w; return p.y>uSalaD.z&&p.y<uSalaD.w&&abs(x)<uSalaD.x&&abs(z)<uSalaD.y; }
 vec3 lit(vec3 alb, vec3 N, vec3 p, float ao, float wrap){
-  float zs; if(naSala(p,zs)) return alb*(uSalaL.rgb*(.34+.46*max(N.y,0.)+.26*(1.-abs(N.y)))+(uAmbUp*.55+uHorizon*.25+uBounce*.2)*exp(-(uSalaD.y-zs)*.38)*.7)*ao;
+  float zs; bool sl=naSala(p,zs); if(sl&&uSalaL.w<1.5) return alb*(uSalaL.rgb*(.34+.46*max(N.y,0.)+.26*(1.-abs(N.y)))+(uAmbUp*.55+uHorizon*.25+uBounce*.2)*exp(-(uSalaD.y-zs)*.38)*.7)*ao;
   float vis=mix(smoothstep(10.,190.,p.y),1.,.18+uCrep.w);
   float sun=max((dot(N,uSunDir)+wrap)/(1.+wrap),0.)*vis;
   vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*mix(.55,1.,smoothstep(0.,110.,p.y));
   float g=exp(-abs(p.y-uCloud.x)*.014); amb+=uBounce*g*(.62-.38*N.y)+NEON*(.26-.12*N.y);
+  if(sl) amb+=uSalaL.rgb*(.34+.42*max(N.y,0.)+.22*(1.-abs(N.y))); // num terraço, a luz das lâmpadas junta-se à da rua
   return alb*(uSunCol*sun+amb*ao);
 }
 `;

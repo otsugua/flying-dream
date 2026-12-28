@@ -2,7 +2,7 @@
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
 import { ocoEm, fazOco } from './ocos.js'; import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
-import { antigoEm, fazAntigo } from './antigo.js';
+import { antigoEm, fazAntigo } from './antigo.js'; import { bar } from './bares.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13, CLASSICA: 16, MANSARDA: 17, LUCARNA: 18, PEDRA: 19 }; // 14 e 15 são da Elétrica
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -25,7 +25,8 @@ export function makeBlock(ix, iz) {
   };
   const beacon = (x, y, z, k = 1) => { lights.push(x, y, z, 1, .09, .04, 2.2 * k, R()); };
   // quiosques, máquinas e depósitos nas coberturas
-  function roofStuff(x, z, w, d, y, low) {
+  const bb = { v: null, el: 0 }, roofStuff = (x, z, w, d, y, low) => { const n = [parts.length, props.length, solids.length, lights.length]; maquinas(x, z, w, d, y, low); bar(bb, ix, iz, x, z, w, d, y, { parts, props, solids, lights }, n); };
+  function maquinas(x, z, w, d, y, low) {
     const n = Math.floor(clamp(w * d / 170, 1, 6));
     const k = Math.min(w, d);
     if (k < 9) return;
@@ -146,7 +147,7 @@ export function makeBlock(ix, iz) {
     add(x + dx * 2.1, y + 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, y + 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
   }
   if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
-  solMetro(0, ix, iz, solids); return { ix, iz, oco: ob, mon: an && an.mon, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+  solMetro(0, ix, iz, solids); return { ix, iz, bar: bb.v, oco: ob, mon: an && an.mon, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
 }
 
 // ---- colisões: campo de distância à volta de um ponto
@@ -155,7 +156,7 @@ export let modo = 0; // 0: a cidade de sempre; 1: elétrica
 export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; nx = 1e9; celas.clear(); cx0 = 1e9; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
-function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, bar: b.bar, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 /** já está feito? serve para espalhar o trabalho por várias imagens */
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {
