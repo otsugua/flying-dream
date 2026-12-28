@@ -1,10 +1,10 @@
-"""Gera os cinco bancos de som: docs/som/*.mp3 e src/som.json (onde está cada som dentro do ficheiro).
+"""Gera os seis bancos de som: docs/som/*.mp3 e src/som.json (onde está cada som dentro do ficheiro).
 Uso: python3 tools/som/montar.py [banco ...]      Precisa de numpy, scipy e ffmpeg."""
 import sys, os, json, hashlib, subprocess, tempfile, glob, numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, AQUI); os.chdir(AQUI)
 import ver, base, importlib; from scipy import signal as sg; from scipy.io import wavfile
 RAIZ = os.path.join(AQUI, '..', '..'); SAIDA = os.path.join(RAIZ, 'docs', 'som'); IND = os.path.join(RAIZ, 'src', 'som.json')
-BANCOS = dict(efeitos=(32000, 1, 80), ambiente=(32000, 2, 112), orquestra=(32000, 2, 128), techno=(44100, 2, 160), rua=(32000, 1, 72))   # taxa, canais, kbps
+BANCOS = dict(efeitos=(32000, 1, 80), ambiente=(32000, 2, 112), orquestra=(32000, 2, 128), techno=(44100, 2, 160), rua=(32000, 1, 72), clube=(32000, 2, 112))   # taxa, canais, kbps
 VOLTA = .06   # folga à volta de cada laço, para o MP3 não estragar a emenda
 def volume(x):
     """força ouvida: média das partes mais fortes, com menos peso para graves e agudos extremos"""

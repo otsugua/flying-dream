@@ -1,7 +1,7 @@
 // Elétrica: a segunda cidade. Mesma malha de ruas, outros edifícios: torres empilhadas, megatorres, pontes habitadas, painéis e hologramas.
 // Só dados e sempre iguais em cada quarteirão; o desenho dos painéis, do tráfego e dos hologramas está em eletricaview.js
 import { bar } from './bares.js'; import { ocoEm, fazOco } from './ocos.js'; import { futuroEm, fazFuturo } from './futuros.js';
-import { temMetro } from './rio.js';
+import { temMetro } from './rio.js'; import { abreBecos, passadico } from './becos.js'; import { clubeEm, casca, livraFrente } from './clubes.js';
 import { hash2, rng, lerp, clamp, smooth } from './util.js';
 export const TEC = 14, LED = 15; // estilos novos: fachada técnica e fita de luz
 export const PONTES = [34, 62, 98, 176, 214], FAIXAS = [[48, 80, 114], [88, 124]]; // alturas das pontes e das faixas de voo (avenidas, ruas): nunca se cruzam
@@ -12,7 +12,7 @@ export const CORES = [[.10, .80, 1], [1, .10, .52], [1, .15, .11], [1, .50, .10]
 const TEMAS = [[1, 0, 5], [2, 3, 1], [0, 4, 6], [5, 1, 0], [2, 6, 0], [3, 1, 4]];
 
 export function base(ix, iz, K) {
-  const { S, PX, PZ, AV, ST, downtown } = K, R = rng((hash2(ix, iz, 777) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R();
+  let becos = [], clu = null; const { S, PX, PZ, AV, ST, downtown } = K, R = rng((hash2(ix, iz, 777) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R();
   const X0 = ix * PX + AV / 2, Z0 = iz * PZ + ST / 2, W = PX - AV, D = PZ - ST, cx = X0 + W / 2, cz = Z0 + D / 2, X1 = X0 + W, Z1 = Z0 + D;
   const parts = [], props = [], solids = [], lights = [], trees = [], pan = [], holo = [];
   const zn = zona(cx, cz), T = TEMAS[(hash2(Math.floor(ix / 3), Math.floor(iz / 3), 41) * 3 + zn[0] * 3) | 0] || TEMAS[0], cor = () => T[R() < .55 ? 0 : R() < .7 ? 1 : 2];
@@ -78,11 +78,13 @@ export function base(ix, iz, K) {
     add(cx, 0, cz, W, .5, D, { s: S.DECK }); add(cx, .5, cz, 26, 1.1, 26, { r: 13, s: S.DECK, p: .3 }); cinta(cx, .7, cz, 26, 26, T[0], .3, 13); add(cx, 1.6, cz, 6, 2.2, 6, { r: 3, s: S.METAL }); holo.push([cx, 34 + r(0, 10), cz, r(15, 22), R() * 3 | 0, R(), T[0], T[1]]);
     for (const [a, b] of [[-1, -1], [1, 1], [1, -1], [-1, 1]]) empilhada(cx + a * (W / 2 - 11), cz + b * (D / 2 - 10), 20, 18, r(24, 78));
   } else {
-    const lots = []; (function split(x, z, w, d, n) { const big = lerp(27, 44, dt) * r(.85, 1.25); if (n > 4 || (w < big && d < big)) { lots.push([x, z, w, d]); return; } const f = r(.38, .62); if (w / d > r(.8, 1.2)) { split(x, z, w * f, d, n + 1); split(x + w * f, z, w * (1 - f), d, n + 1); } else { split(x, z, w, d * f, n + 1); split(x, z + d * f, w, d * (1 - f), n + 1); } })(X0, Z0, W, D, 0);
+    const lots = [], cortes = []; (function split(x, z, w, d, n) { const big = lerp(27, 44, dt) * r(.85, 1.25); if (n > 4 || (w < big && d < big)) { lots.push([x, z, w, d]); return; } const f = r(.38, .62); if (w / d > r(.8, 1.2)) { cortes.push([n, 'x', x + w * f, z, z + d]); split(x, z, w * f, d, n + 1); split(x + w * f, z, w * (1 - f), d, n + 1); } else { cortes.push([n, 'z', z + d * f, x, x + w]); split(x, z, w, d * f, n + 1); split(x, z + d * f, w, d * (1 - f), n + 1); } })(X0, Z0, W, D, 0); becos = abreBecos(lots, cortes, ix, iz, 1);
     const abre = Math.abs(ix + .5) < 1 && iz >= 0 && iz < 3; let hol = 0;
-    for (const [x, z, w, d] of lots) { const g = r(0, 2.2), q = R(), px = x + w / 2, pz = z + d / 2, k = Math.min(w, d) - g; let H = lerp(34, 92, R()) + dt * 30 * R(); if (q < .24 + dt * .45) H = lerp(110, 240, Math.pow(R(), 1.2)) * lerp(.8, 1.2, dt); if (q < dt * .12) H = lerp(240, 390, R()); if (abre) H = Math.min(H, ix === 0 && iz === 0 ? 24 + R() * 18 : 72 + iz * 30 + R() * 34);
+    clu = clubeEm(lots, becos, X0, Z0, W, D, ix, iz, 1); if (clu) { for (const s of casca(clu.v)) solids.push(s); for (const [x, z, w, d] of clu.restos) { const k = Math.min(w, d); if (k > 7.5) empilhada(x + w / 2, z + d / 2, w - .2, d - .2, 24 + 30 * hash2(ix, iz, 1217)); else add(x + w / 2, 0, z + d / 2, w, 9.2 + 2.4 * hash2(ix, iz, 1219), d, { s: S.PLAIN, seed: hash2(ix, iz, 1221), p: .4 }); } }
+    for (const [li, [x, z, w, d]] of lots.entries()) { if (li === clu?.i) continue; const g = r(0, 2.2), q = R(), px = x + w / 2, pz = z + d / 2, k = Math.min(w, d) - g; let H = lerp(34, 92, R()) + dt * 30 * R(); if (q < .24 + dt * .45) H = lerp(110, 240, Math.pow(R(), 1.2)) * lerp(.8, 1.2, dt); if (q < dt * .12) H = lerp(240, 390, R()); if (abre) H = Math.min(H, ix === 0 && iz === 0 ? 24 + R() * 18 : 72 + iz * 30 + R() * 34);
       if (H > 100 && k > 22 && R() < .20) discos(px, pz, k, H); else if (H > 95 && R() < .55) lamina(px, pz, w - g, d - g, H); else empilhada(px, pz, w - g, d - g, H);
       if (!hol && H > 60 && H < 120 && R() < .07) { hol = 1; holo.push([px, H + 24, pz, r(11, 16), R() * 3 | 0, R(), T[0], T[1]]); } }
+    for (const b of becos) { const q = passadico(b, parts, ix, iz); if (q) add(...q, { s: S.RIBBON, seed: hash2(ix, iz, 837), p: .3 }); }
   }
 
   // ---- painéis: ecrãs, letreiros verticais e fitas de texto, nas faces que se veem da rua
@@ -102,7 +104,8 @@ export function base(ix, iz, K) {
   for (const z of [16, 48, 80]) for (const sx of [1, -1]) lamp(ix * PX + (sx > 0 ? 11.6 : PX - 11.6), iz * PZ + z, sx > 0 ? -1 : 1, 0); for (const x of [16, 48, 80, 112]) for (const sz of [1, -1]) lamp(ix * PX + x, iz * PZ + (sz > 0 ? 7.2 : PZ - 7.2), 0, sz > 0 ? -1 : 1);
   if (kind > .78) for (let i = 0; i < 6; i++) for (const a of [13.4, PX - 13.4]) if (R() < .4) trees.push(ix * PX + a, 0, iz * PZ + 20 + i * 12, r(.5, .75), R() * 6.28);
   for (let i = 0; i < parts.length; i += 12) { const e = (i / 12 % 7) * .014; parts[i + 4] += e; parts[i + 6] += e; } // milímetros de diferença, para duas faces nunca calharem no mesmo plano e tremerem
-  return { ix, iz, bar: bb.v, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
+  if (clu) livraFrente(clu.v, trees);
+  return { ix, iz, becos, bar: bb.v, clube: clu && clu.v, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
 }
 
 /** pontes habitadas: só onde há fachada dos dois lados à mesma altura */

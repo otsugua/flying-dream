@@ -1,6 +1,6 @@
 // O que está na rua: só dados e sempre iguais em cada quarteirão. O desenho e as reações estão em rua.js
-import { hash2, rng, clamp } from './util.js'; import { lojaDe } from './ritmo.js';
-import { temMetro, temEstacao, solMetro } from './rio.js';
+import { hash2, rng, clamp } from './util.js'; import { LOJAS, lojaDe } from './ritmo.js';
+import { temMetro, temEstacao, solMetro } from './rio.js'; import { mobilaBecos } from './becos.js'; import { naFrente, nela } from './clubes.js';
 const PX = 128, PZ = 96, AV = 30, ST = 20, P2 = Math.PI / 2;
 // carros: comprimento, meia largura, altura do capô, altura do tejadilho, cabine de..a (z), eixos (frente, trás), raio da roda
 export const CARROS = [
@@ -11,9 +11,11 @@ export const CARROS = [
   { n: 'táxi', L: 4.6, hw: .91, belt: .93, top: 1.43, c0: -1.62, c1: 1.02, zf: 1.42, zt: -1.38, rr: .33 },
   { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 },
 ];
-export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19, CHUVA: 20 };
+export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19, CHUVA: 20, PORTAF: 21, ESCADA: 22, ESCADA0: 23, CANO: 24, CONDUTA: 25, ESTENDAL: 26, FIADA: 27, VEDACAO: 28, GATO: 29 };
 // letreiros de cada género de loja: [néon, pintados], pela ordem de PAL em rua.js
-const DIZ = [[[5, 21, 22], [24, 34, 61]], [[15], [25, 32, 62]], [[63], [64]], [[65], [66, 67]], [[21, 68], [31, 69, 70]], [[71], [28, 33, 72, 73]], [[14], [26]], [[11, 23, 19], [74]], [[1, 4, 3, 6], [75, 76]], [[77], [29]], [[78, 79], 0], [[80, 81], 0], [[82, 83], 0], [[1, 6, 7, 20], 0], [[10, 21], 0]];
+const DIZ = [[[5, 21, 22], [24, 34, 61]], [[15], [25, 32, 62]], [[63], [64]], [[65], [66, 67]], [[21, 68], [31, 69, 70]], [[71], [28, 33, 72, 73]], [[14], [26]], [[11, 23, 19], [74]], [[1, 4, 3, 6], [75, 76]], [[77], [29]], [[78, 79], 0], [[80, 81], 0], [[82, 83], 0], [[1, 6, 7, 20], 0], [[10, 21], 0],
+  [[84, 85], [24, 85]], [[86], [30, 87]], [[88], [89, 90]], [[91], [92, 93]], [[94], [95, 96]], [[97], [98]], [[21], [99, 100]], [[22, 101], [101, 102]], [[103, 104], 0], [[105, 106], 0], [[107, 108], 0], [[109, 110], 0], [[111, 112], 0]];
+/** nomes de discoteca, em PAL */ export const CLUBES = [113, 114, 115, 116, 118, 119];
 const cel = [1.65, 0, 0, 3.2, 2.9, 4.4], fr = (x) => x - Math.floor(x);
 const celula = (s, seed) => s === 1 ? 2.7 + .9 * fr(seed * 7) : s === 2 ? 2.3 + .8 * fr(seed * 5) : s === 16 ? 2.5 + .6 * fr(seed * 7) : cel[s];
 
@@ -50,7 +52,7 @@ export function fazMobilia(ix, iz, bl) {
     const pal = R(), comToldo = R() < .56, cor = R() * 8 | 0, F = [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]];
     for (const [fi, [nx, nz, fora, len, sg]] of F.entries()) {
       if (fora < -2.7) { continue; } const nc = Math.max(1, Math.floor(len / celula(s, seed) + .5)), c = len / nc, yaw = Math.atan2(nx, nz), fx = x + nx * w / 2, fz = z + nz * d / 2, dentro = (t, f = .4) => { const a = fx + nx * f + (nz ? sg * (t - len / 2) : 0), b = fz + nz * f + (nx ? sg * (t - len / 2) : 0); return [a, b, base.some((j) => j !== i && Math.abs(a - P[j]) < P[j + 4] / 2 + .05 && Math.abs(b - P[j + 2]) < P[j + 6] / 2 + .05)]; };
-      for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, L = 2 * c; if (L > 9.2) continue; const [a, b, tapa] = dentro(t); if (tapa) continue; const u = R(), v = R(), e = R(), lj = lojaDe(fi, q, seed, bl.pan ? 1 : 0), mesa = !lj.morta && (lj.t === 0 || lj.t === 8 || lj.t === 10 || lj.t === 13), [dn, dp] = DIZ[lj.t];
+      for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, L = 2 * c; if (L > 9.2) continue; const [a, b, tapa] = dentro(t); if (tapa) continue; const u = R(), v = R(), e = R(), lj = lojaDe(fi, q, seed, bl.pan ? 1 : 0), mesa = !lj.morta && LOJAS[lj.t].mesa, [dn, dp] = DIZ[lj.t];
         if (comToldo && u < .72) { o.tol.push({ x: a - nx * .38, y: 4.42, z: b - nz * .38, yaw, w: L * .90, s: pal, nx, nz, id: k + 't' + o.tol.length }); if (mesa) { const [m, n] = dentro(t, 1.35); if (livre(m, n, 1.5)) for (const g of L > 5.4 ? [-1, 1] : [0]) { const aa = m + (nz ? g * L * .24 : 0), bb = n + (nx ? g * L * .24 : 0); o.it.push({ t: IT.ESPLANADA, x: aa, z: bb, yaw: yaw + P2, s: pal }); sol(aa, bb, 0, 0, .74, .34, .34, .3); } } }
         if (v < .46) { const neon = e < noite * .8, W = Math.min(L * .72, 3.6); o.neo.push({ x: a - nx * .30, y: 4.84, z: b - nz * .30, yaw, w: W, h: neon ? .62 : .56, c: neon || !dp ? dn[(e * 97 | 0) % dn.length] : dp[(e * 89 | 0) % dp.length], rot: 0, lj, cor: neon ? (cor + (e * 31 | 0)) % 6 : 8 + ((pal * 8 | 0) % 4), s: e, nx, nz }); } }
       // letreiros verticais, presos de topo à fachada
@@ -80,6 +82,7 @@ export function fazMobilia(ix, iz, bl) {
       for (let t = 1 + Q() * 3; t < len - 1; t += 1.6 + Q() * 5.5) { const u = Q(), T = u < .13 + .07 * gasto ? IT.SACOS : u < .25 ? IT.CAIXAS : u < .275 ? IT.CONTENTOR : u < .32 ? IT.PALETE : u < .86 ? IT.ERVAS : -1; if (T < 0) continue; const [a, b] = em(t, T === IT.CONTENTOR ? .72 : T === IT.ERVAS ? .10 : T === IT.PALETE ? .16 : .46); if (tapa(a, b) || (T !== IT.ERVAS && (perto(a, b, T === IT.CONTENTOR ? 2 : 1.25) || !livre(a, b, .9)))) continue; o.it.push({ t: T, x: a, z: b, yaw: yaw + (T === IT.SACOS || T === IT.CAIXAS ? (Q() - .5) * 1.2 : 0), s: Q() }); if (T === IT.CONTENTOR) sol(a, b, yaw, 0, 1.28, .92, .56); else if (T === IT.CAIXAS) sol(a, b, yaw, 0, .5, .42, .3); }
     }
   }
+  mobilaBecos(o, bl, { IT, dec, sol, el: bl.pan ? 1 : 0 });
   // caixas de elevador e casas de máquinas nos telhados: as paredes que só vê quem voa
   // muros baixos (praças, parques) e pilares do viaduto: onde se pinta à vontade
   for (let i = 0; i < P.length; i += 12) { const h = P[i + 5], w = P[i + 4], d = P[i + 6], x = P[i], z = P[i + 2]; if (P[i + 1] > .1 || h < .7 || h > 4 || P[i + 7] > .05 || P[i + 8] !== 1 || Math.max(w, d) < 6) continue; for (const [nx, nz, len, q] of [[0, 1, w, d], [0, -1, w, d], [1, 0, d, w], [-1, 0, d, w]]) { if (len < 5) continue; const H = Math.min(h * .84, 1.7), W = H * 2; for (let t = 1.5 + Q() * 4; t < len - W; t += W + .4 + Q() * Q() * 11) { const a = x + nx * (w / 2 + .02) + (nz ? t + W / 2 - len / 2 : 0), b = z + nz * (d / 2 + .02) + (nx ? t + W / 2 - len / 2 : 0); if (a < X0 - 1.5 || a > X1 + 1.5 || b < Z0 - 1.5 || b > Z1 + 1.5 || base.some((j) => j !== i && Math.abs(a + nx * .2 - P[j]) < P[j + 4] / 2 && Math.abs(b + nz * .2 - P[j + 2]) < P[j + 6] / 2 && P[j + 1] < 1)) continue; dec(a, h * .5, b, Math.atan2(nx, nz), W, H, h < 1.1 ? 8 + (Q() * 8 | 0) : Q() * 16 | 0, 130); } } }
@@ -90,6 +93,7 @@ export function fazMobilia(ix, iz, bl) {
     if (Q() < .10) { const t0 = 26 + Q() * (n - 60); if (!o.car.some((c) => { const p = av ? c.z - bs : c.x - bs, e = Math.abs((av ? c.x : c.z) - eixo); return e < 12 && Math.sign((av ? c.x : c.z) - eixo) === lado && p > t0 - 4 && p < t0 + 9; })) for (let i = 0; i < 3; i++) { const [a, e] = em(av ? 9.1 : 4.8, t0 + i * 2.1); o.it.push({ t: IT.BARREIRA, x: a, z: e, yaw: rumo + (Q() - .5) * .25, s: Q() }); sol(a, e, rumo, 0, 1.02, .95, .12); } } }
   // cabos entre candeeiros, ao longo e por cima da avenida
   if (!rio) { const H = 7.9, lj = (x0, z0, x1, z1, n) => { for (let i = 0; i < n; i++) o.cab.push([x0, H - i * .42 - Q() * .15, z0, .7 + Q() * 1.3, x1, H - i * .42 - Q() * .15, z1, .014 + .008 * Q()]); }; if (Q() < .8) { const x = X + 11.6; lj(x, Z + 16, x, Z + 48, 3); lj(x, Z + 48, x, Z + 80, 3); } if (Q() < .6) { const x = X + PX - 11.6; lj(x, Z + 16, x, Z + 48, 2); lj(x, Z + 48, x, Z + 80, 2); } for (const q of [16, 80]) if (Q() < .35) lj(X + 11.6, Z + q, X - 11.6, Z + q, 2); if (Q() < .6) for (const q of [16, 48, 80]) lj(X + q, Z + 7.2, X + q + 32, Z + 7.2, 2); }
+  if (bl.clube) { const b = bl.clube, F = (q) => !naFrente(b, q.x, q.z) && !nela(b, q.x, q.z); o.it = o.it.filter(F); o.dec = o.dec.filter(F); o.neo = o.neo.filter((q) => !nela(b, q.x, q.z, .3)); o.sol = o.sol.filter((q) => F(q) || q.R > 1.7 && !nela(b, q.x, q.z)); }
   return o;
 }
 /** fase dos semáforos: 0 vermelho, 1 amarelo, 2 verde */

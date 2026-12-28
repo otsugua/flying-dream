@@ -24,6 +24,8 @@ A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até a
 Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quantos carros há, que lojas estão abertas e quando enchem as esplanadas e os bares. O dia da semana escolhe-se em Pausa, Mundo.
 
 - **Sítios onde se entra:** as lojas abertas, as carruagens do metro quando param na estação e os bares em alguns terraços. Entra-se a andar.
+- **Discotecas:** abrem ao fim da tarde e fecham de manhã. Entra-se pela porta ou a voar, pela claraboia aberta no telhado. Na pista, a ação (X no comando, F no teclado) põe a pessoa a dançar; andar pára. As luzes e quem dança seguem o compasso da música que lá se ouve. Ao longe, dão-se pelos projetores no telhado.
+- **Becos:** passagens estreitas entre prédios, com escadas de incêndio, contentores, graffitis, portas de serviço e cordões de luz.
 - **Acontecimentos:** um músico de rua, um carro avariado, uma falha de luz num quarteirão, uma ambulância e, ao domingo de manhã, uma feira nos jardins. Acontecem sem aviso.
 
 ## Controlos
@@ -46,8 +48,6 @@ Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quanto
 | Esconder botões | | View | H |
 
 **Voo livre ou Perícia:** na Pausa escolhes como voas. O Livre é o de sempre. Em Perícia a velocidade ganha-se: mergulhar dá balanço, subir e curvar apertado gastam-no, passar rente às paredes, à rua ou ao rio empurra-te, e tocar custa quase tudo. Um toque de travão a meio de uma curva roda-te depressa; se o largares quando já olhas para a saída, sais mais rápido. Não há pontos: sentes no vento, no rasto, na câmara e no som.
-
-**Fachadas:** voa contra uma parede sem acelerar e corres por ela. Parado, ficas agarrado; Subir salta, Descer larga.
 
 **A rua reage:** um carro abana e dá sinal se pousares nele, os toldos fazem-te saltar, o vapor abre-se à tua passagem e os néons e semáforos refletem-se no chão molhado.
 
@@ -79,7 +79,7 @@ Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quanto
 
 **Pausa:** as opções estão em cinco separadores (Mundo, Jogo, Controlos, Imagem e Som), uma por linha, com o jogo à vista ao lado para se ver o que muda. Tudo se faz com o comando: LB e RB trocam de separador, cima e baixo escolhem a linha, esquerda e direita mudam o valor, A confirma e B volta ao jogo. No teclado são as setas, Q e E, Enter e Esc. Em Controlos aparece o mapa de botões do aparelho que estás a usar.
 
-**Som:** a música acompanha o voo: quase nada quando estás parado, inteira quando aceleras. Na cidade normal é orquestral, com uma harmonia para cada ambiente (com o dia e noite, muda com a hora); na Elétrica é techno a 130 batidas por minuto. O vento muda com a velocidade e a altura, os passos com o chão, e o que está na cidade ouve-se do lado certo. Os volumes da música, dos efeitos e do ambiente acertam-se em separado.
+**Som:** a música acompanha o voo: quase nada quando estás parado, inteira quando aceleras. Na cidade normal é orquestral, com uma harmonia para cada ambiente (com o dia e noite, muda com a hora); na Elétrica é techno a 130 batidas por minuto. O vento muda com a velocidade e a altura, os passos com o chão, e o que está na cidade ouve-se do lado certo. A música desliga-se em Pausa, Som, sem calar o resto, e os volumes da música, dos efeitos e do ambiente acertam-se em separado.
 
 Em Imagem há um limite de 30 fps, que poupa bateria e aquece menos. "Mostrar fps" põe um contador no canto: imagens por segundo, o mínimo do último meio segundo e a resolução em uso.
 
@@ -118,7 +118,7 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/audio.js`: o que se ouve, a que volume e em que espaço (`EF`: sons de cada acontecimento; `VOL`: equilíbrio geral; `update`: vento, chuva, rio e cidade)
 - `src/musica.js`: as duas partituras (`Epica`, `Tecno`, `MODOS`: acordes e melodias de cada ambiente). Tocam ao vivo a partir de sons soltos, com um segundo de avanço, e seguem a intensidade do voo
 - `src/ouvido.js`: onde está quem ouve, o chão que pisa e o que há à volta; `src/salas.js`: os ecos; `src/banco.js`: descarrega os bancos
-- `tools/som/`: `base`, `orquestra`, `techno`, `efeitos` e `ambiente` fazem os sons; `montar.py` junta-os em `docs/som/*.mp3` e escreve `src/som.json` (precisa de numpy, scipy e ffmpeg; depois, `npm run build`)
+- `tools/som/`: `base`, `orquestra`, `techno`, `efeitos`, `ambiente` e `clube` fazem os sons (o das discotecas só se descarrega quando há uma por perto); `montar.py` junta-os em `docs/som/*.mp3` e escreve `src/som.json` (precisa de numpy, scipy e ffmpeg; depois, `npm run build`)
 - Medir: `ver.py` (espectros), `emendas.py` (estalos nos laços), `ouve.mjs` (grava uma das músicas), `cenas.sh` (um voo inteiro, com o nível de cada canal) e `mede.py`
 
 ## Onde mexer
@@ -139,6 +139,8 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/body.js`: a personagem: malha, pele e roupa; a cabeça sai na primeira pessoa. `src/gente.js`: as pessoas da rua; `src/transito.js`: os carros, os semáforos e as paragens; `src/rua.js`: desenha tudo o que está na rua
 - `src/ritmo.js`: quanta gente, quantos carros e que lojas abrem a cada hora (`LOJAS`); `src/acontece.js`: os pequenos acontecimentos e de quanto em quanto tempo surgem; `src/rede.js`: o quarteirão sem luz
 - `tools/montras/cena.js`: as cenas das lojas, em geometria; `src/montras.js` desenha-as como montra na fachada e `src/sala.js` como sala; `src/lugares.js`: a loja aberta à frente do jogador; `src/carruagem.js`: o interior do metro; `src/bares.js` e `src/terraco.js`: os bares nos terraços
+- `src/becos.js`: onde se abrem os becos e o que têm; `src/becogeo.js`: as formas
+- `src/clubes.js`: onde ficam as discotecas, horário, paredes, mobília e quem lá está; `src/clube.js`: o desenho, as luzes e o compasso (`BPM`). As luzes nunca piscam mais de três vezes por segundo e ficam calmas com "Reduzir movimento"
 - `src/fontes.js`: que sons saem de cada sítio (bares, carros, metro, músico, sirene) e o que os abafa
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica

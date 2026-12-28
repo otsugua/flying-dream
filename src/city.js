@@ -2,7 +2,7 @@
 import { hash2, rng, vnoise, lerp, clamp, smooth } from './util.js';
 import { mobilia, limpaMobilia } from './mobilia.js'; import { base, pontes } from './eletrica.js';
 import { ocoEm, fazOco } from './ocos.js'; import { RIO, filaRio, margem, terreno, zRio, ponte, solPonte, solMetro, margens } from './rio.js';
-import { antigoEm, fazAntigo } from './antigo.js'; import { bar } from './bares.js';
+import { antigoEm, fazAntigo } from './antigo.js'; import { bar } from './bares.js'; import { abreBecos, passadico } from './becos.js'; import { clubeEm, casca, livraFrente } from './clubes.js';
 export const PX = 128, PZ = 96, AV = 30, ST = 20; // passo da malha e largura de avenidas (ao longo de z) e ruas (ao longo de x)
 export const S = { GLASS: 0, GRID: 1, PIERS: 2, RIBBON: 3, BRICK: 4, STEEL: 5, LOUVER: 6, PLAIN: 7, LAMP: 8, BEACON: 9, WOOD: 10, GRASS: 11, METAL: 12, DECK: 13, CLASSICA: 16, MANSARDA: 17, LUCARNA: 18, PEDRA: 19 }; // 14 e 15 são da Elétrica
 export const STRIDE = 12; // x y z yaw | w h d raio | afunilamento estilo semente parapeito
@@ -14,7 +14,7 @@ export function downtown(x, z) {
 }
 
 export function makeBlock(ix, iz) {
-  const R = rng((hash2(ix, iz, 1) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R();
+  let becos = [], clu = null; const R = rng((hash2(ix, iz, 1) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R();
   const X0 = ix * PX + AV / 2, Z0 = iz * PZ + ST / 2, W = PX - AV, D = PZ - ST, cx = X0 + W / 2, cz = Z0 + D / 2;
   const parts = [], props = [], solids = [], lights = [], trees = [];
   const add = (x, y, z, w, h, d, o = {}) => {
@@ -58,7 +58,7 @@ export function makeBlock(ix, iz) {
     }
     if (H < 125 || k < 20) {
       const s = q < .3 ? S.GRID : q < .55 ? S.PIERS : q < .78 ? S.RIBBON : S.GLASS;
-      if (R() < .5) { const y = add(x, 0, z, w, H, d, { s, seed, p: .5, r: s === S.GLASS && R() < .5 ? r(2, 5) : 0 }); roofStuff(x, z, w, d, y); }
+      if (R() < .5) { const y = add(x, 0, z, w, H, d, { s, seed, p: .5, r: s === S.GLASS && R() < .5 ? r(2, 5) * (becos.length ? 0 : 1) : 0 }); roofStuff(x, z, w, d, y); }
       else {
         const h1 = H * r(.45, .7), f = r(.68, .86); add(x, 0, z, w, h1, d, { s, seed, p: .5 });
         const y = add(x + r(-.5, .5) * w * (1 - f), h1, z + r(-.5, .5) * d * (1 - f), w * f, H - h1, d * f, { s, seed, p: .5 }); roofStuff(x, z, w * f * .8, d * f * .8, y);
@@ -81,7 +81,7 @@ export function makeBlock(ix, iz) {
       const D0 = k * .92, ph = r(8, 16); add(x, 0, z, w, ph, d, { s: S.GRID, seed, p: .5 });
       const y = add(x, ph, z, D0, H - ph, D0, { s: R() < .5 ? S.RIBBON : S.GLASS, seed, r: D0 / 2, p: .6 }); const y2 = add(x, y, z, D0 * .6, 6, D0 * .6, { s: S.LOUVER, r: D0 * .3, p: .4 }); if (H > 190) mast(x, y2, z, r(14, 30));
     } else if (t < .74) { // obelisco afunilado
-      const f = r(.45, .68), s = R() < .5 ? S.GLASS : S.PIERS; const y = add(x, 0, z, w * .94, H, d * .94, { s, seed, t: f, r: R() < .4 ? 4 : 0 }); add(x, y, z, w * f * .7, 6, d * f * .7, { s: S.LOUVER, p: .3 }); mast(x, y + 6, z, r(16, 40)); 
+      const f = r(.45, .68), s = R() < .5 ? S.GLASS : S.PIERS; const rr = R() < .4 ? 4 : 0, ph = becos.length ? add(x, 0, z, w, 9 + 7 * seed, d, { s: S.GRID, seed, p: .5 }) : 0, y = add(x, ph, z, w * .94, H - ph, d * .94, { s, seed, t: f, r: rr }); /* ao pé de um beco assenta num embasamento direito */ add(x, y, z, w * f * .7, 6, d * f * .7, { s: S.LOUVER, p: .3 }); mast(x, y + 6, z, r(16, 40)); 
     } else { // lâmina simples e alta
       const s = [S.GRID, S.RIBBON, S.PIERS, S.STEEL][R() * 4 | 0], nz = R() < .5; const ww = nz ? w * .9 : Math.max(16, w * .62), dd = nz ? Math.max(16, d * .62) : d * .9;
       add(x, 0, z, w, r(6, 14), d, { s: S.STEEL, p: .5 }); const y = add(x, 0, z, ww, H, dd, { s, seed, p: .7 }); roofStuff(x, z, ww, dd, y); if (H > 180) { corners(x, y, z, ww, dd); if (R() < .5) mast(x + ww * .3, y, z, r(12, 28)); }
@@ -119,17 +119,19 @@ export function makeBlock(ix, iz) {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28, x = cx + Math.cos(a) * 43, z = cz + Math.sin(a) * 33; trees.push(x, .5, z, r(.7, 1), R() * 6.28); }
   } else {
     // subdivide o quarteirão em lotes
-    const lots = [];
+    const lots = [], cortes = [];
     (function split(x, z, w, d, n) {
       const big = lerp(30, 50, dt) * r(.85, 1.25);
       if (n > 4 || (w < big && d < big)) { lots.push([x, z, w, d]); return; }
-      if (w / d > r(.8, 1.2)) { const f = r(.38, .62); split(x, z, w * f, d, n + 1); split(x + w * f, z, w * (1 - f), d, n + 1); }
-      else { const f = r(.38, .62); split(x, z, w, d * f, n + 1); split(x, z + d * f, w, d * (1 - f), n + 1); }
+      if (w / d > r(.8, 1.2)) { const f = r(.38, .62); cortes.push([n, 'x', x + w * f, z, z + d]); split(x, z, w * f, d, n + 1); split(x + w * f, z, w * (1 - f), d, n + 1); }
+      else { const f = r(.38, .62); cortes.push([n, 'z', z + d * f, x, x + w]); split(x, z, w, d * f, n + 1); split(x, z + d * f, w, d * (1 - f), n + 1); }
     })(X0, Z0, W, D, 0);
+    becos = abreBecos(lots, cortes, ix, iz, 0);
     // a avenida central fica mais aberta para a vista inicial
     const open = Math.abs(ix + .5) < 1 && iz >= 0 && iz < 3;
-    for (const [x, z, w, d] of lots) {
-      if (R() < .035) continue;
+    clu = clubeEm(lots, becos, X0, Z0, W, D, ix, iz, 0); if (clu) { for (const s of casca(clu.v)) solids.push(s); for (const [x, z, w, d] of clu.restos) { const k = Math.min(w, d); if (k > 7.5) building(x + w / 2, z + d / 2, w - .2, d - .2, 18 + 20 * hash2(ix, iz, 1217)); else add(x + w / 2, 0, z + d / 2, w, 9.2 + 2.4 * hash2(ix, iz, 1219), d, { s: S.PLAIN, seed: hash2(ix, iz, 1221), p: .4 }); } }
+    for (const [li, [x, z, w, d]] of lots.entries()) {
+      if (R() < .035 || li === clu?.i) continue;
       const g = R() < .5 ? 0 : r(0, 2.4), q = R();
       let H = lerp(20, 58, R()) + dt * 40 * R();
       if (q < .16 + dt * .5) H = lerp(80, 210, Math.pow(R(), 1.3)) * lerp(.75, 1.25, dt);
@@ -137,6 +139,7 @@ export function makeBlock(ix, iz) {
       if (open) H = Math.min(H, (ix === 0 && iz === 0 ? 22 : 60) + iz * 34 + R() * (ix === 0 && iz === 0 ? 14 : 26)); // à esquerda vê-se do terraço o caminho para a estufa e a torre oca
       building(x + w / 2, z + d / 2, w - g, d - g, H);
     }
+    for (const b of becos) { const q = passadico(b, parts, ix, iz); if (q) add(...q, { s: S.RIBBON, seed: hash2(ix, iz, 837), p: .3 }); }
   }
   // candeeiros e árvores de passeio
   const lampZ = [16, 48, 80], lampX = [16, 48, 80, 112];
@@ -147,7 +150,8 @@ export function makeBlock(ix, iz) {
     add(x + dx * 2.1, y + 7.95, z + dz * 2.1, dx ? .9 : .32, .13, dz ? .9 : .32, { s: S.LAMP, prop: 1, ghost: 1 }); lights.push(x + dx * 2.1, y + 7.8, z + dz * 2.1, 1, .62, .3, 1.5, -1);
   }
   if (kind > .3) for (let i = 0; i < 6; i++) { const z = iz * PZ + 20 + i * 12; if (R() < .7) trees.push(ix * PX + 13.4, 0, z, r(.55, .85), R() * 6.28); if (R() < .7) trees.push(ix * PX + PX - 13.4, 0, z, r(.55, .85), R() * 6.28); }
-  solMetro(0, ix, iz, solids); return { ix, iz, bar: bb.v, oco: ob, mon: an && an.mon, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
+  if (clu) livraFrente(clu.v, trees);
+  solMetro(0, ix, iz, solids); return { ix, iz, becos, bar: bb.v, clube: clu && clu.v, oco: ob, mon: an && an.mon, parts: new Float32Array(parts), props: new Float32Array(props), solids, lights: new Float32Array(lights), trees: new Float32Array(trees) };
 }
 
 // ---- colisões: campo de distância à volta de um ponto
@@ -156,7 +160,7 @@ export let modo = 0; // 0: a cidade de sempre; 1: elétrica
 export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; nx = 1e9; celas.clear(); cx0 = 1e9; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
-function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, bar: b.bar, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
+function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, becos: b.becos, bar: b.bar, clube: b.clube, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
 /** já está feito? serve para espalhar o trabalho por várias imagens */
 export const temBloco = (ix, iz) => cache.has(ix + ',' + iz);
 export function block(ix, iz) {

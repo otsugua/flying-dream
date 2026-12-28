@@ -1,7 +1,7 @@
 // Som com origem: cada música, voz ou máquina vem de um sítio. Ouve-se abafada na rua, abre-se à porta e enche a sala lá dentro.
 // Há um laço por género; toca o que está mais perto e, quando outro passa a estar mais perto, o som muda-se para lá
 import { aberta } from './ritmo.js'; import { corrente } from './rede.js';
-const K = { 0: ['loica', .34], 2: ['maquinas', .30], 7: ['radio', .26], 8: ['jazz', .62], 10: ['loica', .36], 11: ['arcada', .34], 13: ['tecnobar', .66] };
+const K = { 0: ['loica', .34], 2: ['maquinas', .30], 7: ['radio', .26], 8: ['jazz', .62], 10: ['loica', .36], 11: ['arcada', .34], 13: ['tecnobar', .66], 15: ['loica', .24], 22: ['loica', .26], 25: ['loica', .38], 26: ['radio', .22] };
 export class Fontes {
   constructor(snd) { this.s = snd; this.V = new Map(); this.extra = []; this.t = -1; this.duck = 0; }
   /** p: jogador; dentro: id do sítio onde se está (café, bar), ou nulo */
@@ -17,8 +17,8 @@ export class Fontes {
       if (!v) { v = this.liga(k, q, pan, fc, t); if (!v) continue; } else { v.p?.pan.setTargetAtTime(pan, t, .08); v.f.frequency.setTargetAtTime(fc, t, .12); if (Math.abs(q.r - v.r) > .003) { v.r = q.r; v.n.playbackRate.setTargetAtTime(q.r, t, .1); } } v.g.gain.setTargetAtTime(q.G, t, .15); v.e.gain.setTargetAtTime((k === 'comboio' || k === 'mono' ? .6 : .25) + .5 * Math.min(1, q.d / 40), t, .3); v.u = t; if (k !== 'loica' && k !== 'maquinas' && k !== 'sirene' && k !== 'comboio' && k !== 'mono') du = Math.max(du, q.G); }
     for (const [k, v] of this.V) if (v.u !== t && !v.sai) { v.sai = t; v.g.gain.setTargetAtTime(0, t, .3); } else if (v.sai && t - v.sai > 1.6) this.para(k, v);
     // a banda sonora afasta-se quando há música a sério ali ao lado
-    du = Math.min(1, du * 3.2); this.duck += (du - this.duck) * .05; if (Math.abs(this.duck - (this.dq ?? 0)) > .03) { this.dq = this.duck; s.baixa = 1 - .72 * this.duck; s.volumes(); }
+    du = Math.min(1, du * 3.2); this.duck += (du - this.duck) * .05; if (Math.abs(this.duck - (this.dq ?? 0)) > .03) { this.dq = this.duck; s.baixa = 1 - (this.V.has('casa') || this.V.has('cave') ? .97 : .72) * this.duck; s.volumes(); }
   }
-  liga(k, q, pan, fc, t) { const s = this.s, c = s.c, T = k === 'comboio' || k === 'mono' ? s.ta : s.tr; if (!T) return null; const g = s.G(0), f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .4; f.frequency.value = fc; const n = T.som(k, t, f, { g: 1, r: q.r }); if (!n) return null; const p = c.createStereoPanner ? c.createStereoPanner() : null; if (p) { p.pan.value = pan; f.connect(p); p.connect(g); } else f.connect(g); g.connect(s.bE); const e = s.G(.3, s.bER); g.connect(e); const v = { id: q.id, n, g, f, p, e, r: q.r, u: t }; this.V.set(k, v); return v; }
+  liga(k, q, pan, fc, t) { const s = this.s, c = s.c, T = k === 'comboio' || k === 'mono' ? s.ta : k === 'casa' || k === 'cave' ? s.tb : s.tr; if (!T) return null; const g = s.G(0), f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .4; f.frequency.value = fc; const n = T.som(k, t, f, { g: 1, r: q.r }); if (!n) return null; const p = c.createStereoPanner ? c.createStereoPanner() : null; if (p) { p.pan.value = pan; f.connect(p); p.connect(g); } else f.connect(g); g.connect(s.bE); const e = s.G(.3, s.bER); g.connect(e); const v = { t0: t, id: q.id, n, g, f, p, e, r: q.r, u: t }; this.V.set(k, v); return v; }
   para(k, v) { try { v.n.stop(); } catch {} for (const x of [v.n, v.g, v.f, v.p, v.e]) x?.disconnect(); this.V.delete(k); }
 }

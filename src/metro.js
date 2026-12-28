@@ -1,6 +1,6 @@
 // O rio, as pontes e o metro em movimento: o que se desenha à volta de quem joga, comboios com horário e andar às costas deles
 import * as T from 'three';
-import { block, extra, floorAt, sdf, perto, piso, modo, PX, PZ } from './city.js';
+import { block, extra, floorAt, piso, modo, PX, PZ } from './city.js';
 import { RIO, zRio, margem, temPonte, ponte, VIA, via, comboios, portas, temEstacao } from './rio.js';
 import { Carruagem } from './carruagem.js'; import { geoPonte, geoCais, geoCelula, geoTrem, geoVia, geoEstacao } from './obrageo.js';
 import { materiais, Lote, AGUA_VS, AGUA_FS, texOndas, EST_VS, EST_FS, SOMV_VS, SOMV_FS, FAR_VS, FAR_FS } from './obra.js';
@@ -33,7 +33,7 @@ export class Obras {
   // ---- antes de mover a pessoa: horário, sólidos dos comboios e quem vai às costas deles
   antes(dt, time) {
     this.t = time; const pl = this.pl, p = pl.pos, Vm = VIA[modo], o = this.o ||= []; let car = null;
-    if (pl.mode === 'ground') { floorAt(p.x, p.z, pl.feet + .5, .1); car = piso.s?.mv || null; } else if (pl.mode === 'wall') { sdf(p.x, p.y, p.z, null, 6); car = perto.s?.mv || null; } else if (pl.mode === 'sit') car = pl.carro || null;
+    if (pl.mode === 'ground') { floorAt(p.x, p.z, pl.feet + .5, .1); car = piso.s?.mv || null; } else if (pl.mode === 'sit') car = pl.carro || null;
     const din = this.oca.dentro = this.oca.esta(p); if (din) car = this.oca.c; else if (this.din && pl.mode === 'air' && this.oca.c) pl.vel.add(this.oca.c.vel); this.din = din; // lá dentro vai-se com o comboio, mesmo a pairar
     const L = comboios(modo, p.x, p.z, time, 1150, this.L), vistos = this.vistos ||= new Set(); vistos.clear(); this.cl.length = 0;
     for (const t of L) for (let i = 0; i < Vm.car; i++) {

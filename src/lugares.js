@@ -44,6 +44,6 @@ export class Lugares {
   }
   /** depois de mover a pessoa: luz, desenho e quem lá está */
   update(dt) {
-    const q = this.q, v = U.uVao.value; if (!q) { v.w = 0; U.uSalaL.value.w = 0; this.G.visible = false; return; } const o = this.org, L = LOJAS[this.t].luz, e = (this.t === 14 ? .72 : 1) * (1.05 + .35 * q.lj.a[2]) * (.85 + .6 * U.uWin.value.x) * (.06 + .94 * corrente(q.x, q.z)); this.G.visible = true; this.G.position.set(q.x - o.x, 0, q.z - o.z); v.set(q.x - o.x, q.z - o.z, q.L / 2 - .02, this.k); U.uVaoN.value.set(q.nx, q.nz, this.px, 0); U.uSala.value.set(caixa.x - o.x, caixa.z - o.z, q.nx, q.nz); U.uSalaD.value.set(q.L / 2, PROF / 2, -.2, TETO + .1); U.uSalaL.value.set(L[0] * e, L[1] * e, L[2] * e, 1); this.city.fura = this.fura;
+    const q = this.q, v = U.uVao.value; if (!q) { v.w = 0; U.uSalaL.value.w = 0; this.G.visible = false; return; } const o = this.org, L = LOJAS[this.t].luz, e = (this.t === 14 ? .72 : this.t === 16 ? .82 : 1) * (1.05 + .35 * q.lj.a[2]) * (.85 + .6 * U.uWin.value.x) * (.06 + .94 * corrente(q.x, q.z)); this.G.visible = true; this.G.position.set(q.x - o.x, 0, q.z - o.z); v.set(q.x - o.x, q.z - o.z, q.L / 2 - .02, this.k); U.uVaoN.value.set(q.nx, q.nz, this.px, 0); U.uSala.value.set(caixa.x - o.x, caixa.z - o.z, q.nx, q.nz); U.uSalaD.value.set(q.L / 2, PROF / 2, -.2, TETO + .1); U.uSalaL.value.set(L[0] * e, L[1] * e, L[2] * e, 1); this.city.fura = this.fura;
   }
 }

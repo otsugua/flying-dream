@@ -130,10 +130,17 @@ export function makePoses(r) {
   P.vira = r.pose({ spine: [.02, .44, -.10], head: [.06, .42, 0], L: { a: [.95, -.30, -.22], f: [.92, .10, .10], h: [.80, .42, .10], p: [.10, -.45, .9], c: 'aberta' }, R: { a: [-.62, -.52, .58], f: [-.16, -.18, 1], h: [-.06, .22, 1], p: [.25, -.7, .6], c: ['aberta', .7, 'solta', .3] }, LL: { t: [.10, -.78, .62], s: [.06, -1, -.06], k: .52 }, RL: { t: [-.18, -.60, .78], s: [-.10, -1, -.34], k: .62 } });
   // sentado na beira: mãos no parapeito, pernas para fora
   P.senta = r.pose({ hips: [-.06, 0, 0], spine: [.16, .02, 0], head: [.02, 0, 0], L: { a: [.50, -1, -.42], f: [.02, -1, .32], h: [.12, -.16, .9], p: [0, -1, -.15], c: 'apoio' }, R: { a: [-.48, -1, -.46], f: [-.02, -1, .30], h: [-.16, -.16, .9], p: [0, -1, -.15], c: 'apoio' }, LL: { t: [.13, -.16, .97], s: [.05, -1, .02], k: .45 }, RL: { t: [-.15, -.20, .96], s: [-.03, -1, -.14], k: .60 } });
-  // agarrado à fachada: mãos altas, joelhos abertos, pontas dos pés apoiadas
-  P.agarra = r.pose({ hips: [-.10, 0, .10], spine: [-.02, .08, -.08], head: [-.20, -.34, 0], L: { a: [.62, .66, .42], f: [.10, .92, .38], h: [.06, .98, .16], p: [0, -.1, 1], c: 'apoio' }, R: { a: [-.90, -.12, .42], f: [-.42, .80, .42], h: [-.20, .97, .14], p: [0, -.1, 1], c: 'apoio' }, LL: { t: [.86, -.10, .50], s: [-.18, -1, -.10], k: .10 }, RL: { t: [-.30, -.95, .16], s: [-.04, -1, -.12], k: .16 } });
   // queda de costas: tudo solto, o ar empurra braços e pernas para a frente do corpo
   P.queda = r.pose({ spine: [.14, .03, 0], head: [-.16, .04, 0], L: { a: [.80, .10, .62], f: [.46, .34, .82], h: [.30, .55, .78], p: [-.5, -.5, .5], c: 'solta' }, R: { a: [-.86, -.16, .56], f: [-.54, .20, .84], h: [-.34, .46, .82], p: [.5, -.5, .5], c: 'solta' }, LL: { t: [.16, -.82, .56], s: [.10, -.96, .10], k: .75 }, RL: { t: [-.14, -.94, .36], s: [-.10, -.98, -.14], k: .85 } });
   for (const k of ['hover', 'glide', 'boost', 'down', 'up', 'vira']) P[k + 'M'] = r.espelho(P[k]);
   return P;
+}
+/** uma volta de quatro tempos a dançar: 1 balanço com os antebraços, 2 mão no ar, 3 os dois braços em cima. f de 0 a 1 */
+export function danca(rig, tipo, f) {
+  const b = f * 4, dn = .5 + .5 * Math.cos(b * 6.2832), sw = Math.sin(b * Math.PI), s2 = Math.sin(b * Math.PI + .7), e = tipo === 3 ? .7 : 1, kb = .13 + .30 * dn, perna = (x, l) => { const lv = Math.max(0, l) * .34 * e, z = kb * .85 + lv, sz = -kb * .85 - lv * 1.25; return { t: [x * (.15 + .03 * dn), -1, z], s: [x * .10, -1, sz], k: Math.atan(sz) + lv * .8 }; };
+  const o = { hips: [.03, .20 * sw * e, .07 * sw], spine: [.07 + .08 * dn, -.34 * sw * e, -.10 * sw], head: [(tipo === 3 ? -.18 : .02) + .13 * dn, .14 * sw, .05 * sw], LL: perna(1, -sw), RL: perna(-1, sw) };
+  if (tipo === 1) { o.L = { a: [.46, -1, .02 + .22 * s2], f: [.10, .10 + .42 * s2, 1], p: [-.6, -.6, 0] }; o.R = { a: [-.46, -1, .02 - .22 * s2], f: [-.10, .10 - .42 * s2, 1], p: [.6, -.6, 0] }; }
+  else if (tipo === 2) { o.L = { a: [.40, -1, .10 + .12 * sw], f: [-.05, .02 + .20 * dn, 1], p: [-.5, -.7, 0] }; o.R = { a: [-.50, .55, .42 - .12 * dn], f: [-.10 + .16 * sw, 1, .10 + .50 * dn], p: [.1, -.3, 1] }; }
+  else { o.L = { a: [.62 + .16 * sw, .62, .16], f: [.12 + .42 * sw, 1, .14 + .14 * dn], p: [0, -.1, 1] }; o.R = { a: [-.62 + .16 * sw, .62, .16], f: [-.12 + .42 * sw, 1, .14 + .14 * dn], p: [0, -.1, 1] }; }
+  return rig.pose(o);
 }

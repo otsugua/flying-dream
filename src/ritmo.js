@@ -29,21 +29,24 @@ export class Ritmo {
   }
 }
 // ---- lojas: cada vão de montra tem um género, um horário e uma folga própria. A mesma conta está em glsl.js (loja)
-// género: 0 café 1 livraria 2 lavandaria 3 barbearia 4 mercearia 5 roupa 6 florista 7 discos 8 bar 9 óptica | Elétrica: 10 massas 11 máquinas de jogo 12 peças 13 bar de néon 14 loja de 24 h
+// a posição na lista é o número do género (as cenas de tools/montras seguem a mesma ordem); el: só na Elétrica; lad: chão de ladrilho; mesa: põe esplanada; a -1: nunca fecha
 export const LOJAS = [
-  { n: 'café', a: 7.2, f: 20.4, dom: .75, k: 6, g: .80, luz: [1, .78, .50] }, { n: 'livraria', a: 9.6, f: 19.6, dom: .25, k: 3, g: .45, luz: [1, .86, .64] }, { n: 'lavandaria', a: -1, f: 24, dom: 1, k: 3, g: .42, luz: [.86, .96, 1] },
-  { n: 'barbearia', a: 9.2, f: 19.8, dom: 0, k: 3, g: .62, luz: [1, .92, .78] }, { n: 'mercearia', a: 7.4, f: 21.2, dom: .55, k: 4, g: .60, luz: [.98, .95, .82] }, { n: 'roupa', a: 9.8, f: 20.2, dom: .20, k: 4, g: .45, luz: [1, .90, .74] },
-  { n: 'florista', a: 8.6, f: 19.2, dom: .45, k: 2, g: .40, luz: [.98, .92, .76] }, { n: 'discos', a: 10.4, f: 21.4, dom: .20, k: 3, g: .45, luz: [1, .72, .52] }, { n: 'bar', a: 17.2, f: 2.8, dom: .60, k: 3, g: .90, luz: [1, .56, .28] }, { n: 'óptica', a: 9.2, f: 19.4, dom: 0, k: 2, g: .35, luz: [.90, .97, 1] },
-  { n: 'massas', a: 11, f: 4.6, dom: 1, k: 8, g: .92, luz: [1, .60, .30] }, { n: 'máquinas', a: 12, f: 5.4, dom: 1, k: 7, g: .85, luz: [.52, .42, 1] }, { n: 'peças', a: 9, f: 23.4, dom: 1, k: 6, g: .45, luz: [.70, .95, 1] }, { n: 'bar de néon', a: 17, f: 6, dom: 1, k: 6, g: .95, luz: [1, .26, .62] }, { n: '24 horas', a: -1, f: 24, dom: 1, k: 5, g: .55, luz: [.80, 1, .92] },
+  { n: 'café', lad: 1, mesa: 1, a: 7.2, f: 20.4, dom: .75, k: 6, g: .80, luz: [1, .78, .50] }, { n: 'livraria', a: 9.6, f: 19.6, dom: .25, k: 3, g: .45, luz: [1, .86, .64] }, { n: 'lavandaria', lad: 1, a: -1, f: 24, dom: 1, k: 3, g: .42, luz: [.86, .96, 1] },
+  { n: 'barbearia', lad: 1, a: 9.2, f: 19.8, dom: 0, k: 3, g: .62, luz: [1, .92, .78] }, { n: 'mercearia', a: 7.4, f: 21.2, dom: .55, k: 4, g: .60, luz: [.98, .95, .82] }, { n: 'roupa', a: 9.8, f: 20.2, dom: .20, k: 4, g: .45, luz: [1, .90, .74] },
+  { n: 'florista', a: 8.6, f: 19.2, dom: .45, k: 2, g: .40, luz: [.98, .92, .76] }, { n: 'discos', a: 10.4, f: 21.4, dom: .20, k: 3, g: .45, luz: [1, .72, .52] }, { n: 'bar', mesa: 1, a: 17.2, f: 2.8, dom: .60, k: 3, g: .90, luz: [1, .56, .28] }, { n: 'óptica', a: 9.2, f: 19.4, dom: 0, k: 2, g: .35, luz: [.90, .97, 1] },
+  { n: 'massas', el: 1, lad: 1, mesa: 1, a: 11, f: 4.6, dom: 1, k: 8, g: .92, luz: [1, .60, .30] }, { n: 'máquinas', el: 1, a: 12, f: 5.4, dom: 1, k: 7, g: .85, luz: [.52, .42, 1] }, { n: 'peças', el: 1, a: 9, f: 23.4, dom: 1, k: 6, g: .45, luz: [.70, .95, 1] }, { n: 'bar de néon', el: 1, mesa: 1, a: 17, f: 6, dom: 1, k: 6, g: .95, luz: [1, .26, .62] }, { n: '24 horas', el: 1, lad: 1, a: -1, f: 24, dom: 1, k: 5, g: .55, luz: [.80, 1, .92] },
+  { n: 'padaria', lad: 1, mesa: 1, a: 6.2, f: 20, dom: .85, k: 4, g: .72, luz: [1, .80, .52] }, { n: 'farmácia', lad: 1, a: 8.4, f: 22.4, dom: .5, k: 3, g: .45, luz: [.88, 1, .95] }, { n: 'brinquedos', a: 9.8, f: 19.8, dom: .2, k: 2, g: .55, luz: [1, .93, .78] }, { n: 'bicicletas', a: 9, f: 19.4, dom: .1, k: 3, g: .40, luz: [1, .95, .84] },
+  { n: 'instrumentos', a: 10, f: 20.2, dom: .1, k: 2, g: .40, luz: [1, .80, .56] }, { n: 'aquários', a: 10, f: 20.4, dom: .2, k: 2, g: .42, luz: [.48, .84, 1] }, { n: 'ferragens', a: 8.2, f: 19, dom: 0, k: 3, g: .45, luz: [1, .90, .70] }, { n: 'gelataria', lad: 1, mesa: 1, a: 10.6, f: 23.4, dom: 1, k: 3, g: .70, luz: [1, .90, .84] },
+  { n: 'robôs', el: 1, a: 9.4, f: 1.4, dom: 1, k: 4, g: .50, luz: [.66, .86, 1] }, { n: 'jardim de luz', el: 1, a: 10, f: 3, dom: 1, k: 4, g: .45, luz: [.42, 1, .82] }, { n: 'sushi', el: 1, mesa: 1, a: 11.4, f: 4, dom: 1, k: 6, g: .90, luz: [1, .58, .38] }, { n: 'tatuagens', el: 1, a: 13, f: 4.4, dom: 1, k: 4, g: .55, luz: [.92, .62, 1] }, { n: 'cápsulas', el: 1, lad: 1, a: -1, f: 24, dom: 1, k: 4, g: .50, luz: [.86, .92, 1] },
 ];
-/** 32 lugares de sorteio por cidade: quanto maior o k, mais lojas desse género */
-export const SORTE = [0, 10].map((o) => { const o_ = []; for (let i = o; i < (o ? 15 : 10); i++) for (let k = 0; k < LOJAS[i].k; k++) o_.push(i); return Array.from({ length: 32 }, (_, i) => o_[Math.floor(i * o_.length / 32)]); });
+/** lugares de sorteio por cidade: quanto maior o k, mais lojas desse género */ export const NS = 48;
+export const SORTE = [0, 1].map((el) => { const o = []; LOJAS.forEach((l, i) => { if ((l.el || 0) === el) for (let k = 0; k < l.k; k++) o.push(i); }); return Array.from({ length: NS }, (_, i) => o[Math.floor(i * o.length / NS)]); });
 const f32 = Math.fround;
 /** quatro números ao acaso, os mesmos que o shader lê (texturas.js) */
 export const acaso4 = (x, y, z) => { const AC = acaso(), i = (((y + z * 151 + (z >> 7)) & 255) * 256 + ((x + z * 73 + (z >> 3)) & 255)) * 4; return [AC[i] / 255, AC[i + 1] / 255, AC[i + 2] / 255, AC[i + 3] / 255]; };
 export const FECHADA = .11; // vãos fechados para sempre
 /** que loja há no vão (id: face e posição) deste prédio */
-export function lojaDe(face, q, seed, el) { const a = acaso4(face * 128 + q, 0, Math.trunc(f32(f32(seed) * 8191)) + 5), t = SORTE[el ? 1 : 0][Math.floor(a[0] * 31.99)]; return { t, a, morta: a[3] < FECHADA }; }
+export function lojaDe(face, q, seed, el) { const a = acaso4(face * 128 + q, 0, Math.trunc(f32(f32(seed) * 8191)) + 5), t = SORTE[el ? 1 : 0][Math.floor(a[0] * (NS - .01))]; return { t, a, morta: a[3] < FECHADA }; }
 /** estore: 0 em baixo, 1 todo aberto */
 export function aberta(l, h, sem) { if (l.morta) return 0; const L = LOJAS[l.t]; if (L.a < 0) return 1; if (sem === 0 && l.a[1] >= L.dom) return 0; const m = (x) => ((x % 24) + 24) % 24, d = m(h - L.a - (l.a[1] - .5) * .7), n = m(L.f - L.a) + (l.a[2] - .5) * .8; return clamp(Math.min(d, n - d) * 20); }
 /** o que o shader precisa: por lugar de sorteio, género, abertura (<0 sempre aberta), duração e quantas abrem hoje; e quanta gente há lá dentro */

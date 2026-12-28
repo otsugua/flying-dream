@@ -4,14 +4,14 @@ import { banco, larga } from './banco.js'; import { salas } from './salas.js'; i
 const lim = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); }, VOL = { musica: .88, efeitos: .80, ambiente: .56 };
 // evento do jogo -> [família de sons, ganho em função da força k, velocidade, quanto vai para o espaço]
 const EF = {
-  boost: [['acelera', (k) => .30 + .62 * k, (k) => .92 + .16 * k, .5]], takeoff: [['descola', (k) => .30 + .55 * k, (k) => .95 + .12 * k, .5]], parede: [['mao', () => .7, () => 1, .4]], toque: [['raspa', (k) => .35 + .65 * k, () => 1, .6], ['mao', () => .6, () => .8, .3]],
+  boost: [['acelera', (k) => .30 + .62 * k, (k) => .92 + .16 * k, .5]], takeoff: [['descola', (k) => .30 + .55 * k, (k) => .95 + .12 * k, .5]], toque: [['raspa', (k) => .35 + .65 * k, () => 1, .6], ['mao', () => .6, () => .8, .3]],
   vira: [['vira', (k) => .35 + .45 * k, (k) => .92 + .15 * k, .3]], curva: [['saida', (k) => .35 + .50 * k, (k) => .9 + .2 * k, .5]], som: [['estrondo', (k) => .55 + .45 * k, () => 1, .8]], cai: [['cai', () => .6, () => 1, .3]], apanha: [['acelera', (k) => .35 + .55 * k, () => .85, .5], ['tecido', () => .6, () => .8, .2]],
   roll: [['roda', () => .55, () => 1, .3]], agua: [['agua', (k) => .30 + .70 * k, (k) => 1.25 - .4 * k, .3]], hit: [['aterra', (k) => .35 + .55 * k, () => .9, .5], ['mao', (k) => .5 + .3 * k, () => .9, .3]],
   chapa: [['chapa', (k) => .30 + .60 * k, () => 1, .5]], alarme: [['alarme', (k) => .62 * k, () => 1, .8]], toldo: [['toldo', (k) => .35 + .50 * k, () => 1, .4]], pano: [['pano', (k) => .25 + .45 * k, () => 1, .3]], cordao: [['luz', (k) => .3 + .5 * k, () => 1, .5]], asas: [['asas', (k) => .75 * k, () => 1, .4]], papel: [['papel', (k) => .6 * k, () => 1, .2]],
   nave: [['nave', (k) => .75 * k, () => 1, .5]], porta: [['porta', (k) => .9 * k, () => 1, .6]], fecha: [['porta', (k) => .8 * k, () => .841, .6]], portaE: [['mono', (k) => .9 * k, () => 1, .6]], fechaE: [['mono', (k) => .8 * k, () => .794, .6]], sinoIgreja: [['sino', (k) => .8 * k, () => 1, .9]], gaivota: [['gaivota', (k) => .7 * k, () => 1, .5]], mood: [['mudanca', () => .55, () => 1, .5]],
 };
 export class Sound {
-  constructor() { this.on = true; this.ready = false; this.vol = { musica: .7, efeitos: .8, ambiente: .8 }; this.L = {}; this.ult = {}; this.ouv = { x: 0, y: 0, z: 0, yaw: 0 }; this.modo = 0; this.mi = 0; this.ma = 0; this.tu = -1; this.lugar = {}; this.pausado = 0; }
+  constructor() { this.on = true; this.toca = true; /* a música tem interruptor próprio */ this.ready = false; this.vol = { musica: .7, efeitos: .8, ambiente: .8 }; this.L = {}; this.ult = {}; this.ouv = { x: 0, y: 0, z: 0, yaw: 0 }; this.modo = 0; this.mi = 0; this.ma = 0; this.tu = -1; this.lugar = {}; this.pausado = 0; }
   /** descarrega e descodifica antes de ser preciso; não precisa de toque no ecrã */
   prepara() { return this.prep ||= Promise.allSettled([banco('efeitos').then((B) => { this.Be = B; }), banco('ambiente').then((B) => { this.Ba = B; }), banco('rua').then((B) => { this.Br = B; })]).then((r) => { if (r.some((x) => x.status === 'rejected')) { this.prep = null; setTimeout(() => this.prepara(), 12000); } this.liga(); }); }
   start(c0) {
@@ -24,9 +24,11 @@ export class Sound {
       this.ready = true; this.volumes(true); if (!c0) { c.resume?.()?.catch?.(() => {}); this.rel = setInterval(() => this.marca(), 120); } this.prepara(); this.liga();
     } catch (e) { this.ready = false; console.warn('som', e); }
   }
-  liga() { if (!this.ready) return; if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); if (this.Br && !this.tr) this.tr = new Toca(this.c, this.Br); this.tc ||= new Toca(this.c, transito(this.c)); }
+  /** a música das discotecas só vem quando há uma por perto */
+  clube() { if (this.Bb || this.pb) return; this.pb = banco('clube').then((B) => { this.Bb = B; this.liga(); }).catch(() => setTimeout(() => { this.pb = null; }, 15000)); }
+  liga() { if (!this.ready) return; if (this.Bb && !this.tb) this.tb = new Toca(this.c, this.Bb); if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); if (this.Br && !this.tr) this.tr = new Toca(this.c, this.Br); this.tc ||= new Toca(this.c, transito(this.c)); }
   /** a música tapa o som de outras aplicações; sem ela, o jogo mistura-se com o que estiver a tocar */
-  sessao() { try { if (navigator.audioSession) navigator.audioSession.type = this.vol.musica > 0 && this.on ? 'playback' : 'ambient'; } catch {} }
+  sessao() { try { if (navigator.audioSession) navigator.audioSession.type = this.vol.musica > 0 && this.on && this.toca ? 'playback' : 'ambient'; } catch {} }
   volumes(ja) { this.sessao(); if (!this.ready) return; const t = this.c.currentTime, k = ja ? .01 : .08, v = (n) => VOL[n] * this.vol[n] ** 1.6; { const g = v('musica') * (this.pausado ? .75 : 1) * (this.baixa ?? 1); this.bM.gain.setTargetAtTime(g, t, k); this.sM.gain.setTargetAtTime(g, t, k); } this.bE.gain.setTargetAtTime(v('efeitos'), t, k); this.bER.gain.setTargetAtTime(v('efeitos'), t, k); this.bU.gain.setTargetAtTime(.75 * this.vol.efeitos ** 1.6, t, k); this.bA.gain.setTargetAtTime(v('ambiente') * (this.pausado ? .35 : 1), t, k); }
   volume(n, v) { this.vol[n] = lim(v); this.volumes(); }
   /** na Pausa a música afasta-se; no separador do som ouve-se inteira, para se acertar o volume */
@@ -40,7 +42,7 @@ export class Sound {
     try { const B = await banco(q === 'tecno' ? 'techno' : 'orquestra'); if (this.mq !== q) return; const n = this.c.currentTime, g = this.G(0, this.pf), r = this.G(0, this.sM); g.gain.setTargetAtTime(q === 'tecno' ? .92 : 1, n + .1, .9); r.gain.setTargetAtTime(1, n + .1, .9); const M = new (q === 'tecno' ? Tecno : Epica)(this.c, B, g, r, this.semente ?? (Math.random() * 1e9 | 0)); M.inicio(n + .25); this.mus = { M, g, r }; larga(q === 'tecno' ? 'orquestra' : 'techno'); } catch { this.mq = null; this.espera = this.c.currentTime + 15; }
   }
   marca(adiante = 1.) {
-    if (!this.ready || (this.c.state !== 'running' && !this.fora)) return; const t = this.c.currentTime; if (!(this.espera > t)) this.poeMusica(this.vol.musica > 0 && this.on ? ((this.eletrica || 0) > .5 ? 'tecno' : 'epica') : null); const M = this.mus?.M; if (!M) return; if (M.t < t) M.t = t + .1; M.agenda(t + adiante, { i: this.mi, alto: this.ma, modo: Math.min(2, this.modo) });
+    if (!this.ready || (this.c.state !== 'running' && !this.fora)) return; const t = this.c.currentTime; if (!(this.espera > t)) this.poeMusica(this.vol.musica > 0 && this.on && this.toca ? ((this.eletrica || 0) > .5 ? 'tecno' : 'epica') : null); const M = this.mus?.M; if (!M) return; if (M.t < t) M.t = t + .1; M.agenda(t + adiante, { i: this.mi, alto: this.ma, modo: Math.min(2, this.modo) });
   }
   // --- efeitos
   qual(f, T = this.te) { let n = 0; while (T.B.sons[f + (n + 1)]) n++; if (!n) return T.B.sons[f] ? f : null; let i = Math.random() * n | 0; if (n > 1 && i === this.ult[f]) i = (i + 1) % n; this.ult[f] = i; return f + (i + 1); }
@@ -68,7 +70,7 @@ export class Sound {
     if (!this.ready || this.c.state !== 'running' && !this.fora) return; const t = this.c.currentTime, dt = t - this.tu; if (dt < .05 && dt >= 0) return; this.tu = t; const D = this.tu0 === undefined ? .05 : Math.min(.5, Math.max(.01, dt)); this.tu0 = 1;
     const U = this.pessoa || {}, W = this.tempo || {}, Q = this.lugar, s = Math.min(1.25, speed / 85), P = this.pericia || {}, b = P.b || 0, ra = P.r || 0, ele = this.eletrica || 0, dentro = Q.dentro ? 1 : 0, ab = 1 - .75 * dentro, pr = near < 14 && speed > 8 ? 1 - near / 14 : 0, chuva = W.c || 0, vn = W.v ?? .35, raj = .6 + .4 * Math.sin(t * .7) * Math.sin(t * .23 + 1), L = (...a) => this.laco(...a);
     // força da música: sobe depressa quando se acelera e cai devagar
-    { const parado = U.modo === 'sit' ? .03 : U.modo === 'ground' ? .05 + Math.min(.06, speed * .012) : U.modo === 'wall' ? .34 : .15; let q = air ? lim(.15 + .80 * s ** .9 + .22 * b + .18 * ra) : parado; if (U.cai) q = Math.max(q, .55); this.mi += (q - this.mi) * (1 - Math.exp(-D / (q > this.mi ? 2.1 : 6))); if (this.mexe) { this.mexe = 0; this.mi = Math.min(1, this.mi + .12); } this.ma += (suave(500, 1500, alt) - this.ma) * (1 - Math.exp(-D / 3)); }
+    { const parado = U.modo === 'sit' ? .03 : U.modo === 'ground' ? .05 + Math.min(.06, speed * .012) : .15; let q = air ? lim(.15 + .80 * s ** .9 + .22 * b + .18 * ra) : parado; if (U.cai) q = Math.max(q, .55); this.mi += (q - this.mi) * (1 - Math.exp(-D / (q > this.mi ? 2.1 : 6))); if (this.mexe) { this.mexe = 0; this.mi = Math.min(1, this.mi + .12); } this.ma += (suave(500, 1500, alt) - this.ma) * (1 - Math.exp(-D / 3)); }
     // vento: grave, ar nos ouvidos, silvo e o casaco a bater
     const alta = Math.min(1, alt / 900); L('vgrave', ((.07 + .10 * alta) * (.5 + vn) + .38 * s) * ab, .88 + .30 * s); L('var', (.44 * s ** 1.35 + .28 * pr * s + .06 * alta + .13 * Math.max(0, vn - .45) * raj) * ab, .82 + .45 * s + .12 * pr); L('vsilvo', (.34 * Math.max(0, s - .22) ** 1.5 + .16 * b + .22 * ra), .78 + .42 * s + .15 * ra, t, .15); L('vpano', air ? (.40 * suave(.06, .55, s) * (1 - .35 * suave(.7, 1.2, s)) + .05) : .10 * Math.max(0, vn - .5) * raj * ab, .62 + .85 * s, t, .15);
     L('chuva', chuva * (.42 + .10 * raj) * (dentro ? .45 : 1), 1, t, .5); L('pingos', chuva * .34 * (dentro ? 0 : 1) * (1 - .55 * Math.min(1, s * 1.4)), 1, t, .4); L('vapor', (this.vapor || 0) * .30); L('vidros', (this.vidros || 0) * .60, .95 + .1 * raj, t, .06);
