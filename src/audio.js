@@ -1,8 +1,9 @@
 // Motor de som. Os sons vêm dos bancos de docs/som (feitos em tools/som); aqui decide-se o que se ouve, de onde e em que espaço.
 //   efeitos: um toque de cada vez, com lugar, distância e variações; ambiente: laços que sobem e descem; música: src/musica.js
-import { banco, larga } from './banco.js'; import { salas } from './salas.js'; import { transito } from './buzinas.js'; import { Epica, Tecno, Toca } from './musica.js';
+import { banco, larga } from './banco.js'; import { salas } from './salas.js'; import { transito } from './buzinas.js'; import { motores, BASE } from './motores.js'; import { bichos } from './bichosons.js'; import { Epica, Tecno, Toca } from './musica.js';
 const lim = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); }, VOL = { musica: .88, efeitos: .80, ambiente: .56 };
 // evento do jogo -> [família de sons, ganho em função da força k, velocidade, quanto vai para o espaço]
+const FEITO = { portaCarro: ['pcarro', (k) => .75 * k, () => 1, .25], batida: ['choque', (k) => .20 + .80 * k, (k) => 1.22 - .34 * k, .6], tombo: ['tomba', (k) => .25 + .75 * k, (k) => 1.15 - .25 * k, .5] };
 const EF = {
   boost: [['acelera', (k) => .30 + .62 * k, (k) => .92 + .16 * k, .5]], takeoff: [['descola', (k) => .30 + .55 * k, (k) => .95 + .12 * k, .5]], toque: [['raspa', (k) => .35 + .65 * k, () => 1, .6], ['mao', () => .6, () => .8, .3]],
   vira: [['vira', (k) => .35 + .45 * k, (k) => .92 + .15 * k, .3]], curva: [['saida', (k) => .35 + .50 * k, (k) => .9 + .2 * k, .5]], som: [['estrondo', (k) => .55 + .45 * k, () => 1, .8]], cai: [['cai', () => .6, () => 1, .3]], apanha: [['acelera', (k) => .35 + .55 * k, () => .85, .5], ['tecido', () => .6, () => .8, .2]],
@@ -24,6 +25,10 @@ export class Sound {
       this.ready = true; this.volumes(true); if (!c0) { c.resume?.()?.catch?.(() => {}); this.rel = setInterval(() => this.marca(), 120); } this.prepara(); this.liga();
     } catch (e) { this.ready = false; console.warn('som', e); }
   }
+  bichos() { if (this.pbi || !this.ready) return; this.pbi = bichos(this.c).then((B) => { this.tbi = new Toca(this.c, B); }).catch(() => { this.pbi = null; }); }
+  bicho(e, k, pos, r = 1) { if (!this.tbi) return this.bichos(); this.efeito(e, k, r, pos, .4, 0, this.tbi); }
+  /** motores e pneus: fazem-se aos bocados, quando se está ao pé de um carro */
+  motores() { if (this.pm || !this.ready) return; this.pm = motores(this.c).then((B) => { this.tm = new Toca(this.c, B); }).catch(() => { this.pm = null; }); }
   /** a música das discotecas só vem quando há uma por perto */
   clube() { if (this.Bb || this.pb) return; this.pb = banco('clube').then((B) => { this.Bb = B; this.liga(); }).catch(() => setTimeout(() => { this.pb = null; }, 15000)); }
   liga() { if (!this.ready) return; if (this.Bb && !this.tb) this.tb = new Toca(this.c, this.Bb); if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); if (this.Br && !this.tr) this.tr = new Toca(this.c, this.Br); this.tc ||= new Toca(this.c, transito(this.c)); }
@@ -55,26 +60,30 @@ export class Sound {
   passo(k, chao, g = 1) { const f = { neve: 'neve', relva: 'relva', molhado: 'molha', metal: 'metal' }[chao] || 'betao'; this.efeito(f, (.34 + .36 * k) * g, .92 + .12 * k, null, .45); if (k > .5 && Math.random() < .5) this.efeito('tecido', .10 + .10 * k, 1.1, null, .1); }
   ui(n) { if (this.te && this.on && this.c.state === 'running') this.te.som('ui' + n, this.c.currentTime + .002, this.bU, { g: 1, r: 1 }); }
   play(e, k = .5, pos = null) {
-    if (!this.te) return; if (e === 'step') return this.passo(k, this.chao); if (e === 'land') { if (k > .8) { this.efeito('impacto', .85, 1, null, .8); this.mexe = 1; } else { this.efeito('aterra', .25 + .55 * k, 1.05 - .15 * k, null, .5); this.passo(.5 + k * .5, this.chao, .8); } return; }
+    if (!this.te) return; if (FEITO[e]) { const [f, g, r, s] = FEITO[e]; if (this.tm) this.efeito(f, g(k), r(k), pos, s, 0, this.tm); return; } if (e === 'step') return this.passo(k, this.chao); if (e === 'land') { if (k > .8) { this.efeito('impacto', .85, 1, null, .8); this.mexe = 1; } else { this.efeito('aterra', .25 + .55 * k, 1.05 - .15 * k, null, .5); this.passo(.5 + k * .5, this.chao, .8); } return; }
     if (e === 'trovao') { this.efeito(k > .7 ? 'tperto' : k > .35 ? 'tmeio' : 'tlonge', .35 + .65 * k, .9 + .2 * Math.random(), null, .5); if (k > .6 && this.ready) { const g = this.pf.frequency; g.setTargetAtTime(2200, this.c.currentTime, .05); g.setTargetAtTime(20000, this.c.currentTime + .9, .6); } return; }
     if (e === 'takeoff' && k > .8) this.efeito('impacto', .35, 1.25, null, .6); if (e === 'boost' && this.mus?.M && k > .6) this.mexe = 1; for (const [f, g, r, s] of EF[e] || []) this.efeito(f, g(k), r(k), pos, s);
   }
   // --- ambiente: cada laço nasce quando é preciso e sai quando deixa de se ouvir
   laco(k, g, r = 1, t = this.c.currentTime, tc = .22) {
-    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta) return; const v = this.G(0, this.aF), n = (k === 'carro' || k === 'fluxo' || k === 'vozes' ? this.tc : this.ta).som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
+    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta || /^mot|^chia/.test(k) && !this.tm) return; const v = this.G(0, this.aF), n = (k === 'carro' || k === 'fluxo' || k === 'vozes' ? this.tc : /^mot|^chia/.test(k) ? this.tm : this.ta).som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
     if (g < .003) { g = 0; if (l.g > 0) { l.v.gain.setTargetAtTime(0, t, tc); l.g = 0; l.s = t; } else if (t - l.s > tc * 8 + 1) { l.n.stop(); l.n.disconnect(); l.v.disconnect(); delete this.L[k]; } return; } l.s = t;
     if (Math.abs(g - l.g) > .015 * l.g) { l.g = g; l.v.gain.setTargetAtTime(g, t, tc); } if (Math.abs(r - l.r) > .004) { l.r = r; l.n.playbackRate.setTargetAtTime(r, t, tc); }
   }
   /** uma vez por imagem; o som em si só é mexido vinte vezes por segundo */
   update(speed, alt, near, air) {
     if (!this.ready || this.c.state !== 'running' && !this.fora) return; const t = this.c.currentTime, dt = t - this.tu; if (dt < .05 && dt >= 0) return; this.tu = t; const D = this.tu0 === undefined ? .05 : Math.min(.5, Math.max(.01, dt)); this.tu0 = 1;
-    const U = this.pessoa || {}, W = this.tempo || {}, Q = this.lugar, s = Math.min(1.25, speed / 85), P = this.pericia || {}, b = P.b || 0, ra = P.r || 0, ele = this.eletrica || 0, dentro = Q.dentro ? 1 : 0, ab = 1 - .75 * dentro, pr = near < 14 && speed > 8 ? 1 - near / 14 : 0, chuva = W.c || 0, vn = W.v ?? .35, raj = .6 + .4 * Math.sin(t * .7) * Math.sin(t * .23 + 1), L = (...a) => this.laco(...a);
+    const U = this.pessoa || {}, W = this.tempo || {}, Q = this.lugar, s = Math.min(1.25, speed / 85) * (U.modo === 'drive' ? U.aberto ? .9 : .42 : 1), P = this.pericia || {}, b = P.b || 0, ra = P.r || 0, ele = this.eletrica || 0, dentro = Q.dentro ? 1 : 0, ab = 1 - .75 * dentro, pr = near < 14 && speed > 8 ? 1 - near / 14 : 0, chuva = W.c || 0, vn = W.v ?? .35, raj = .6 + .4 * Math.sin(t * .7) * Math.sin(t * .23 + 1), L = (...a) => this.laco(...a);
     // força da música: sobe depressa quando se acelera e cai devagar
-    { const parado = U.modo === 'sit' ? .03 : U.modo === 'ground' ? .05 + Math.min(.06, speed * .012) : .15; let q = air ? lim(.15 + .80 * s ** .9 + .22 * b + .18 * ra) : parado; if (U.cai) q = Math.max(q, .55); this.mi += (q - this.mi) * (1 - Math.exp(-D / (q > this.mi ? 2.1 : 6))); if (this.mexe) { this.mexe = 0; this.mi = Math.min(1, this.mi + .12); } this.ma += (suave(500, 1500, alt) - this.ma) * (1 - Math.exp(-D / 3)); }
+    { const parado = U.modo === 'sit' ? .03 : U.modo === 'drive' ? .10 + .55 * Math.min(1, speed / 60) : U.modo === 'ground' ? .05 + Math.min(.06, speed * .012) : .15; let q = air ? lim(.15 + .80 * s ** .9 + .22 * b + .18 * ra) : parado; if (U.cai) q = Math.max(q, .55); this.mi += (q - this.mi) * (1 - Math.exp(-D / (q > this.mi ? 2.1 : 6))); if (this.mexe) { this.mexe = 0; this.mi = Math.min(1, this.mi + .12); } this.ma += (suave(500, 1500, alt) - this.ma) * (1 - Math.exp(-D / 3)); }
     // vento: grave, ar nos ouvidos, silvo e o casaco a bater
     const alta = Math.min(1, alt / 900); L('vgrave', ((.07 + .10 * alta) * (.5 + vn) + .38 * s) * ab, .88 + .30 * s); L('var', (.44 * s ** 1.35 + .28 * pr * s + .06 * alta + .13 * Math.max(0, vn - .45) * raj) * ab, .82 + .45 * s + .12 * pr); L('vsilvo', (.34 * Math.max(0, s - .22) ** 1.5 + .16 * b + .22 * ra), .78 + .42 * s + .15 * ra, t, .15); L('vpano', air ? (.40 * suave(.06, .55, s) * (1 - .35 * suave(.7, 1.2, s)) + .05) : .10 * Math.max(0, vn - .5) * raj * ab, .62 + .85 * s, t, .15);
     L('chuva', chuva * (.42 + .10 * raj) * (dentro ? .45 : 1), 1, t, .5); L('pingos', chuva * .34 * (dentro ? 0 : 1) * (1 - .55 * Math.min(1, s * 1.4)), 1, t, .4); L('vapor', (this.vapor || 0) * .30); L('vidros', (this.vidros || 0) * .60, .95 + .1 * raj, t, .06);
     { const q = this.carro; L('carro', q ? .50 * (.18 + .82 * Math.min(1, q.v / 12)) / (1 + (Math.max(0, q.d - 1) / 6.5) ** 1.7) * ab : 0, .72 + .42 * Math.min(1.2, (q?.v || 0) / 12) - (q?.t === 5 ? .16 : 0), t, .12); }
+    { // o motor do carro que se conduz: a rotação cruza as duas camadas e o acelerador dá-lhe corpo
+      const m = this.motor, n = m ? m.t : -1; for (let i = 0; i < 5; i++) if (i !== n && this.L['mot' + i + 'a']) { L('mot' + i + 'a', 0); L('mot' + i + 'b', 0); }
+      if (m) { const el = m.t === 3, R = el ? 700 + 7600 * m.r : [900, 760, 1000, 0, 680][m.t] + [5600, 5600, 7600, 0, 3300][m.t] * m.r, x = suave(2100, 3700, R), g = (el ? .16 + .34 * m.r : .30 + .34 * m.r) * (.55 + .45 * m.g) * (U.aberto ? 1.1 : .9) * m.e; L('mot' + n + 'a', g * Math.sqrt(1 - x), R / BASE[0], t, .05); L('mot' + n + 'b', g * Math.sqrt(x) * .92, R / BASE[1], t, .05); } L('chia', m ? .62 * m.d ** 1.4 * suave(1, 9, m.v) : 0, m ? .82 + .22 * Math.min(1, m.v / 35) : 1, t, .06); if (m) L('carro', .30 * Math.min(1, m.v / 22), .7 + .5 * Math.min(1.3, m.v / 40), t, .12);
+    }
     L('fluxo', .22 * (this.fluxo || 0) * ab, .58 + .10 * (this.fluxo || 0), t, .5); L('vozes', .26 * (this.povo || 0) * ab * (1 - .6 * Math.min(1, s * 2)), 1, t, .4); // a cidade a mexer: carros mais longe e gente à conversa
     // o lugar
     const ch = Math.exp(-Math.max(0, alt) / 200), rio = Q.rio || 0; L('cidade', (1 - ele) * (.05 + .17 * ch) * (alt < 1500 ? 1 : 0) * (1 - .4 * dentro), 1, t, .8); L('neon', ele * (.05 + .22 * ch) * (alt < 1500 ? 1 : 0), 1, t, .8); L('rio', rio * .42, 1 - .06 * raj, t, .5);

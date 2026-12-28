@@ -55,6 +55,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #nub{position:absolute;left:34px;top:34px;width:56px;height:56px;border-radius:50%;background:rgba(246,241,230,.55)}
 #hint{position:fixed;left:50%;top:calc(11vh + var(--t));transform:translateX(-50%);max-width:min(560px,82vw);text-align:center;font-size:19px;text-shadow:0 1px 18px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.4);opacity:0;transition:opacity .8s;pointer-events:none}
 #hint.on{opacity:1}.paused #hint,.nohud #hint{opacity:0}
+#veloc{position:fixed;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);text-align:center;font-size:17px;line-height:1.1;text-shadow:0 1px 14px rgba(0,0,0,.7),0 0 3px rgba(0,0,0,.5);pointer-events:none;opacity:0}.playing #veloc{opacity:1}.paused #veloc,.nohud #veloc{opacity:0}#veloc b{font-weight:400;font-size:46px;font-variant-numeric:tabular-nums}#veloc i{display:block;font-style:normal;font-size:15px;opacity:.85}
 #quadros{position:fixed;left:calc(18px + var(--l));top:calc(16px + var(--t));padding:9px 14px 5px;border-radius:14px;background:rgba(14,14,13,.42);font-size:16px;line-height:1.2;pointer-events:none;z-index:2;opacity:0}.playing #quadros{opacity:1}#quadros b{font-weight:400;font-size:24px}#quadros i{display:block;font-style:normal;font-size:14px;opacity:.8}
 #menu{position:fixed;inset:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s,visibility 0s .28s;z-index:4}
 .paused #menu{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .28s}
@@ -116,6 +117,7 @@ kbd{display:inline-grid;place-items:center;min-width:27px;height:27px;padding:3p
 <button type="button" data-b="down" aria-label="Descer e aterrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg><span>Descer</span></button>
 </div>
 <div id="hint" role="status"></div>
+<div id="veloc" hidden><b>0</b> km/h<i></i></div>
 <div id="quadros" hidden><b>–</b> fps<i></i></div>
 <div id="menu" role="dialog" aria-modal="true" aria-label="Pausa"><div id="folha">
 <header><h2>Pausa</h2><button id="back" type="button"><kbd data-k="volta" aria-hidden="true"></kbd>Voltar a voar</button></header>

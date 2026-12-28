@@ -25,7 +25,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
   c+=rimC*fr*(.10+.55*tr*vis+.28*max(N.y,0.)+.30*max(dot(N,L)*.5+.5,0.)*vis)*rim*ao;
   c+=alb*uFill*(.35+.65*nv)*ao+uSunCol*pow(max(dot(N,H),0.),mix(90.,8.,rough))*(1.-rough)*(1.-rough)*.8*vis*ao+uAmbUp*fr*(1.-rough)*.6*ao;
   if(pele){ float d=dot(N,L); c+=alb*vec3(1.,.30,.16)*uSunCol*vis*.07*smoothstep(-.45,.05,d)*smoothstep(.55,.0,d)+alb*vec3(1.,.42,.28)*uAmbUp*fr*.5; } // a luz entra na pele e sai vermelha na passagem para a sombra
-  c+=alb*uLampCol*lampField(vP)*.8; o=vec4(c,packD(length(uCam-vP))); }`;
+  c+=alb*uLampCol*lampField(vP)*.8; if(uFP.x>1.5) c*=mix(.42,.85,smoothstep(.0,.6,uSunCol.r)); o=vec4(c,packD(length(uCam-vP))); }`;
 const SFS = 'precision highp float; out vec4 o; void main(){ o=vec4(1.); }';
 export async function makeBody() {
   const j = parse(bin), rig = new Rig(j), { get, corpo: M } = j, group = new T.Group(), ix = rig.ix, tex = await new T.TextureLoader().loadAsync(tinta); tex.anisotropy = 4; tex.colorSpace = T.NoColorSpace; tex.flipY = false;
@@ -34,7 +34,7 @@ export async function makeBody() {
   const at = { position: [M.pos, 4, true], normal: [M.nrm, 4, true], uv: [M.uv, 2, true], aSI: [M.si, 4], aSW: [M.sw, 4, true], aM: [M.mat, 1], index: [M.idx, 1] }; for (const k in at) { const [d, n, z] = at[k]; at[k] = new T.BufferAttribute(get(d), n, !!z); }
   // do pescoço para baixo, e a cabeça à parte: vista de dentro, só existe para a sombra
   const troco = (a, n) => { const g = new T.BufferGeometry(); for (const k in at) if (k === 'index') g.setIndex(at[k]); else g.setAttribute(k, at[k]); g.setDrawRange(a, n); const m = new T.Mesh(g, main); m.frustumCulled = false; m.renderOrder = -5; Object.assign(m.userData, { main, sh }); group.add(m); meshes.push(m); return m; }; troco(0, M.nc); const cab = troco(M.nc, M.idx[1] - M.nc);
-  const dentro = (v, f) => { if (!v) return f(); cab.visible = false; face.uFP.value.x = 1; f(); face.uFP.value.x = 0; cab.visible = true; };
+  const dentro = (v, f) => { if (!v) return f(); cab.visible = false; face.uFP.value.x = face.carro ? 2 : 1; f(); face.uFP.value.x = 0; cab.visible = true; };
   const aquecer = () => meshes.flatMap((m) => [[m.geometry, main, 0], [m.geometry, sh, 0]]);
   return { rig, group, meshes, face, dentro, aquecer };
 }

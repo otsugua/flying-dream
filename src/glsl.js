@@ -60,7 +60,9 @@ float lampAv(vec3 p){
   return s*exp(-max(p.y-3.,0.)*.11);
 }
 float lampF(vec3 p){ if(uRio>.5&&abs(rioZ(p.z))<134.){ float r=rioR(p.xz)-4.1, x=mod(p.x,32.)-16., h=7.5-min(p.y,6.); r=(x*x+r*r)/(h*h+4.); return exp(-max(p.y-3.,0.)*.11)/((1.+r)*(1.+r)); } return lampAv(p); }
-float lampField(vec3 p){ return lampF(p)*luzQ(p.xz); }
+uniform vec4 uFar, uFarD; // faróis do carro que se conduz: sítio e força | direção no plano, meia distância entre eles
+float farol(vec3 p){ vec3 d=p-uFar.xyz; float z=dot(d.xz,uFarD.xy); if(z<.05||z>58.) return 0.; float x=d.x*uFarD.y-d.z*uFarD.x, s=z*.25+.32, e=x-uFarD.z, g=x+uFarD.z; float b=exp(-e*e/(s*s))+exp(-g*g/(s*s))+.22*exp(-x*x/(s*s*7.)); return uFar.w*b*smoothstep(.05,2.6,z)*smoothstep(58.,24.,z)/(1.+z*z*.0035)*smoothstep(.55+z*.05,-.05,d.y); }
+float lampField(vec3 p){ return (uFar.w>0.?farol(p):0.)+lampF(p)*luzQ(p.xz); }
 // clarão dos néons rente às ruas; muda de cor de zona para zona (igual a zona() em eletrica.js)
 uniform sampler2D uZona; // cor por zona, calculada uma vez em texturas.js; repete-se a cada 3072 m
 vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p.xz/3072.,0.).rgb*uCyber.x*uNeonD*exp(-max(p.y,0.)/max(uCyber.y,1.))*luzQ(p.xz); }
@@ -392,7 +394,7 @@ void main(){
     vec2 sq=vec2(a.x-10.18,abs(mod(p.y,32.)-16.)); if(abs(sq.x)<.24&&sq.y<.5){ alb=mix(vec3(.10,.095,.09),vec3(.006),step(.42,fract(p.y*9.))*step(abs(sq.x),.20)); } }
   float curb=ln(a.x-10.62,.13,fw.x)*step(6.,a.y)+ln(a.y-6.12,.13,fw.y)*step(10.5,a.x); alb=mix(alb,vec3(.33,.32,.30)*tl.z*mix(1.,.6,smoothstep(.47,.5,abs(fract((a.x>10.4&&a.x<10.9?p.y:p.x)/1.2)-.5))),clamp(curb,0.,1.)); alb*=1.-.35*road*max(smoothstep(.55,.0,abs(a.x-10.35))*step(6.,a.y),smoothstep(.55,0.,abs(a.y-5.85))*step(10.5,a.x));
   float wet=smoothstep(.45-.38*uTempo.y,.70-.30*uTempo.y,n2(p*.23)+.25*big)*mix(uTempo.y*.55,mix(.30,1.,smoothstep(.0,.30,uTempo.y)),road)*(1.-.8*relva); wet=max(wet,uTempo.y*.42*(1.-.7*relva)); wet=max(wet,poca*(.72+.28*uTempo.y)); float kn=neva(vP,dist,mix(1.,.93,road),alb,Ng,1.); wet*=1.-kn; alb*=mix(1.,.5,wet); float sh=shadow(vP);
-  vec3 col=lit(alb,normalize(mix(Ng,N,wet*.7)),vP,mix(.42,1.,sh),.1)+alb*uLampCol*lampField(vP)*2.2*mix(.4,1.,sh);
+  vec3 col=lit(alb,normalize(mix(Ng,N,wet*.7)),vP,mix(.42,1.,sh),.1)+alb*uLampCol*lampField(vP)*2.2*mix(.4,1.,sh); if(uFar.w>0.) col+=alb*vec3(.45,.95,1.15)*max(uLampCol.r,uLampCol.b)*farol(vP)*3.;
   vec3 on=wet>.01&&dist<60.?ondas(p,f)*wet:vec3(0.); if(uTempo.x>.01&&dist<34.) on+=vec3(gotas(p),0.).xzy*wet*1.5*smoothstep(.09,.02,f); vec3 R=reflect(V,normalize(N+vec3(ta.x,0.,ta.y)*mix(.16,.035,wet)*(1.-kn)+on*.30)); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
   fr*=1.-.86*relva; col+=skyRefl(R)*fr*(.25+.75*wet)*(1.-kn*.9); 
   { // reflexo molhado dos candeeiros

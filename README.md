@@ -39,8 +39,10 @@ Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quanto
 | Acelerar | Acelerar, ou stick até ao limite | RT / R2, conforme a pressão | Shift |
 | Travar | | LT / L2, conforme a pressão | |
 | Curva fechada (só em Perícia) | botão Curva | LT / L2 a meio da curva | X |
-| Sentar, deixar-se cair | botão que aparece junto à beira ou no ar | X / □ | F |
+| Sentar, deixar-se cair, entrar num carro, fazer festas | botão que aparece quando dá | X / □ | F |
 | Pirueta | | LB, RB | Q, E |
+| Ao volante: acelerar, travar, virar | polegar esquerdo, ou Acelerar e Travar | RT, LT, stick esquerdo | WASD |
+| Ao volante: derrapar, buzina, sair | Derrapar, Buzina, Sair | A / ✕, B / ○, X / □ | espaço, C, F |
 | Momento seguinte do dia (ou outro ambiente, com o dia e noite desligado) | botão redondo | Y / △ | M |
 | Tempo | botão ao lado do ambiente | cruz, para cima | T |
 | Primeira ou terceira pessoa | botão do olho | R3 | V |
@@ -70,6 +72,12 @@ Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quanto
 **Personagem:** uma das pessoas que andam na rua, o rapaz da t-shirt vermelha, com cabelo quase rapado, calças escuras e ténis. É o mesmo corpo, a mesma cara e a mesma roupa de `tools/gente.py`, com mais pormenor porque se vê sempre de perto: 5900 triângulos, mãos com dedos e pintura mais nítida. As personagens anteriores estão no histórico, até ao commit `5596464`.
 
 **Ruas vivas:** à volta de quem joga andam cerca de 240 carros e 330 pessoas na cidade normal, 140 e 220 na Elétrica. Os carros guardam distância, param nos vermelhos e nas passadeiras, e os autocarros encostam nas paragens: quem espera entra e sai alguém. As pessoas passeiam sozinhas, a par ou a correr, conversam em roda, sentam-se nos bancos e nas esplanadas, fazem fila nos quiosques e abrem o guarda-chuva quando chove. Reparam em quem voa e fogem de uma aterragem forte.
+
+**Carros:** dezoito modelos inventados, do citadino ao camião, com supercarros, clássicos e três da Elétrica. O casco é gerado em `src/carrosgeo.js`; a frota de cada cidade escolhe-se em `src/mobilia.js`.
+
+**Conduzir:** entra-se em qualquer carro parado, na rua ou no trânsito, menos nos autocarros em serviço. Cada modelo tem peso, velocidade e motor próprios, derrapa, empurra os outros quando bate, e levanta-se voo dele em andamento. Quem anda a pé desvia-se sempre: não se atropela ninguém. Na primeira pessoa vê-se o interior, com o volante e os mostradores a funcionar. A física está em `src/conduz.js`, o interior em `src/cabina.js` e os motores, sintetizados, em `src/motores.js`.
+
+**Cães e gatos:** seis corpos (gato, rafeiro, pastor, terrier, salsicha e galgo), com pelo e coleira variados. Há cães à trela, que param para cheirar, e cães e gatos sem dono, sobretudo nos becos. Os gatos dormem em cima dos contentores, sobem às escadas de incêndio, espreitam os pombos e escondem-se debaixo dos carros quando chove ou se assustam. Os cães correm atrás de ti, dos gatos e dos carros, e uivam às sirenes. De perto dá para lhes fazer festas. As poses estão em `src/bichogeo.js` e o comportamento em `src/bichos.js`.
 
 **Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. A roupa enche e bate com o vento.
 

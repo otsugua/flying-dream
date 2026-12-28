@@ -3,14 +3,27 @@ import { hash2, rng, clamp } from './util.js'; import { LOJAS, lojaDe } from './
 import { temMetro, temEstacao, solMetro } from './rio.js'; import { mobilaBecos } from './becos.js'; import { naFrente, nela } from './clubes.js';
 const PX = 128, PZ = 96, AV = 30, ST = 20, P2 = Math.PI / 2;
 // carros: comprimento, meia largura, altura do capô, altura do tejadilho, cabine de..a (z), eixos (frente, trás), raio da roda
+import { NOVOS } from './carrosgeo.js'; import { modo } from './city.js';
 export const CARROS = [
   { n: 'berlina', L: 4.6, hw: .91, belt: .93, top: 1.43, c0: -1.62, c1: 1.02, zf: 1.42, zt: -1.38, rr: .33 },
   { n: 'utilitário', L: 3.9, hw: .86, belt: .95, top: 1.48, c0: -1.80, c1: .92, zf: 1.22, zt: -1.24, rr: .31 },
   { n: 'familiar alto', L: 4.5, hw: .94, belt: 1.08, top: 1.70, c0: -2.02, c1: 1.02, zf: 1.40, zt: -1.34, rr: .37 },
   { n: 'carrinha', L: 5.1, hw: .97, belt: 1.14, top: 2.12, c0: -2.46, c1: 1.62, zf: 1.72, zt: -1.52, rr: .36 },
   { n: 'táxi', L: 4.6, hw: .91, belt: .93, top: 1.43, c0: -1.62, c1: 1.02, zf: 1.42, zt: -1.38, rr: .33 },
-  { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 },
+  { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 }, ...NOVOS,
 ];
+/** carros que já foram levados do sítio onde estavam arrumados */
+export const levados = new Set();
+/** número de cada modelo, pelo nome */
+export const NC = Object.fromEntries(CARROS.map((c, i) => [c.n, i]));
+/** caixas que travam quem lá bate: [meio em z, meia largura, meio comprimento, de baixo, a cima, raio] */
+export const caixas = (t) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; if (t === 5) return [[0, c.hw, c.L / 2, .2, c.top, .2]]; const o = [[0, c.hw, c.L / 2 - .04, .15, c.belt, .3]]; if (c.caixa) o.push([(c.caixa[0] + c.caixa[1]) / 2, 1.07, (c.caixa[1] - c.caixa[0]) / 2, c.caixa[2], c.caixa[3], .06]); if (c.cab || t < 5) o.push([m, c.cab ? (c.cab[4] + c.cab[5]) / 2 : c.hw * .74, c.cab ? Math.max(.3, (c.cab[2] + c.cab[3] - c.cab[0] - c.cab[1]) / 4) : (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), c.belt - .1, c.top, .1]); return o; };
+// quantos há de cada: [parados, a andar] na cidade normal e na Elétrica. As fortunas são raras, mas há sempre algumas à vista do terraço inicial
+const PESO = { berlina: [20, 22, 8, 8], utilitário: [15, 17, 5, 5], 'familiar alto': [13, 13, 8, 8], carrinha: [7, 8, 4, 5], táxi: [6, 12, 3, 6], coupé: [7, 7, 7, 8], supercarro: [3, 3, 6, 7], hipercarro: [2, 2, 5, 6], clássico: [5, 4, 2, 1], descapotável: [5, 4, 2, 2], picape: [6, 5, 2, 2], jipe: [6, 5, 3, 3], citadino: [7, 7, 4, 3], camião: [3, 6, 3, 5], musculado: [5, 4, 3, 3], lâmina: [0, 0, 13, 13], casulo: [0, 0, 14, 17], blindado: [0, 0, 8, 8] };
+const TAB = [0, 1, 2, 3].map((k) => { let s = 0; const L = Object.entries(PESO).map(([n, p]) => [NC[n], s += p[k]]); return L.map(([t, a]) => [t, a / s]); });
+/** modelo à sorte: q de 0 a 1; anda: está no trânsito */
+export const sorteia = (q, anda = 0, m = modo) => (TAB[(m ? 2 : 0) + (anda ? 1 : 0)].find((e) => q < e[1]) || [0])[0];
+const EXPO = [['supercarro', 'descapotável', 'hipercarro', 'clássico', 'musculado', 'coupé', 'jipe', 'citadino'], ['lâmina', 'hipercarro', 'casulo', 'blindado', 'supercarro', 'lâmina']];
 export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19, CHUVA: 20, PORTAF: 21, ESCADA: 22, ESCADA0: 23, CANO: 24, CONDUTA: 25, ESTENDAL: 26, FIADA: 27, VEDACAO: 28, GATO: 29 };
 // letreiros de cada género de loja: [néon, pintados], pela ordem de PAL em rua.js
 const DIZ = [[[5, 21, 22], [24, 34, 61]], [[15], [25, 32, 62]], [[63], [64]], [[65], [66, 67]], [[21, 68], [31, 69, 70]], [[71], [28, 33, 72, 73]], [[14], [26]], [[11, 23, 19], [74]], [[1, 4, 3, 6], [75, 76]], [[77], [29]], [[78, 79], 0], [[80, 81], 0], [[82, 83], 0], [[1, 6, 7, 20], 0], [[10, 21], 0],
@@ -24,9 +37,11 @@ export function fazMobilia(ix, iz, bl) {
   const o = { car: [], it: [], tol: [], neo: [], vap: [], dec: [], loj: [], cab: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
   const sol = (x, z, yaw, y0, y1, hw, hd, q = .05) => o.sol.push({ x, z, y0, y1, hw, hd, r: q, t: 1, p: 0, c: Math.cos(yaw), s: Math.sin(yaw), R: Math.hypot(hw, hd) });
   const arv = bl.trees, livre = (x, z, d) => { for (let i = 0; i < arv.length; i += 5) if (Math.hypot(arv[i] - x, arv[i + 2] - z) < d) return false; return true; };
-  const carro = (x, z, yaw, t, y = 0) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; o.car.push({ x, y, z, yaw, t, s: R(), id: k + '/' + o.car.length }); if (t === 5) sol(x, z, yaw, 0, c.top, c.hw, c.L / 2, .2); else { sol(x, z, yaw, y, y + c.belt, c.hw, c.L / 2 - .04, .3); sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, y + c.belt - .1, y + c.top, c.hw * .74, (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), .1); } };
-  const tipo = () => { const q = R(); return q < .34 ? 0 : q < .60 ? 1 : q < .80 ? 2 : q < .90 ? 3 : 4; };
-  const item = (t, x, z, yaw) => { o.it.push({ t, x, z, yaw, s: R() }); const S = { 0: [.27, .27, .98, .25], 1: [.17, .17, .74, .15], 2: [.92, .28, .46], 3: [1.25, .75, .82], 4: [.10, .10, 1.35], 5: [.30, .27, 1.28], 6: [.72, .24, 1.12], 7: [.62, .62, .58], 11: [.09, .09, .92] }[t]; if (S) sol(x, z, yaw, 0, S[2], S[0], S[1], S[3] || .05); };
+  // perto do início há uma fila de carros de sonho; o resto é à sorte
+  let vez = 0; const expo = Math.abs(ix) + Math.abs(iz) < 2 || ix === -1 && iz === -1;
+  const carro = (x, z, yaw, t, y = 0) => { const s = R(); if (expo && !y && t !== 5 && (vez + ix + 2 * iz + 9) % 3 === 0) { const E = EXPO[modo ? 1 : 0]; t = NC[E[((vez / 3 | 0) + 3 * (ix + 1) + 5 * (iz + 1)) % E.length]]; } vez++; const id = k + '/' + o.car.length; const f = levados.has(id); o.car.push({ x, y, z, yaw, t, s, id, fora: f }); if (f) return; const n0 = o.sol.length; for (const [m, hw, hd, y0, y1, r] of caixas(t)) sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, y + (y0 < .3 ? 0 : y0), y + y1, hw, hd, r); for (let i = n0; i < o.sol.length; i++) o.sol[i].car = id; };
+  const tipo = () => sorteia(R());
+  const item = (t, x, z, yaw) => { o.it.push({ t, x, z, yaw, s: R() }); const S = { 0: [.27, .27, .98, .25], 1: [.17, .17, .74, .15], 2: [.92, .28, .46], 3: [1.25, .75, .82], 4: [.10, .10, 1.35], 5: [.30, .27, 1.28], 6: [.72, .24, 1.12], 7: [.62, .62, .58], 11: [.09, .09, .92] }[t]; if (S) { sol(x, z, yaw, 0, S[2], S[0], S[1], S[3] || .05); o.sol[o.sol.length - 1].it = o.it[o.it.length - 1]; } };
   const rio = bl.rio, kz = ((iz % 32) + 32) % 32; if (rio) { for (const [x, z, a] of rio.ban) item(IT.BANCO, x, z, a); for (const [x, z, a] of rio.flo) item(IT.FLOREIRA, x, z, a); for (const [x, z, a, s] of rio.qui) { o.it.push({ t: IT.QUIOSQUE, x, z, yaw: a, s }); sol(x, z, a, 0, 2.75, 1.45, 1.1); } for (const [x, z, a, s] of rio.esp) { o.it.push({ t: IT.ESPLANADA, x, z, yaw: a, s }); sol(x, z, 0, 0, .74, .34, .34, .3); } }
   // ---- as quatro bermas do quarteirão: [é avenida, sentido]
   for (let b = 0; b < 4; b++) {
