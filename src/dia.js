@@ -34,11 +34,11 @@ const sol = (h, o) => { const f = arco(h), c = -Math.cos(f), s = Math.sin(f), y 
 const peso = (h) => (h > 5 && h < 8 || h > 17.3 && h < 20.3 ? 2.2 : h > 8 && h < 17.3 ? 1 : .8), TOTAL = (() => { let s = 0; for (let h = .05; h < 24; h += .1) s += peso(h) * .1; return s; })();
 export const horas = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60) % 1440; return `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; };
 export class Dia {
-  constructor() { this.on = false; this.h = 17.9; this.dur = 20; this.alvo = null; this.k = {}; for (const c in T[0]) this.k[c] = Array.isArray(T[0][c]) ? T[0][c].slice() : T[0][c]; this.v = [0, 1, 0]; this.L = [0, 1, 0]; this.nome = ''; this.nuv = 0; this.noite = 0; this.amostra(); }
+  constructor() { this.on = false; this.h = 17.9; this.sem = 6; /* dia da semana: 0 é domingo. Começa num sábado */ this.dur = 20; this.alvo = null; this.k = {}; for (const c in T[0]) this.k[c] = Array.isArray(T[0][c]) ? T[0][c].slice() : T[0][c]; this.v = [0, 1, 0]; this.L = [0, 1, 0]; this.nome = ''; this.nuv = 0; this.noite = 0; this.amostra(); }
   /** avança o relógio; com um momento marcado, corre até lá em poucos segundos */
   passa(dt) {
     if (!this.on) return; if (this.alvo !== null) { const f = ((this.alvo - this.h) % 24 + 24) % 24; if (f < .004 || f > 23.99) { this.h = this.alvo; this.alvo = null; } else this.h += Math.min(f, Math.max(.12, Math.min(f * 1.5, 3.4)) * dt); } else if (this.dur > 0) this.h += dt / (this.dur * 60) * 24 * (TOTAL / 24) / peso(this.h);
-    if (this.h >= 24) this.h -= 24; if (this.h < 0) this.h += 24; this.amostra();
+    if (this.h >= 24) { this.h -= 24; this.sem = (this.sem + 1) % 7; } if (this.h < 0) this.h += 24; this.amostra();
   }
   poe(h) { this.h = ((h % 24) + 24) % 24; this.alvo = null; this.amostra(); }
   /** o momento seguinte a esta hora */
