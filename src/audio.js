@@ -59,7 +59,7 @@ export class Sound {
   }
   // --- ambiente: cada laço nasce quando é preciso e sai quando deixa de se ouvir
   laco(k, g, r = 1, t = this.c.currentTime, tc = .22) {
-    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta) return; const v = this.G(0, this.aF), n = (k === 'carro' ? this.tc : this.ta).som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
+    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta) return; const v = this.G(0, this.aF), n = (k === 'carro' || k === 'fluxo' || k === 'vozes' ? this.tc : this.ta).som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
     if (g < .003) { g = 0; if (l.g > 0) { l.v.gain.setTargetAtTime(0, t, tc); l.g = 0; l.s = t; } else if (t - l.s > tc * 8 + 1) { l.n.stop(); l.n.disconnect(); l.v.disconnect(); delete this.L[k]; } return; } l.s = t;
     if (Math.abs(g - l.g) > .015 * l.g) { l.g = g; l.v.gain.setTargetAtTime(g, t, tc); } if (Math.abs(r - l.r) > .004) { l.r = r; l.n.playbackRate.setTargetAtTime(r, t, tc); }
   }
@@ -73,6 +73,7 @@ export class Sound {
     const alta = Math.min(1, alt / 900); L('vgrave', ((.07 + .10 * alta) * (.5 + vn) + .38 * s) * ab, .88 + .30 * s); L('var', (.44 * s ** 1.35 + .28 * pr * s + .06 * alta + .13 * Math.max(0, vn - .45) * raj) * ab, .82 + .45 * s + .12 * pr); L('vsilvo', (.34 * Math.max(0, s - .22) ** 1.5 + .16 * b + .22 * ra), .78 + .42 * s + .15 * ra, t, .15); L('vpano', air ? (.40 * suave(.06, .55, s) * (1 - .35 * suave(.7, 1.2, s)) + .05) : .10 * Math.max(0, vn - .5) * raj * ab, .62 + .85 * s, t, .15);
     L('chuva', chuva * (.42 + .10 * raj) * (dentro ? .45 : 1), 1, t, .5); L('pingos', chuva * .34 * (dentro ? 0 : 1) * (1 - .55 * Math.min(1, s * 1.4)), 1, t, .4); L('vapor', (this.vapor || 0) * .30); L('vidros', (this.vidros || 0) * .60, .95 + .1 * raj, t, .06);
     { const q = this.carro; L('carro', q ? .50 * (.18 + .82 * Math.min(1, q.v / 12)) / (1 + (Math.max(0, q.d - 1) / 6.5) ** 1.7) * ab : 0, .72 + .42 * Math.min(1.2, (q?.v || 0) / 12) - (q?.t === 5 ? .16 : 0), t, .12); }
+    L('fluxo', .22 * (this.fluxo || 0) * ab, .58 + .10 * (this.fluxo || 0), t, .5); L('vozes', .26 * (this.povo || 0) * ab * (1 - .6 * Math.min(1, s * 2)), 1, t, .4); // a cidade a mexer: carros mais longe e gente à conversa
     // o lugar
     const ch = Math.exp(-Math.max(0, alt) / 200), rio = Q.rio || 0; L('cidade', (1 - ele) * (.05 + .17 * ch) * (alt < 1500 ? 1 : 0) * (1 - .4 * dentro), 1, t, .8); L('neon', ele * (.05 + .22 * ch) * (alt < 1500 ? 1 : 0), 1, t, .8); L('rio', rio * .42, 1 - .06 * raj, t, .5);
     { const q = this.comboio || { g: 0, v: 0 }, g = q.g * (.10 + .90 * q.v); L('comboio', q.f ? 0 : .75 * g, .45 + .65 * q.v, t, .15); L('mono', q.f ? .62 * g : 0, .50 + .62 * q.v, t, .15); }

@@ -1,6 +1,6 @@
 # Pairar
 
-Sandbox de voo num sonho: uma pessoa normal, de hoodie e calças de ganga, a voar entre arranha-céus vazios.
+Sandbox de voo: uma pessoa normal, de sobretudo preto e óculos escuros, a voar por uma cidade sem fim, com carros e gente nas ruas.
 Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (teclado e rato, comando).
 
     npm install
@@ -60,9 +60,11 @@ A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até a
 
 **Edifícios da Elétrica:** oito tipos singulares: argola, torre em hélice, árvore de jardins suspensos, colmeia de cápsulas, zigurate com túnel e poço, torre de telhados, esfera entre agulhas e reator aberto. Quase todos se atravessam a voar.
 
-**Personagens e roupa:** em Pausa, Jogo, escolhe-se homem ou mulher e uma de quatro roupas: hoodie com capuz e calças de ganga (a de origem), sobretudo amarelo, sobretudo preto com óculos escuros e o Rasante, um super-herói próprio deste jogo, de grafite, marfim e verde-azulado, com capa. São desenhos originais: não copiam figurinos de filmes nem personagens conhecidas. A escolha fica guardada.
+**Personagem:** uma só, em poucos polígonos (4400 triângulos), de sobretudo preto e óculos escuros. É um desenho original: não copia figurinos de filmes. As versões anteriores (hoodie, sobretudo amarelo, Rasante e a mulher) estão no histórico, até ao commit `675641f`.
 
-**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. Os músculos contraem com o esforço, e o capuz, os cordões, o rabo de cavalo, os casacos e a capa reagem ao vento.
+**Ruas vivas:** à volta de quem joga andam cerca de 240 carros e 330 pessoas na cidade normal, 140 e 220 na Elétrica. Os carros guardam distância, param nos vermelhos e nas passadeiras, e os autocarros encostam nas paragens: quem espera entra e sai alguém. As pessoas passeiam sozinhas, a par ou a correr, conversam em roda, sentam-se nos bancos e nas esplanadas, fazem fila nos quiosques e abrem o guarda-chuva quando chove. Reparam em quem voa e fogem de uma aterragem forte.
+
+**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. As abas do sobretudo são tecido simulado e reagem ao vento.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e casaco. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
@@ -127,16 +129,16 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão), meia-volta no chão (`meiaVolta`) e no ar (`rv`)
 - `src/rig.js`: esqueleto dos dois corpos, músculos (`musculos`), capturas de movimento (`sample`, `gesto`), poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: pele, cabelo, olhos e roupa (`vestir(roupa, pessoa)`: roupa 0 hoodie, 1 sobretudo amarelo, 2 preto, 3 Rasante; pessoa 0 homem, 1 mulher). A pele usa quaterniões duais, com mistura linear nos ombros e na anca
+- `src/body.js`: a personagem, com uma só malha e uma só textura; a cabeça sai na primeira pessoa. `src/gente.js`: as pessoas da rua; `src/transito.js`: os carros, os semáforos e as paragens; `src/rua.js`: desenha tudo o que está na rua
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/punho.js`: punhos das mangas
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
 - `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
 - `src/cityview.js`: o que se desenha a cada distância (`CORTE`, `HALO`, `PROP`: quanto mais altos, mais cedo desaparecem as peças pequenas)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
-- `src/cloth.js`: o tecido do sobretudo (`Coat`) e da capa (`Capa`); `src/soltos.js`: capuz, cordões e rabo de cavalo
+- `src/cloth.js`: o tecido do sobretudo (`Coat`), simulado numa malha fina e desenhado em facetas
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`
-- `tools/build_character.py`: gera `assets/char.bin` e as texturas da roupa a partir das fontes abaixo (só é preciso para mudar as personagens); `tools/roupas.py` corta e assenta o hoodie, o canelado, o fato e a capa, com o tecido simulado por `tools/pano.cpp`; `tools/heroi.py` pinta o fato do Rasante
+- `tools/jogador.py`: gera `assets/jogador.bin` e `assets/jogador.webp` a partir da personagem detalhada anterior (os ficheiros estão no commit `675641f`; a redução da malha usa `tools/simplifica.mjs`). `tools/gente.py` gera as pessoas da rua e `tools/graffiti.py` os graffitis e cartazes
 
 ## Créditos
 

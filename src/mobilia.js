@@ -11,7 +11,7 @@ export const CARROS = [
   { n: 'táxi', L: 4.6, hw: .91, belt: .93, top: 1.43, c0: -1.62, c1: 1.02, zf: 1.42, zt: -1.38, rr: .33 },
   { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 },
 ];
-export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19 };
+export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19, CHUVA: 20 };
 const cel = [1.65, 0, 0, 3.2, 2.9, 4.4], fr = (x) => x - Math.floor(x);
 const celula = (s, seed) => s === 1 ? 2.7 + .9 * fr(seed * 7) : s === 2 ? 2.3 + .8 * fr(seed * 5) : cel[s];
 
@@ -30,7 +30,7 @@ export function fazMobilia(ix, iz, bl) {
     const av = b < 2, lado = b % 2 ? -1 : 1, eixo = av ? X + (b ? PX : 0) : Z + (b === 3 ? PZ : 0), n = av ? PZ : PX, base = av ? Z : X, yaw = av ? (lado > 0 ? Math.PI : 0) : (lado > 0 ? P2 : -P2), dens = r(.38, .80) * (av ? 1 : .8);
     const poe = (d, t) => av ? [eixo + lado * d, base + t] : [base + t, eixo + lado * d], paraRua = av ? (lado > 0 ? -P2 : P2) : (lado > 0 ? Math.PI : 0); // paraRua: rumo de quem olha para a faixa
     let grande = -99, oc = [];
-    if (av && R() < .24) { grande = [26, 38, 62, 74][R() * 4 | 0]; const [x, z] = poe(12.75, grande); o.it.push({ t: IT.ABRIGO, x, z, yaw: paraRua, s: R() }); sol(x + Math.sin(paraRua + Math.PI) * .62, z + Math.cos(paraRua + Math.PI) * .62, paraRua, 0, 2.52, 2.1, .06); sol(x, z, paraRua, 2.42, 2.56, 2.2, .85); const c = grande + lado * -2.2 * (yaw ? 1 : 1); oc.push([c - 8, c + 8]); if (R() < .62) { const [a, e] = poe(8.95, c); carro(a, e, yaw, 5); } }
+    if (av && R() < .24) { grande = [26, 38, 62, 74][R() * 4 | 0]; const [x, z] = poe(12.75, grande); o.it.push({ t: IT.ABRIGO, x, z, yaw: paraRua, s: R() }); sol(x + Math.sin(paraRua + Math.PI) * .62, z + Math.cos(paraRua + Math.PI) * .62, paraRua, 0, 2.52, 2.1, .06); sol(x, z, paraRua, 2.42, 2.56, 2.2, .85); const c = grande + lado * -2.2 * (yaw ? 1 : 1); oc.push([c - 16, c + 16]); if (R() < .10) { const [a, e] = poe(8.95, c); carro(a, e, yaw, 5); } }
     else if (av && R() < .16) { grande = [26, 38, 62, 74][R() * 4 | 0]; const [x, z] = poe(12.95, grande); o.it.push({ t: IT.QUIOSQUE, x, z, yaw: paraRua, s: R() }); sol(x, z, paraRua, 0, 2.75, 1.45, 1.1); }
     for (let t = av ? 15 : 19.5; t < n - (av ? 14 : 19); t += 6.15) { if (R() > dens || estacao || oc.some((q) => t > q[0] && t < q[1])) continue; const [x, z] = poe((av ? 9.32 : 4.88) + r(-.10, .10), t + r(-.5, .5)); carro(x, z, yaw + r(-.028, .028), tipo()); }
     const post = av ? [16, 48, 80] : [16, 48, 80, 112]; for (let t = av ? 13.4 : 18; t < n - (av ? 13 : 17); t += 2.7) { if (post.some((q) => Math.abs(q - t) < 1.3) || Math.abs(t - grande) < 3.6) continue; const q = R(), d = av ? 11.35 : 6.62; let T = -1;
