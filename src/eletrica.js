@@ -17,7 +17,8 @@ export function base(ix, iz, K) {
   const parts = [], props = [], solids = [], lights = [], trees = [], pan = [], holo = [];
   const zn = zona(cx, cz), T = TEMAS[(hash2(Math.floor(ix / 3), Math.floor(iz / 3), 41) * 3 + zn[0] * 3) | 0] || TEMAS[0], cor = () => T[R() < .55 ? 0 : R() < .7 ? 1 : 2];
   const add = (x, y, z, w, h, d, o = {}) => {
-    (o.prop ? props : parts).push(x, y, z, 0, w, h, d, o.r || 0, o.t ?? 1, o.s ?? S.PLAIN, o.seed ?? R(), o.p || 0);
+    const seed = o.seed ?? R(); if (y === 0 && o.s === TEC && h > 12 && !o.r && (o.t ?? 1) === 1 && !o.prop) { const f = seed * 7.31 % 1; parts.push(x, 0, z, 0, w, 5.6, d, 0, 1, f < .5 ? S.STEEL : S.RIBBON, (seed * 3.77 + .17) % 1, 0, x, 5.6, z, 0, w, h - 5.6, d, 0, 1, TEC, seed, o.p || 0); } // rés do chão com lojas
+    else (o.prop ? props : parts).push(x, y, z, 0, w, h, d, o.r || 0, o.t ?? 1, o.s ?? S.PLAIN, seed, o.p || 0);
     if (!o.ghost) solids.push({ x, z, y0: y, y1: y + h, hw: w / 2, hd: d / 2, r: Math.min(o.r || 0, w / 2, d / 2), t: o.t ?? 1, p: o.p || 0, c: 1, s: 0, R: Math.hypot(w, d) / 2 });
     return y + h;
   };

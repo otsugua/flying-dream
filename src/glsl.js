@@ -1,5 +1,5 @@
 // GLSL partilhado: ruído, atmosfera, luz
-import { AVPONTE } from './rio.js';
+import { AVPONTE } from './rio.js'; import { LOJAS } from './ritmo.js'; import { LUZ_GLSL } from './montras.js';
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DArray;
 uniform vec3 uCam; uniform float uTime; uniform vec2 uNit; // uNit: escala interna (os filtros contam com a resolução final) e ajuste do nível das texturas
@@ -141,6 +141,14 @@ vec3 ondas(vec2 p, float f){ vec2 n=vec2(0.); float k=smoothstep(.30,.06,f); if(
 float pulse(float x, float w, float f){ // cobertura filtrada de uma janela centrada na célula
   float a=.5-w*.5; vec2 e=vec2(x-f*.5,x+f*.5); vec2 I=floor(e)*w+clamp(fract(e)-a,0.,w); return clamp((I.y-I.x)/f,0.,1.);
 }
+// ---- lojas: a mesma conta de ritmo.js (lojaDe, aberta). Devolve género, quanta gente, quanto está aberta; a = números ao acaso da loja
+uniform vec4 uHora, uLj[32], uApaga; // hora | por lugar de sorteio: género + gente, abertura, duração, quantas abrem hoje | quarteirão às escuras (x, z, força)
+${LUZ_GLSL(LOJAS)}
+vec3 loja(int ix, float seed, out vec4 a){ a=texelFetch(uAcaso,onde(ivec3(ix,0,int(seed*8191.)+5)),0); vec4 L=uLj[int(a.r*31.99)]; float tp=floor(L.x), oc=fract(L.x); if(a.a<.11) return vec3(tp,0.,0.); if(L.y<0.) return vec3(tp,oc,1.); if(a.g>=L.w) return vec3(tp,0.,0.); float d=mod(uHora.x-L.y-(a.g-.5)*.7,24.), n=L.z+(a.b-.5)*.8; return vec3(tp,oc,clamp(min(d,n-d)*20.,0.,1.)); }
+vec3 estore(float y, vec4 a, float fw, vec4 suj){ float f=fw/.118, w=y/.118, on=mix(.5+.5*cos(w*6.2832),.5,clamp(f*1.5-.25,0.,1.)), k=fract(a.b*7.3); vec3 b=k<.30?vec3(.30,.305,.30):k<.48?vec3(.16,.21,.19):k<.64?vec3(.115,.15,.20):k<.80?vec3(.33,.285,.20):vec3(.22,.085,.060); return b*(.80+.36*suj.a)*(.52+.58*on)*(1.-.45*suj.r); }
+#ifndef LONGE
+uniform sampler2DArray uMont;
+#endif
 vec4 room(ivec2 id, int s, float seed){ // rgb emissão, a = acesa
   int sd=int(seed*8191.); vec3 h=h33(ivec3(id,sd)); 
   float row=h31(ivec3(id.y,sd,91)), seg=h31(ivec3((id.x+id.y*3)>>2,id.y,sd+17)), bld=fract(seed*31.7);
@@ -212,7 +220,8 @@ void main(){
     if(max(L.x,L.y)<=0.) rm=room(id,s,seed);
     else { ivec2 l0=ivec2(floor(L)); vec2 t=fract(L); vec4 a=room(ivec2(id.x>>l0.x,id.y>>l0.y),s,seed), b=room(ivec2(id.x>>(l0.x+1),id.y>>l0.y),s,seed);
       rm=mix(a,b,t.x); if(L.y>0.){ a=room(ivec2(id.x>>l0.x,id.y>>(l0.y+1)),s,seed); b=room(ivec2(id.x>>(l0.x+1),id.y>>(l0.y+1)),s,seed); rm=mix(rm,mix(a,b,t.x),t.y); } }
-    if(shop){ rm.rgb=(h31(ivec3(id,7))<.62?mix(uWinB,uWinA,h31(ivec3(id,8))):vec3(0))*1.1; }
+    vec4 la=vec4(0.); vec3 lj=vec3(0.,0.,1.); if(shop){ lj=loja(id.x,seed,la); rm.rgb=LUZL[int(lj.x)]*(1.05+.35*la.b)*smoothstep(0.,.3,lj.z); }
+    if(uApaga.z>0.) rm.rgb*=1.-uApaga.z*step(abs(vP.x-uApaga.x),64.)*step(abs(vP.z-uApaga.y),48.);
     vec3 E1=lit(vec3(1.),N,vP,1.,.1); // luz que chega à fachada: uma conta para parede, vidro, caixilho e pano entre janelas
     float fres=.04+.96*pow(1.-max(dot(-V,N),0.),5.); float tr=0.; vec3 Nt=N; if(uTrem.w>.01){ vec3 q=vP-uTrem.xyz; tr=uTrem.w*exp(-dot(q,q)*.007); if(tr>.004){ Nt=normalize(N+tr*.16*vec3(sin(uTime*61.+float(id.x)*2.7+vP.y*2.3),sin(uTime*73.+float(id.y)*1.9+vP.x*1.1),cos(uTime*57.+float(id.x+id.y)*3.1))); fres=min(1.,fres+tr*.30); rm.rgb*=1.-tr*.45*step(.5,h31(ivec3(id,int(uTime*22.)))); } } if(fine>.5) Nt=normalize(Nt+vec3(h31(ivec3(id,1))-.5,h31(ivec3(id,2))-.5,0.)*.015); vec3 Rf=reflect(V,Nt);
     vec3 glassA=vec3(.02,.025,.03);
@@ -224,13 +233,14 @@ void main(){
 #else
     vec3 Ew=lit(vec3(1.),Nw,vP,1.,.1);
 #endif
-    if(fine<.999){ vec3 wl=wall*(.80+.36*var)*Ew; vec3 gl=refl+glassA*E1+rm.rgb*uWin.x*(1.-spd); if(spd>0.) gl=mix(gl,wall*.55*E1,spd); if(uTempo.y>.01) wl+=refl*uTempo.y*.30; colFar=mix(wl,gl,cov); }
+    if(fine<.999){ vec3 wl=wall*(.80+.36*var)*Ew; vec3 gl=refl+glassA*E1+rm.rgb*uWin.x*(1.-spd)*(shop?.42:1.); if(shop&&lj.z<1.) gl=mix(gl,estore(vU.y,la,9.,vec4(.2,0.,0.,.5))*Ew,smoothstep(lj.z-.1,lj.z+.1,f.y)); if(spd>0.) gl=mix(gl,wall*.55*E1,spd); if(uTempo.y>.01) wl+=refl*uTempo.y*.30; colFar=mix(wl,gl,cov); }
     vec3 col=colFar;
 #ifndef LONGE
     if(fine>0.){ // --- perto: vão recuado e quarto em paralaxe
       vec3 T=normalize(vT); vec3 vt=vec3(dot(V,T),V.y,dot(V,N)); vt.z=min(vt.z,-.02);
       vec2 m=vec2(cw,fh); vec2 p=(f-.5)*m, hw=w*m*.5; if(span>0.) hw.y=1e3; if(w.x>=.999) hw.x=1e3;
-      vec2 e=hw-abs(p); bool arq=cl&&(shop||nob&&id.y==0||id.y==1&&fract(seed*19.1)<.55); if(arq&&p.y>hw.y-hw.x*(shop?.55:1.)){ float ra=hw.x, ka=shop?.55:1.; e.y=hw.y-ra*ka+ka*sqrt(max(ra*ra-p.x*p.x,0.))-p.y; } vec2 aw=fw*m; float in_=clamp(e.x/aw.x+.5,0.,1.)*clamp(e.y/aw.y+.5,0.,1.)*top;
+      vec2 e=hw-abs(p); bool arq=cl&&(shop||nob&&id.y==0||id.y==1&&fract(seed*19.1)<.55); if(arq&&p.y>hw.y-hw.x*(shop?.55:1.)){ float ra=hw.x, ka=shop?.55:1.; e.y=hw.y-ra*ka+ka*sqrt(max(ra*ra-p.x*p.x,0.))-p.y; } vec2 pj=p; float topo=hw.y, dx=0.; if(shop){ dx=(la.b<.5?-1.:1.)*(hw.x-.72); if(abs(p.x-dx)<.56&&p.y<2.60-m.y*.5&&vS.w>-.5){ p-=vec2(dx,1.36-m.y*.5); hw=vec2(.56,1.20); e=hw-abs(p); arq=false; } } // porta
+      vec2 aw=fw*m; float in_=clamp(e.x/aw.x+.5,0.,1.)*clamp(e.y/aw.y+.5,0.,1.)*top;
       // sombra de contacto na parede e juntas
       float joint=smoothstep(.0,.03+fw.y,abs(f.y-.02)); vec3 wc=wall*(.80+.36*var)*mix(.88,1.,joint); vec3 Nc=Nw;
       if(!shop&&(s==4||s==1)){ // verga e peitoril de pedra, com sujidade a escorrer por baixo
@@ -248,6 +258,19 @@ void main(){
         bool sp=span>0.&&(fy<span*.5||fy>1.-span*.5);
         if(sp){ inside=wall*.42*(.85+.3*var)*E1; float l=smoothstep(.0,.04,abs(fy-span*.5))*smoothstep(0.,.04,abs(fy-1.+span*.5)); inside*=mix(.6,1.,l); }
         else {
+          if(shop){ // loja: fundo pintado, móveis, gente e montra em planos, uns à frente dos outros
+            float hr=4.6, y0=.16, k0=-1./vt.z, lod=max(0.,log2(max(aw.x,aw.y)*75.3)-.35); vec2 q0=vec2(pj.x+vt.x*tg,clamp(fy*fh,y0+.01,hr-.01)), dv=vt.xy*k0; vec3 E=rm.rgb*uWin.x, Ad=uAmbUp*.22+uBounce*.10; float ly=lj.x*4.; vec4 ac=vec4(0.);
+            if(lod<5.2) for(int i=0;i<3;i++){ float d=i==0?.45:i==1?1.75:2.45; vec2 h=q0+dv*d; if(abs(h.x)>cw*.5||h.y<y0||h.y>hr) continue; float u=.5-h.x/6.8, v=1.-(h.y-y0)/3.4; if(i==1){ if(u<0.||u>1.||lj.y<=0.) continue; float sl=floor(u*4.), r1=fract(la.b*13.7+sl*.381+la.r*5.1); if(r1>lj.y) continue; u+=.0035*sin(uTime*(.45+.5*r1)+sl*2.1+la.g*30.)*(1.-v); }
+              vec4 t=textureLod(uMont,vec3(u,v,ly+(i==0?3.:i==1?2.:1.)),lod); if(i==0) t.a*=smoothstep(.62,.78,abs(h.x-dx)); t.rgb*=t.rgb*(E*mix(1.25,.95,d/4.5)+Ad*exp(-d*.45)); ac+=vec4(t.rgb*t.a,t.a)*(1.-ac.a); if(ac.a>.98) break; }
+            if(ac.a<.98){ vec3 iv=1./vec3(abs(vt.x)<1e-4?1e4:vt.x,abs(vt.y)<1e-4?1e4:vt.y,vt.z); float tx=((vt.x>0.?cw*.5:-cw*.5)-q0.x)*iv.x, ty=((vt.y>0.?hr:y0)-q0.y)*iv.y, tz=-4.5*iv.z, tm=min(tx,min(ty,tz)); vec3 hp=vec3(q0+vt.xy*tm,-vt.z*tm); vec3 ic; float em=0.;
+              if(tm==tz){ float vq=1.-(hp.y-y0)/3.4; vec4 t=textureLod(uMont,vec3(.5-hp.x/6.8,vq,ly),vq<.004?max(lod,4.):lod); ic=t.rgb*t.rgb; em=1.-t.a; }
+              else if(tm==tx){ vec4 t=textureLod(uMont,vec3((vt.x>0.?.03:.97)+hp.z*.02,1.-(hp.y-y0)/3.4,ly),max(lod,4.)); ic=t.rgb*t.rgb*.85; }
+              else if(vt.y>0.){ ic=vec3(.42)*(lj.x>9.5?.35:1.); vec2 lp=abs(fract(vec2(hp.x/1.9,hp.z/1.5+.2))-.5); em=step(lp.x,.30)*step(lp.y,.07)*.35; }
+              else { vec2 g=floor(hp.xz/.42); float xd=mod(g.x+g.y,2.), kd=clamp(1.4-aw.y*9.,0.,1.); bool lad=lj.x==0.||lj.x==2.||lj.x==3.||lj.x==10.||lj.x==14.; ic=lad?mix(vec3(.30),mix(vec3(.10,.10,.11),vec3(.50,.48,.44),xd),kd):vec3(.27,.16,.09)*(.8+.3*fract(floor(hp.x/.16)*.618)); }
+              ac.rgb+=(ic*(E*mix(1.2,.72,clamp(hp.z/4.5,0.,1.))*(1.+em*6.)+Ad*exp(-hp.z*.45)))*(1.-ac.a); }
+            inside=ac.rgb*(1.-fres)+ceuR*(fres+.05*gloss)+pow(max(dot(Rf,uSunDir),0.),220.)*uSunCol*2.*gloss;
+            vec2 fr=min(hw-abs(p2),vec2(9.)); float frame=smoothstep(.05,.05+aw.x*.7,min(fr.x,fr.y)); if(hw.x<.57){ frame*=smoothstep(.035,.035+aw.y*.7,abs(p2.y+.42)); frame=max(frame,0.); } inside=mix((la.r<.5?vec3(.045,.05,.05):vec3(.16,.085,.04))*(.8+.2*mPar.z)*E1,inside,frame);
+          } else {
           // quarto: caixa com profundidade; duas células por divisão
           float rw=cw*(shop?1.:2.), rd=4.5; vec2 q0=vec2((f.x+float(id.x&1)*(shop?0.:1.))*cw+vt.x*tg, fy*fh); if(span>0.||s==3||s==0) q0.x=mod(q0.x+float(id.x&1)*0.,rw); q0.x=clamp(q0.x,.01,rw-.01); q0.y=clamp(q0.y,.01,fh-.01);
           ivec2 rid=ivec2(shop?id.x:(id.x>>1),id.y); vec3 rh=h33(ivec3(rid,int(seed*911.)+3));
@@ -261,10 +284,12 @@ void main(){
           vec2 fr=min(hw-abs(p2),vec2(9.)); float frame=smoothstep(.05,.05+aw.x*.7,min(fr.x,fr.y)); if(w.x>=.999){ float mx=abs(fract(c.x+vt.x*tg/cw)-.5); frame*=smoothstep(.02,.02+fw.x,.5-mx); }
           if(cl&&!shop){ frame*=smoothstep(.025,.025+aw.x*.7,abs(p2.x)); frame*=smoothstep(.022,.022+aw.y*.7,abs(p2.y-hw.y*.34)); }
           if(!shop) inside=mix(mix(vec3(.10,.105,.11),cl?vec3(.42,.41,.37):vec3(.30,.29,.27),cl?step(.3,fract(seed*23.7)):step(.6,fract(seed*23.7)))*(.8+.2*mPar.z)*E1*.8,inside,frame);
+          }
         }
       }
       if(cl&&!shop&&(id.y==1||id.y==4&&vI.w-vU.y>1.5||fract(seed*31.3)<.35&&(id.x+id.y)%3==0)){ // guarda de ferro à frente do vão
         float gy=p.y+hw.y, gx=abs(p.x)-hw.x-.24, fg=aw.x*.8+.003; if(gx<0.&&gy<1.02&&gy>-.12){ float ba=smoothstep(.017+fg,.017-fg,abs(fract(p.x/.125)-.5)*.125)*min(1.,.03/fg), arab=smoothstep(.02+fg,.02-fg,abs(length(vec2(fract(p.x/.25)-.5,(gy-.42)/.25))*.25-.085))*step(abs(gy-.42),.12); float gr=max(max(ba,arab)*step(.0,gy),max(smoothstep(.028+fg,.028-fg,abs(gy-.99)),smoothstep(.022+fg,.022-fg,abs(gy-.05)))); float la=step(gy,0.); vec3 fe=vec3(.022)*Ew; inside=mix(inside,fe,gr); wn=mix(wn,fe,gr); wn=mix(wn,pedra*Ew*(1.-.4*smoothstep(0.,-.12,gy)),la); inside=mix(inside,pedra*Ew,la); } }
+      if(shop&&lj.z<1.){ float yb=mix(.16-m.y*.5,topo,lj.z), h=pj.y-yb; if(h>0.){ inside=estore(h,la,aw.y,mEsc)*Ew*mix(.45,1.,smoothstep(0.,.05,h-.07))*mix(.5,1.,smoothstep(0.,.5,topo-pj.y)); } else inside*=mix(.55,1.,smoothstep(0.,-.5,h)); }
       col=mix(colFar,mix(wn,inside,in_),fine);
     }
 #endif

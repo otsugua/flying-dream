@@ -1,5 +1,5 @@
 // O que está na rua: só dados e sempre iguais em cada quarteirão. O desenho e as reações estão em rua.js
-import { hash2, rng, clamp } from './util.js';
+import { hash2, rng, clamp } from './util.js'; import { lojaDe } from './ritmo.js';
 import { temMetro, temEstacao, solMetro } from './rio.js';
 const PX = 128, PZ = 96, AV = 30, ST = 20, P2 = Math.PI / 2;
 // carros: comprimento, meia largura, altura do capô, altura do tejadilho, cabine de..a (z), eixos (frente, trás), raio da roda
@@ -12,12 +12,14 @@ export const CARROS = [
   { n: 'autocarro', L: 11.4, hw: 1.26, belt: 3.02, top: 3.02, c0: -5.6, c1: 5.6, zf: 3.55, zt: -3.05, rr: .48 },
 ];
 export const IT = { CAIXOTE: 0, BOCA: 1, BANCO: 2, BICIS: 3, PARQUI: 4, CORREIO: 5, JORNAIS: 6, FLOREIRA: 7, ABRIGO: 8, QUIOSQUE: 9, ESPLANADA: 10, PILARETE: 11, SACOS: 12, CONTENTOR: 13, CAIXAS: 14, BARREIRA: 15, PALETE: 16, AC: 17, ERVAS: 18, TAPUME: 19, CHUVA: 20 };
+// letreiros de cada género de loja: [néon, pintados], pela ordem de PAL em rua.js
+const DIZ = [[[5, 21, 22], [24, 34, 61]], [[15], [25, 32, 62]], [[63], [64]], [[65], [66, 67]], [[21, 68], [31, 69, 70]], [[71], [28, 33, 72, 73]], [[14], [26]], [[11, 23, 19], [74]], [[1, 4, 3, 6], [75, 76]], [[77], [29]], [[78, 79], 0], [[80, 81], 0], [[82, 83], 0], [[1, 6, 7, 20], 0], [[10, 21], 0]];
 const cel = [1.65, 0, 0, 3.2, 2.9, 4.4], fr = (x) => x - Math.floor(x);
 const celula = (s, seed) => s === 1 ? 2.7 + .9 * fr(seed * 7) : s === 2 ? 2.3 + .8 * fr(seed * 5) : cel[s];
 
 export function fazMobilia(ix, iz, bl) {
   const R = rng((hash2(ix, iz, 131) * 4294967296) >>> 0), r = (a, b) => a + (b - a) * R(), X = ix * PX, Z = iz * PZ, k = ix + ',' + iz;
-  const o = { car: [], it: [], tol: [], neo: [], vap: [], dec: [], cab: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
+  const o = { car: [], it: [], tol: [], neo: [], vap: [], dec: [], loj: [], cab: [], sol: [], x: X, z: Z, fase: hash2(ix, iz, 57) * 26, k };
   const sol = (x, z, yaw, y0, y1, hw, hd, q = .05) => o.sol.push({ x, z, y0, y1, hw, hd, r: q, t: 1, p: 0, c: Math.cos(yaw), s: Math.sin(yaw), R: Math.hypot(hw, hd) });
   const arv = bl.trees, livre = (x, z, d) => { for (let i = 0; i < arv.length; i += 5) if (Math.hypot(arv[i] - x, arv[i + 2] - z) < d) return false; return true; };
   const carro = (x, z, yaw, t, y = 0) => { const c = CARROS[t], m = (c.c0 + c.c1) / 2; o.car.push({ x, y, z, yaw, t, s: R(), id: k + '/' + o.car.length }); if (t === 5) sol(x, z, yaw, 0, c.top, c.hw, c.L / 2, .2); else { sol(x, z, yaw, y, y + c.belt, c.hw, c.L / 2 - .04, .3); sol(x + Math.sin(yaw) * m, z + Math.cos(yaw) * m, yaw, y + c.belt - .1, y + c.top, c.hw * .74, (c.c1 - c.c0) / 2 - (t === 3 ? .25 : .52), .1); } };
@@ -44,13 +46,13 @@ export function fazMobilia(ix, iz, bl) {
   // ---- fachadas de rua: toldos, letreiros e esplanadas, alinhados com os vãos das montras
   const P = bl.parts, X0 = X + AV / 2, X1 = X + PX - AV / 2, Z0 = Z + ST / 2, Z1 = Z + PZ - ST / 2, noite = clamp(.25 + .5 * R()); const base = []; for (let i = 0; i < P.length; i += 12) if (P[i + 1] < .6 && !(P[i + 9] === 16 && P[i + 10] > 1.5)) base.push(i);
   for (const i of base) {
-    const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10]; if (s > 5 || P[i + 7] > .05 || P[i + 8] !== 1 || h < 8 || P[i + 1] > .1) continue;
+    const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10]; if (s > 5 || P[i + 7] > .05 || P[i + 8] !== 1 || h < (bl.pan ? 5.5 : 8) || P[i + 1] > .1) continue;
     const pal = R(), comToldo = R() < .56, cor = R() * 8 | 0, F = [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]];
-    for (const [nx, nz, fora, len, sg] of F) {
+    for (const [fi, [nx, nz, fora, len, sg]] of F.entries()) {
       if (fora < -2.7) { continue; } const nc = Math.max(1, Math.floor(len / celula(s, seed) + .5)), c = len / nc, yaw = Math.atan2(nx, nz), fx = x + nx * w / 2, fz = z + nz * d / 2, dentro = (t, f = .4) => { const a = fx + nx * f + (nz ? sg * (t - len / 2) : 0), b = fz + nz * f + (nx ? sg * (t - len / 2) : 0); return [a, b, base.some((j) => j !== i && Math.abs(a - P[j]) < P[j + 4] / 2 + .05 && Math.abs(b - P[j + 2]) < P[j + 6] / 2 + .05)]; };
-      for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, L = 2 * c; if (L > 9.2) continue; const [a, b, tapa] = dentro(t); if (tapa) continue; const u = R(), v = R(), e = R();
-        if (comToldo && u < .72) { o.tol.push({ x: a - nx * .38, y: 4.42, z: b - nz * .38, yaw, w: L * .90, s: pal, nx, nz, id: k + 't' + o.tol.length }); if (e < .30) { const [m, n] = dentro(t, 1.35); if (livre(m, n, 1.5)) for (const g of L > 5.4 ? [-1, 1] : [0]) { const aa = m + (nz ? g * L * .24 : 0), bb = n + (nx ? g * L * .24 : 0); o.it.push({ t: IT.ESPLANADA, x: aa, z: bb, yaw: yaw + P2, s: pal }); sol(aa, bb, 0, 0, .74, .34, .34, .3); } } }
-        if (v < .46) { const neon = e < noite * .8, W = Math.min(L * .72, 3.6); o.neo.push({ x: a - nx * .30, y: 4.84, z: b - nz * .30, yaw, w: W, h: neon ? .62 : .56, c: neon ? (e * 97 | 0) % 24 : 24 + ((e * 89 | 0) % 12), rot: 0, cor: neon ? (cor + (e * 31 | 0)) % 6 : 8 + ((pal * 8 | 0) % 4), s: e, nx, nz }); } }
+      for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, L = 2 * c; if (L > 9.2) continue; const [a, b, tapa] = dentro(t); if (tapa) continue; const u = R(), v = R(), e = R(), lj = lojaDe(fi, q, seed, bl.pan ? 1 : 0), mesa = !lj.morta && (lj.t === 0 || lj.t === 8 || lj.t === 10 || lj.t === 13), [dn, dp] = DIZ[lj.t];
+        if (comToldo && u < .72) { o.tol.push({ x: a - nx * .38, y: 4.42, z: b - nz * .38, yaw, w: L * .90, s: pal, nx, nz, id: k + 't' + o.tol.length }); if (mesa) { const [m, n] = dentro(t, 1.35); if (livre(m, n, 1.5)) for (const g of L > 5.4 ? [-1, 1] : [0]) { const aa = m + (nz ? g * L * .24 : 0), bb = n + (nx ? g * L * .24 : 0); o.it.push({ t: IT.ESPLANADA, x: aa, z: bb, yaw: yaw + P2, s: pal }); sol(aa, bb, 0, 0, .74, .34, .34, .3); } } }
+        if (v < .46) { const neon = e < noite * .8, W = Math.min(L * .72, 3.6); o.neo.push({ x: a - nx * .30, y: 4.84, z: b - nz * .30, yaw, w: W, h: neon ? .62 : .56, c: neon || !dp ? dn[(e * 97 | 0) % dn.length] : dp[(e * 89 | 0) % dp.length], rot: 0, lj, cor: neon ? (cor + (e * 31 | 0)) % 6 : 8 + ((pal * 8 | 0) % 4), s: e, nx, nz }); } }
       // letreiros verticais, presos de topo à fachada
       if (h > 15 && R() < .20 + noite * .45) { const t = (R() < .5 ? .5 + (R() * Math.min(3, nc) | 0) : nc - .5 - (R() * Math.min(3, nc) | 0)) * c + c / 2, H = r(3.3, 5.4), y = Math.min(6.0 + H / 2 + r(0, 3.4), h - H / 2 - 1), [a, b, tapa] = dentro(clamp(t, .8, len - .8), .92); if (!tapa) o.neo.push({ x: a, y, z: b, yaw: yaw + P2, w: 1.02, h: H, c: R() * 24 | 0, rot: 1, cor: R() * 6 | 0, s: R(), nx, nz }); }
     }
@@ -65,10 +67,11 @@ export function fazMobilia(ix, iz, bl) {
     for (let i = 0; i < n; i++) { const u = Q(), [a, b] = em(t0 + i * 2.4 + 1.2, .285); if (u < .40 && i < n - 1) { const [c, e] = em(t0 + i * 2.4 + 2.4, .30); dec(c, 1.18, e, yaw, 3.9, 1.95, Q() * 8 | 0, 170); i++; } else if (u < .66) dec(a, 1.1 + Q() * .3, b, yaw, 2.1, 1.05, 8 + (Q() * 8 | 0), 130); else if (u < .92) { const T = 16 + (Q() * 8 | 0); for (let k = -1; k < 2; k++) { const [c, e] = em(t0 + i * 2.4 + 1.2 + k * .68, .285 + .004 * k); dec(c, 1.42 + (Q() - .5) * .08, e, yaw, .62, .93, Q() < .7 ? T : 16 + (Q() * 8 | 0), 95); } } }
   }
   for (const i of base) {
-    const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10], cl = s === 16; if ((s > 5 && !cl) || P[i + 7] > .05 || P[i + 8] !== 1 || P[i + 1] > .1 || h < 4) continue; const gasto = Q(), montra = !cl && h >= 8;
-    for (const [nx, nz, fora, len, sg] of [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]]) {
+    const x = P[i], z = P[i + 2], w = P[i + 4], h = P[i + 5], d = P[i + 6], s = P[i + 9], seed = P[i + 10], cl = s === 16; if ((s > 5 && !cl) || P[i + 7] > .05 || P[i + 8] !== 1 || P[i + 1] > .1 || h < 4) continue; const gasto = Q(), alta = h >= (bl.pan ? 5.5 : 8), montra = !cl && alta;
+    for (const [fi, [nx, nz, fora, len, sg]] of [[0, 1, z + d / 2 - Z1, w, -1], [-1, 0, X0 - x + w / 2, d, -1], [0, -1, Z0 - z + d / 2, w, 1], [1, 0, x + w / 2 - X1, d, 1]].entries()) {
       if (fora < -2.7 || len < 3) continue; const nc = Math.max(1, Math.floor(len / (cl ? 3 : celula(s, seed)) + .5)), c = len / nc, L = 2 * c, yaw = Math.atan2(nx, nz), fx = x + nx * w / 2, fz = z + nz * d / 2, em = (t, f = 0) => [fx + nx * f + (nz ? sg * (t - len / 2) : 0), fz + nz * f + (nx ? sg * (t - len / 2) : 0)], tapa = (a, b) => base.some((j) => j !== i && Math.abs(a - P[j]) < P[j + 4] / 2 + .05 && Math.abs(b - P[j + 2]) < P[j + 6] / 2 + .05);
-      if (montra && L < 9.2) for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, [a, b] = em(t, .02), u = Q(), v = Q(); if (tapa(a + nx * .3, b + nz * .3)) continue; if (u < .24 + .42 * gasto) dec(a, 2.58, b, yaw, L * .912, 3.86, 40, 230); else if (v < .22) { const [e, g] = em(t + (Q() - .5) * L * .4, .02); dec(e, 1.7 + Q() * .6, g, yaw, 1.7, .85, 8 + (Q() * 8 | 0), 110); } // etiqueta no vidro
+      if (alta) for (let q = 0; q < nc >> 1; q++) { const lj = lojaDe(fi, q, seed, bl.pan ? 1 : 0), t = (2 * q + 1) * c, [a, b] = em(t), p = t + (lj.a[2] < .5 ? -1 : 1) * (L * .45 - .72), [e, g] = em(p, .5); if (!tapa(a + nx * .3, b + nz * .3)) o.loj.push({ x: a, z: b, px: e, pz: g, nx, nz, L, lj }); }
+      if (montra && L < 9.2) for (let q = 0; q < nc >> 1; q++) { const t = (2 * q + 1) * c, [a, b] = em(t, .02), u = Q(), v = Q(); if (tapa(a + nx * .3, b + nz * .3)) continue; if (u < .24 + .42 * gasto) { dec(a, 2.58, b, yaw, L * .912, 3.86, 40, 230); o.dec[o.dec.length - 1].lj = lojaDe(fi, q, seed, bl.pan ? 1 : 0); } else if (v < .07) { const [e, g] = em(t + (Q() - .5) * L * .4, .02); dec(e, 1.7 + Q() * .6, g, yaw, 1.7, .85, 8 + (Q() * 8 | 0), 110); } // etiqueta no vidro
         if (Q() < .55) { const [e, g] = em(2 * q * c, .02); if (!tapa(e + nx * .3, g + nz * .3) && q) { const lw = Math.min(.62, L * .092); dec(e, 1.75 + Q() * .2, g, yaw, lw, lw * 1.5, 16 + (Q() * 8 | 0), 85); if (Q() < .5) dec(e, 2.74 + Q() * .1, g, yaw, lw * .8, lw * 1.2, 16 + (Q() * 8 | 0), 55); if (Q() < .6) dec(e + nz * .05, 1.05, g - nx * .05, yaw, .22, .22, 24 + (Q() * 16 | 0), 30); } } }
       if (cl) for (let t = 1.2 + Q() * 3; t < len - 1.5; t += 3.5 + Q() * 9) { const [a, b] = em(t, .02); if (tapa(a + nx * .3, b + nz * .3)) continue; const u = Q(); if (u < .5) dec(a, 1.15 + Q() * .35, b, yaw, 2.8, 1.4, Q() * 16 | 0, 130); else if (u < .72) dec(a, 1.7, b, yaw, .56, .84, 16 + (Q() * 8 | 0), 60); }
       // aparelhos de ar condicionado, com o escorrido por baixo

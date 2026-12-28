@@ -2,6 +2,8 @@
 // Quando está ligado, substitui a paleta do ambiente (moods.js); a meteorologia e a altitude atuam depois, por cima.
 import { MOODS, U } from './moods.js';
 import { clamp, lerp, smooth, damp } from './util.js';
+/** janelas acesas: depois da meia-noite a cidade vai-se deitando */
+const janelas = (h, el) => { const t = h < 12 ? h + 24 : h, d = Math.min(1, Math.max(0, (t - 23.4) / 3.4)) * (1 - Math.min(1, Math.max(0, (t - 29.2) / 1.6))); return 1 - d * (el ? .35 : .74); };
 export const NASCE = 6.5, POE = 19; // horas a que o sol cruza o horizonte
 // Uma linha por momento do dia. z zénite, h horizonte, s luz do sol, g clarão à volta dele, u/d luz ambiente de cima e de baixo, b luz devolvida pela rua;
 // q, r, a: as três faixas do crepúsculo (rente ao horizonte, a meia altura e do lado oposto ao sol), a quarta parcela é a força;
@@ -62,7 +64,7 @@ export class Dia {
     const f = k.f; u('uHaze').set(.000055 + .00012 * f, .00018 + .0030 * f, lerp(46, 34, f), 60); u('uCloud').set(lerp(56, 74, m) * lerp(.75, 1, f), .95, .34 + .34 * f, .034 * f * f); u('uFim').set(1 / lerp(1840, 1120, m), 1, 0);
     set('uCloudLit', k.l); set('uCloudShade', k.o); set('uCirrus', k.c); this.nuv = lerp(.36, .20, n);
     // luzes da cidade
-    const w = u('uWin'), c0 = D.uWin, wn = m > .5 ? E.uWin : N.uWin; w.set(lerp(.42, wn[0], n), lerp(m > .5 ? .06 : .025, wn[1], smooth(.02, .85, n)), 1, 1); void c0; for (const c of ['uWinA', 'uWinB', 'uWinC']) mix(c, D[c], E[c], m); u('uTint').set(1, 1, 1);
+    const w = u('uWin'), c0 = D.uWin, wn = m > .5 ? E.uWin : N.uWin; w.set(lerp(.42, wn[0], n), lerp(m > .5 ? .06 : .025, wn[1] * janelas(this.h, m > .5), smooth(.02, .85, n)), 1, 1); void c0; for (const c of ['uWinA', 'uWinB', 'uWinC']) mix(c, D[c], E[c], m); u('uTint').set(1, 1, 1);
     const la = smooth(.22, .62, n), cg = lerp(.02, 1, n); mix('uLampCol', [1.25 * la, .62 * la, .22 * la], [.55 * la, .92 * la, 1.15 * la], m); mix('uCityGlow', [.42 * cg, .21 * cg, .08 * cg], [.58 * cg, .12 * cg, .25 * cg], m);
     u('uCyber').set(m, 46, m * lerp(0, .085, n), lerp(1.25, 1.9, n)); U.uNeonD.value = lerp(.10, 1, n);
     // imagem
