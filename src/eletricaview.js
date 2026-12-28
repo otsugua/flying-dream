@@ -52,10 +52,10 @@ void main(){
       col=c*uCyber.w*(tp==0?1.:1.35)+uHorizon*.12*pow(1.-abs(dot(V,N)),4.);
     }
   }
-  o=vec4(col*uTint,packD(dist)); }`;
+  col*=mix(.05,1.,luzQ(vP.xz)); o=vec4(col*uTint,packD(dist)); }`;
 export const PHA_VS = /* glsl */`${COMMON}
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uRight, uUp; in vec2 aQ; in vec4 iA, iB, iC; uniform vec2 uCorte; out vec2 vQ; flat out vec3 vC; flat out float vDist;${VISIVEL}
-void main(){ vec3 n=vec3(sin(iA.w),0.,cos(iA.w)), w=(modelMatrix*vec4(iA.xyz+vec3(0.,iB.y*.5,0.)+n*(iB.z*.5+.3),1.)).xyz, v=w-uCam; float d=length(v), f=dot(-v/d,n); f=iC.w>.5?abs(f):f; vec3 A=ledC(iC.y), B=ledC(iC.z); vC=mix(A,B,.35)*uCyber.w*smoothstep(-.05,.45,f)*(iB.w<.5?.105:.075)*(.9+.1*sin(uTime*2.+iC.x*60.)); vec2 s=vec2(iB.x*mix(.35,1.,abs(f))*.80+2.2,iB.y*.72+2.2); vQ=aQ; vDist=d; vC*=smoothstep(1.,1.7,sqrt(iB.x*iB.y)/(d*uCorte.x*(1.+d*uCorte.y))); gl_Position=vec4(2.,2.,2.,1.); if(max(vC.r,max(vC.g,vC.b))<.0025) return; mat4 VP=projectionMatrix*viewMatrix; float nu, vi=visivel(VP,w,s,d,3.,nu); if(vi<=0.) return; vC*=min(1.,vi*3.)*sqrt(hazeT(uCam,v/d,d))*nu; gl_Position=VP*vec4(w+uRight*aQ.x*s.x+uUp*aQ.y*s.y,1.); }`;
+void main(){ vec3 n=vec3(sin(iA.w),0.,cos(iA.w)), w=(modelMatrix*vec4(iA.xyz+vec3(0.,iB.y*.5,0.)+n*(iB.z*.5+.3),1.)).xyz, v=w-uCam; float d=length(v), f=dot(-v/d,n); f=iC.w>.5?abs(f):f; vec3 A=ledC(iC.y), B=ledC(iC.z); vC=mix(A,B,.35)*luzQ(w.xz)*uCyber.w*smoothstep(-.05,.45,f)*(iB.w<.5?.105:.075)*(.9+.1*sin(uTime*2.+iC.x*60.)); vec2 s=vec2(iB.x*mix(.35,1.,abs(f))*.80+2.2,iB.y*.72+2.2); vQ=aQ; vDist=d; vC*=smoothstep(1.,1.7,sqrt(iB.x*iB.y)/(d*uCorte.x*(1.+d*uCorte.y))); gl_Position=vec4(2.,2.,2.,1.); if(max(vC.r,max(vC.g,vC.b))<.0025) return; mat4 VP=projectionMatrix*viewMatrix; float nu, vi=visivel(VP,w,s,d,3.,nu); if(vi<=0.) return; vC*=min(1.,vi*3.)*sqrt(hazeT(uCam,v/d,d))*nu; gl_Position=VP*vec4(w+uRight*aQ.x*s.x+uUp*aQ.y*s.y,1.); }`;
 export const PHA_FS = /* glsl */`${COMMON}
 in vec2 vQ; flat in vec3 vC; flat in float vDist; uniform sampler2D tScene; uniform vec2 uRes; out vec4 o;
 void main(){ float g=smoothstep(1.,.15,abs(vQ.x))*smoothstep(1.,.15,abs(vQ.y)); if(g<.004||unpackD(texture(tScene,gl_FragCoord.xy/uRes).a)<vDist-3.) discard; o=vec4(vC*g,0.); }`;

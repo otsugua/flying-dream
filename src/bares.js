@@ -1,0 +1,21 @@
+// Bares nos terraços: escolhe o telhado, arruma o que lá estava e diz onde ficam os móveis e a gente. Sem desenho (isso é com terraco.js)
+import { hash2, clamp, smooth } from './util.js';
+export const BW = 6.6, BD = 5.4, ALT = .12; // meias medidas do estrado e altura
+/** móveis: x, z, meia largura, meia profundidade, altura */
+const MOV = [[0, -3.55, 3.7, .36, 1.10], [0, -5.0, 3.9, .28, 2.2], [5.35, -4.1, 1.1, 1.15, 2.7], [-5.5, -1.0, .45, 1.5, .78], [-4.0, 1.05, 1.1, .42, .78], [-4.15, -.75, .5, .5, .34], ...[[-1.55, .55], [1.35, -.35], [3.9, .55], [.15, 2.35]].map(([x, z]) => [x, z, .33, .33, .76]), [3.3, 3.55, 1.3, .30, 1.06], ...[-1, 1].flatMap((s) => [[s * 6.3, -1.2, .25, 1.6, .9], [s * 6.3, 3.1, .25, 1.6, .9]]), [-3.2, 5.1, 2.4, .25, .9]];
+/** gente: pessoa, gesto, x, z, virada, altura do assento, ocupação a partir da qual aparece, debaixo do toldo */
+const H = Math.PI / 2, GEN = [[3, 'espera', -1.2, -4.25, 0, 0, 0, 1], [7, 'fala', 1.7, -4.25, .2, 0, .35, 1], [2, 'senta', -2.5, -2.85, Math.PI, .30, .15, 1], [6, 'sentaFala', -.4, -2.85, Math.PI + .5, .30, .10, 1], [9, 'senta', .35, -2.85, Math.PI - .4, .30, .10, 1], [4, 'senta', 2.4, -2.85, Math.PI, .30, .60, 1], [1, 'sentaFala', -5.45, -.5, H, 0, .20], [8, 'senta', -5.45, -1.5, H, 0, .20], [5, 'senta', -3.6, 1.0, Math.PI, 0, .45], [0, 'sentaFala', -2.23, .55, H, 0, .30], [4, 'senta', -.87, .55, -H, 0, .30], [2, 'senta', .67, -.35, H, 0, .55], [6, 'sentaFala', 2.03, -.35, -H, 0, .55], [7, 'senta', 3.22, .55, H, 0, .40], [3, 'sentaFala', 4.58, .55, -H, 0, .40], [9, 'senta', -.53, 2.35, H, 0, .70], [1, 'senta', .83, 2.35, -H, 0, .70], [5, 'fala', 2.5, 4.35, -H * .8, 0, .25], [8, 'quieto', 3.5, 4.45, H * 1.5, 0, .25], [0, 'espera', 5.4, 4.5, .2, 0, .65], [2, 'fala', -1.0, 4.35, .5, 0, .50], [6, 'quieto', -.1, 4.6, -.9, 0, .50]];
+/** arruma o telhado e devolve o sítio, ou nada. L: listas do quarteirão; n: tamanhos antes das máquinas */
+export function bar(b, ix, iz, x, z, w, d, y, L, n) {
+  if (b.v || y < 16 || y > (b.el ? 150 : 96) || Math.max(w, d) < 15.2 || Math.min(w, d) < 13) return; const perto = (iz === 0 || iz === 1) && (ix === 0 || ix === -1); if (!perto && hash2(ix, iz, 919) > .20) return;
+  const lado = w >= d, s = hash2(ix, iz, 921) < .5 ? 1 : -1, yaw = lado ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, k = Math.min(w, d) / 2 - BD - .9, X = lado ? x : x + s * k, Z = lado ? z + s * k : z, hx = lado ? BW : BD, hz = lado ? BD : BW, livre = (a, c, u, v, m) => Math.abs(a - X) > hx + u + m || Math.abs(c - Z) > hz + v + m;
+  for (const [l, q] of [[L.parts, n[0]], [L.props, n[1]]]) { const f = []; for (let i = q; i < l.length; i += 12) if (livre(l[i], l[i + 2], l[i + 4] / 2, l[i + 6] / 2, .8) && l[i + 9] !== 10 && l[i + 4] > .3) f.push(...l.slice(i, i + 12)); l.length = q; l.push(...f); }
+  const S = L.solids.splice(n[2]); L.solids.push(...S.filter((o) => livre(o.x, o.z, o.hw, o.hd, .8) && o.hw > .15)); L.lights.length = n[3]; { const c = Math.cos(yaw), e = Math.sin(yaw), q = b.el ? [1, .42, .66] : [1, .64, .30]; for (const [u, v, g, k] of [[-5.2, 2.6, 2.9, .55], [0, 4.0, 2.9, .55], [5.2, 2.6, 2.9, .55], [-2.2, -3.4, 2.0, .7], [2.2, -3.4, 2.0, .7]]) L.lights.push(X + u * c + v * e, y + g, Z - u * e + v * c, ...q, k, -1); } // vê-se ao longe
+  b.v = { x: X, z: Z, y, yaw, f: hash2(ix, iz, 923), id: 't' + ix + ',' + iz };
+}
+export const aberto = (h) => (h > 12 ? smooth(16.6, 17.2, h) : 1 - smooth(2.7, 3.2, h));
+export function solidos(b) {
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw), o = [], poe = (x, z, hw, hd, y0, y1) => o.push({ x: b.x + x * c + z * s, z: b.z - x * s + z * c, y0: b.y + y0, y1: b.y + y1, hw, hd, r: 0, t: 1, p: 0, c, s, R: Math.hypot(hw, hd) }); poe(0, 0, BW, BD, 0, ALT); for (const [x, z, a, e, h] of MOV) poe(x, z, a, e, ALT, ALT + h); return o;
+}
+export function gente(b, oc, chuva) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), fr = (x) => x - Math.floor(x); return GEN.map(([p, clip, x, z, ya, h, k, t], i) => ({ p: (p + Math.floor(b.f * 10)) % 10, clip, x: b.x + x * c + z * s, z: b.z - x * s + z * c, y: b.y + ALT + h, yaw: b.yaw + ya, f: fr(i * .37 + b.f), v: .88 + .24 * fr(i * .61 + b.f), k: k * .9 + .1 * fr(i * .77 + b.f), t })).filter((m) => m.k < oc && (!chuva || m.t)); }
+void clamp;

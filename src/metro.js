@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { block, extra, floorAt, sdf, perto, piso, modo, PX, PZ } from './city.js';
 import { RIO, zRio, margem, temPonte, ponte, VIA, via, comboios, portas, temEstacao } from './rio.js';
-import { geoPonte, geoCais, geoCelula, geoTrem, geoVia, geoEstacao } from './obrageo.js';
+import { Carruagem } from './carruagem.js'; import { geoPonte, geoCais, geoCelula, geoTrem, geoVia, geoEstacao } from './obrageo.js';
 import { materiais, Lote, AGUA_VS, AGUA_FS, texOndas, EST_VS, EST_FS, SOMV_VS, SOMV_FS, FAR_VS, FAR_FS } from './obra.js';
 import { clamp, lerp, damp, smooth, wrapPi, hash2 } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), C = 3072, md = (a, n) => ((a % n) + n) % n;
@@ -21,7 +21,7 @@ export class Obras {
     // linha, estações e comboios de cada cidade
     const dois = (g, n, m, r, o, longe) => [new Lote(g[0], n, m, par, r, o), g[1] ? new Lote(g[1], n, m, par, r, { ...o, longe }) : null].filter(Boolean); // a segunda peça tem as miudezas, só de perto
     this.viaR = dois(geoVia(0, 0), 520, M.via, 26, { cy: 5, cz: 16 }, 300); this.viaC = dois(geoVia(0, 8), 60, M.via, 160, { cz: 16 }, 380); this.via = [[...this.viaR, ...this.viaC], dois(geoVia(1, 0), 260, M.via, 40, { cy: 22, cz: 24 })];
-    this.est = [dois(geoEstacao(0), 24, M.fixo, 40, { cy: 9 }, 340), dois(geoEstacao(1), 24, M.fixo, 40, { cy: 0 })]; this.tr = [0, 1].map((m) => [0, 1].map((p) => new Lote(geoTrem(m, p), 160, M.trem, par, 11, { cy: 2 })));
+    this.est = [dois(geoEstacao(0), 24, M.fixo, 40, { cy: 9 }, 340), dois(geoEstacao(1), 24, M.fixo, 40, { cy: 0 })]; this.tr = [0, 1].map((m) => [0, 1].map((p) => new Lote(geoTrem(m, p), 160, M.trem, par, 11, { cy: 2 }))); this.casco = this.tr.map((L) => L.map((l) => new Lote(Object.fromEntries([['index', l.m.geometry.index], ...Object.entries(l.m.geometry.attributes).filter(([k]) => k !== 'iA' && k !== 'iB')]), 1, M.oca, par, 11, { cy: 2 }))); this.oca = new Carruagem(shared, par);
     const q = { aQ: new T.Float32BufferAttribute([-1, 0, 1, 0, 1, 32, -1, 32], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) }, S = 8, qs = { aQ: new T.Float32BufferAttribute(Array.from({ length: S + 1 }, (_, i) => [-1, i * 4, 1, i * 4]).flat(), 2), index: new T.Uint16BufferAttribute(Array.from({ length: S }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]).flat(), 1) }; void q;
     this.som = new Lote(qs, 200, raw(SOMV_VS, SOMV_FS, {}, { blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, transparent: true, depthWrite: false, side: T.DoubleSide }), par, 160, { ordem: 20, cz: 16, longe: 420 });
     this.hal = new Lote({ aQ: new T.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2), index: new T.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1) }, 200, raw(FAR_VS, FAR_FS, {}, ADD), P.glow, 6);
@@ -34,6 +34,7 @@ export class Obras {
   antes(dt, time) {
     this.t = time; const pl = this.pl, p = pl.pos, Vm = VIA[modo], o = this.o ||= []; let car = null;
     if (pl.mode === 'ground') { floorAt(p.x, p.z, pl.feet + .5, .1); car = piso.s?.mv || null; } else if (pl.mode === 'wall') { sdf(p.x, p.y, p.z, null, 6); car = perto.s?.mv || null; } else if (pl.mode === 'sit') car = pl.carro || null;
+    const din = this.oca.dentro = this.oca.esta(p); if (din) car = this.oca.c; else if (this.din && pl.mode === 'air' && this.oca.c) pl.vel.add(this.oca.c.vel); this.din = din; // lá dentro vai-se com o comboio, mesmo a pairar
     const L = comboios(modo, p.x, p.z, time, 1150, this.L), vistos = this.vistos ||= new Set(); vistos.clear(); this.cl.length = 0;
     for (const t of L) for (let i = 0; i < Vm.car; i++) {
       const id = t.id + '/' + i, off = (i - (Vm.car - 1) / 2) * Vm.passo * t.d; let z = t.z; for (let k = 0; k < 2; k++) { via(modo, t.n, (t.z + z) / 2, o); const q = Math.hypot(1, o[2], o[3]); z = t.z + off / q; }
@@ -42,16 +43,16 @@ export class Obras {
       c.px = c.novo ? x : c.x; c.py = c.novo ? y : c.y; c.pz = c.novo ? zz : c.z; c.pyaw = c.novo ? yaw : c.yaw; c.novo = 0; c.x = x; c.y = y; c.z = zz; c.yaw = yaw; c.pit = pit; c.i = i; c.train = t; if (dt > .0005) c.vel.set((x - c.px) / dt, (y - c.py) / dt, (zz - c.pz) / dt); vistos.add(id); this.cl.push(c);
     }
     for (const k of this.carros.keys()) if (!vistos.has(k)) this.carros.delete(k);
-    extra.length = 0; let ima = null; for (const c of this.cl) { if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > 3600) continue; const s = c.s; s.x = c.x; s.z = c.z; s.c = Math.cos(c.yaw); s.s = Math.sin(c.yaw); s.y0 = c.y + .3; s.y1 = c.y + Vm.alt - .06; extra.push(s);
+    extra.length = 0; const oca = this.oca.antes(modo, this.cl, p, this.rt); let ima = null; for (const c of this.cl) { if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > 3600) continue; const s = c.s; s.x = c.x; s.z = c.z; s.c = Math.cos(c.yaw); s.s = Math.sin(c.yaw); s.y0 = c.y + .3; s.y1 = c.y + Vm.alt - .06; if (oca && c === this.oca.c) extra.push(...oca); else extra.push(s);
       const dx = p.x - c.x, dz = p.z - c.z, lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c, h = p.y - (pl.stand || .98) - c.y - Vm.alt; if (pl.mode === 'air' && Math.abs(lx) < 2.4 && Math.abs(lz) < Vm.L / 2 + 1.2 && h > -.6 && h < 5) ima = { vel: c.vel, k: smooth(5, 2.4, h) * smooth(2.4, 1.6, Math.abs(lx)) }; } pl.ima = ima; for (const s of this.fora?.S || []) { extra.push(s); vistos.add(s.mv.id); }
     if (car && vistos.has(car.id)) { const dy = wrapPi(car.yaw - car.pyaw), c = Math.cos(dy), s = Math.sin(dy), sobe = car.y - car.py, mv = (q) => { const x = q.x - car.px, z = q.z - car.pz; q.x = car.x + x * c + z * s; q.z = car.z - x * s + z * c; }, gi = (q) => { const x = q.x, z = q.z; q.x = x * c + z * s; q.z = -x * s + z * c; }; const ax = p.x, ay = p.y, az = p.z; mv(p); p.y += sobe; for (const f of pl.pes) mv(f); { const e = pl.fD?.b; if (e) { mv(e); e.y += sobe; } } if (pl.mode === 'ground') pl.feet += sobe; if (pl.mode === 'wall') { gi(pl.wn); gi(pl.wf); if (pl.salta) for (const q of [pl.salta.a, pl.salta.b]) { mv(q); q.y += sobe; } } if (pl.mode === 'sit') { for (const q of [pl.sA, pl.sB, pl.sFim]) if (q?.isVector3) { mv(q); q.y += sobe; } gi(pl.sN); pl.sY += sobe; pl.sF += sobe; } pl.yaw += dy; this.cam.yaw += dy; for (const q of [this.cam.piv, this.tail]) { q.x += p.x - ax; q.y += p.y - ay; q.z += p.z - az; } pl.carro = car; } else pl.carro = null;
     this.mAnt = pl.mode;
   }
   /** depois de mover a pessoa: quem larga o comboio leva a velocidade dele */
   depois(dt) {
-    const pl = this.pl; if (pl.carro && pl.mode === 'air' && this.mAnt !== 'air') { pl.vel.add(pl.carro.vel); pl.carro = null; }
+    const pl = this.pl; if (pl.carro && pl.mode === 'air' && this.mAnt !== 'air' && !this.oca.dentro) { pl.vel.add(pl.carro.vel); pl.carro = null; }
     // som do comboio mais próximo
-    const p = pl.pos, S = this.snd; let d = 1e9, b = null; for (const c of this.cl) { const q = Math.hypot(c.x - p.x, (c.y + 1.5 - p.y) * 1.1, c.z - p.z); if (q < d) { d = q; b = c; } } const v = b ? b.vel.length() : 0; S.comboio = { g: b ? smooth(210, 6, d) ** 1.6 : 0, v: v / VIA[modo].v, f: modo };
+    const p = pl.pos, S = this.snd; let d = 1e9, b = null; for (const c of this.cl) { const q = Math.hypot(c.x - p.x, (c.y + 1.5 - p.y) * 1.1, c.z - p.z); if (q < d) { d = q; b = c; } } const v = b ? b.vel.length() : 0; S.comboio = { g: b ? smooth(210, 6, d) ** 1.6 : 0, v: v / VIA[modo].v, f: modo, x: b?.x, y: b ? b.y + 1.5 : 0, z: b?.z };
     if (b) { const u = b.train.u, k = u > .5 && u < 2 ? 1 : u > VIA[modo].p - 1.9 && u < VIA[modo].p - .6 ? 2 : 0; if (k && this.tom !== b.train.id + k && d < 95) { this.tom = b.train.id + k; S.play((k > 1 ? 'fecha' : 'porta') + (modo ? 'E' : ''), smooth(95, 8, d), { x: b.x, y: b.y + 2, z: b.z }); } if (k === 0 && u > 3) this.tom = ''; }
     this.agua(dt, p, pl.vel);
   }
@@ -77,8 +78,8 @@ export class Obras {
   update(dt) {
     const p = this.pl.pos, org = this.org, X = org.x, Z = org.z; if (!modo) { const i0 = Math.floor((p.x - X) / C), j0 = Math.floor((p.z - Z) / C); for (const [i, j, a, b] of this.cel) { a.position.set((i0 + i) * C, 0, (j0 + j) * C); b.position.copy(a.position); } if (Math.abs(zRio(p.z)) < 1200) this.silhueta(p); }
     if (Math.abs(p.x - this.lx) > 48 || Math.abs(p.z - (this.lz ?? 1e9)) > 48 || this.oxz !== X + ',' + Z) this.fixos(p);
-    const V0 = VIA[modo], [me, po] = this.tr[modo]; me.limpa(); po.limpa(); this.hal.limpa(); for (const c of this.cl) { const f = c.i === V0.car - 1, r = c.i === 0, t = c.train, pt = portas(modo, t.u), s = hash2(t.n, t.d, 4), e = modo && t.d > 0 ? 4 : 0, x = c.x - X, z = c.z - Z; const L = f || r ? po : me, yaw = r ? c.yaw + Math.PI : c.yaw; L.poe(x, c.y, z, yaw, r ? -c.pit : c.pit, s, pt, (f ? 1 : r ? 2 : 0) + e); if (f || r) { const h = V0.L / 2, sx = Math.sin(yaw), cz = Math.cos(yaw); for (const l of modo ? [0] : [-.8, .8]) this.hal.poe(x + sx * h + cz * l, c.y + (modo ? .85 : 1), z + cz * h - sx * l, yaw, ...(f ? [1.5, 1.35, 1.05] : [.9, .04, .03]), f ? 2.6 : 1.1); } }
+    const V0 = VIA[modo], [me, po] = this.tr[modo]; me.limpa(); po.limpa(); this.hal.limpa(); for (const l of this.casco.flat()) l.limpa(); for (const c of this.cl) { const f = c.i === V0.car - 1, r = c.i === 0, t = c.train, pt = portas(modo, t.u), s = hash2(t.n, t.d, 4), e = modo && t.d > 0 ? 4 : 0, x = c.x - X, z = c.z - Z; const L = (c === this.oca.c ? this.casco[modo] : this.tr[modo])[f || r ? 1 : 0], yaw = r ? c.yaw + Math.PI : c.yaw; L.poe(x, c.y, z, yaw, r ? -c.pit : c.pit, s, pt, (f ? 1 : r ? 2 : 0) + e); if (f || r) { const h = V0.L / 2, sx = Math.sin(yaw), cz = Math.cos(yaw); for (const l of modo ? [0] : [-.8, .8]) this.hal.poe(x + sx * h + cz * l, c.y + (modo ? .85 : 1), z + cz * h - sx * l, yaw, ...(f ? [1.5, 1.35, 1.05] : [.9, .04, .03]), f ? 2.6 : 1.1); } }
     void dt; void lerp; void damp;
   }
-  ve() { const c = this.P.cam; this.mx.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); const F = this.fr.planes; for (const l of modo ? [...this.via[1], ...this.est[1], ...this.tr[1], this.hal] : [...this.pon.flatMap((q) => q.L), ...this.cais, ...this.via[0], ...this.est[0], ...this.tr[0], this.som, this.hal]) l.ve(F, c.position); }
+  ve() { const c = this.P.cam; this.mx.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); const F = this.fr.planes; for (const l of modo ? [...this.via[1], ...this.est[1], ...this.tr[1], ...this.casco[1], this.hal] : [...this.pon.flatMap((q) => q.L), ...this.cais, ...this.via[0], ...this.est[0], ...this.tr[0], ...this.casco[0], this.som, this.hal]) l.ve(F, c.position); }
 }

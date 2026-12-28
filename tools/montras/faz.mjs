@@ -1,0 +1,5 @@
+// node tools/montras/faz.mjs pessoas.json pastaDeSaida 0,1,2   -> um .bin (512x256 RGBA) por loja e plano; montar.py junta tudo
+import {createRequire} from 'module'; import fs from 'fs'; import { build } from 'esbuild'; const {chromium}=createRequire('/')('playwright'); const [,,ps,out,q,N]=process.argv;
+const r=await build({entryPoints:['tools/montras/pinta.js'],bundle:true,format:'iife',write:false}); const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); p.on('console',m=>{if(/rror/.test(m.text()))console.log(m.text().slice(0,300))});
+await p.setContent('<body></body>'); await p.addScriptTag({content:r.outputFiles[0].text}); const pele='data:image/webp;base64,'+fs.readFileSync('assets/gente.webp').toString('base64'); fs.mkdirSync(out,{recursive:true});
+for(const i of q.split(',').map(Number)) for(const [k,pl,d] of await p.evaluate(([i,g,pele,N])=>window.pinta([i],g,pele,N),[i,JSON.parse(fs.readFileSync(ps)),pele,+(N||26)])) fs.writeFileSync(`${out}/${k}-${pl}.bin`,Buffer.from(d,'base64')); await b.close();

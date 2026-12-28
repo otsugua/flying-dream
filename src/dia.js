@@ -2,6 +2,8 @@
 // Quando está ligado, substitui a paleta do ambiente (moods.js); a meteorologia e a altitude atuam depois, por cima.
 import { MOODS, U } from './moods.js';
 import { clamp, lerp, smooth, damp } from './util.js';
+/** janelas acesas: depois da meia-noite a cidade vai-se deitando */
+const janelas = (h, el) => { const t = h < 12 ? h + 24 : h, d = Math.min(1, Math.max(0, (t - 23.4) / 3.4)) * (1 - Math.min(1, Math.max(0, (t - 29.2) / 1.6))); return 1 - d * (el ? .35 : .74); };
 export const NASCE = 6.5, POE = 19; // horas a que o sol cruza o horizonte
 // Uma linha por momento do dia. z zénite, h horizonte, s luz do sol, g clarão à volta dele, u/d luz ambiente de cima e de baixo, b luz devolvida pela rua;
 // q, r, a: as três faixas do crepúsculo (rente ao horizonte, a meia altura e do lado oposto ao sol), a quarta parcela é a força;
@@ -34,11 +36,11 @@ const sol = (h, o) => { const f = arco(h), c = -Math.cos(f), s = Math.sin(f), y 
 const peso = (h) => (h > 5 && h < 8 || h > 17.3 && h < 20.3 ? 2.2 : h > 8 && h < 17.3 ? 1 : .8), TOTAL = (() => { let s = 0; for (let h = .05; h < 24; h += .1) s += peso(h) * .1; return s; })();
 export const horas = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60) % 1440; return `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; };
 export class Dia {
-  constructor() { this.on = false; this.h = 17.9; this.dur = 20; this.alvo = null; this.k = {}; for (const c in T[0]) this.k[c] = Array.isArray(T[0][c]) ? T[0][c].slice() : T[0][c]; this.v = [0, 1, 0]; this.L = [0, 1, 0]; this.nome = ''; this.nuv = 0; this.noite = 0; this.amostra(); }
+  constructor() { this.on = false; this.h = 17.9; this.sem = 6; /* dia da semana: 0 é domingo. Começa num sábado */ this.dur = 20; this.alvo = null; this.k = {}; for (const c in T[0]) this.k[c] = Array.isArray(T[0][c]) ? T[0][c].slice() : T[0][c]; this.v = [0, 1, 0]; this.L = [0, 1, 0]; this.nome = ''; this.nuv = 0; this.noite = 0; this.amostra(); }
   /** avança o relógio; com um momento marcado, corre até lá em poucos segundos */
   passa(dt) {
     if (!this.on) return; if (this.alvo !== null) { const f = ((this.alvo - this.h) % 24 + 24) % 24; if (f < .004 || f > 23.99) { this.h = this.alvo; this.alvo = null; } else this.h += Math.min(f, Math.max(.12, Math.min(f * 1.5, 3.4)) * dt); } else if (this.dur > 0) this.h += dt / (this.dur * 60) * 24 * (TOTAL / 24) / peso(this.h);
-    if (this.h >= 24) this.h -= 24; if (this.h < 0) this.h += 24; this.amostra();
+    if (this.h >= 24) { this.h -= 24; this.sem = (this.sem + 1) % 7; } if (this.h < 0) this.h += 24; this.amostra();
   }
   poe(h) { this.h = ((h % 24) + 24) % 24; this.alvo = null; this.amostra(); }
   /** o momento seguinte a esta hora */
@@ -62,7 +64,7 @@ export class Dia {
     const f = k.f; u('uHaze').set(.000055 + .00012 * f, .00018 + .0030 * f, lerp(46, 34, f), 60); u('uCloud').set(lerp(56, 74, m) * lerp(.75, 1, f), .95, .34 + .34 * f, .034 * f * f); u('uFim').set(1 / lerp(1840, 1120, m), 1, 0);
     set('uCloudLit', k.l); set('uCloudShade', k.o); set('uCirrus', k.c); this.nuv = lerp(.36, .20, n);
     // luzes da cidade
-    const w = u('uWin'), c0 = D.uWin, wn = m > .5 ? E.uWin : N.uWin; w.set(lerp(.42, wn[0], n), lerp(m > .5 ? .06 : .025, wn[1], smooth(.02, .85, n)), 1, 1); void c0; for (const c of ['uWinA', 'uWinB', 'uWinC']) mix(c, D[c], E[c], m); u('uTint').set(1, 1, 1);
+    const w = u('uWin'), c0 = D.uWin, wn = m > .5 ? E.uWin : N.uWin; w.set(lerp(.42, wn[0], n), lerp(m > .5 ? .06 : .025, wn[1] * janelas(this.h, m > .5), smooth(.02, .85, n)), 1, 1); void c0; for (const c of ['uWinA', 'uWinB', 'uWinC']) mix(c, D[c], E[c], m); u('uTint').set(1, 1, 1);
     const la = smooth(.22, .62, n), cg = lerp(.02, 1, n); mix('uLampCol', [1.25 * la, .62 * la, .22 * la], [.55 * la, .92 * la, 1.15 * la], m); mix('uCityGlow', [.42 * cg, .21 * cg, .08 * cg], [.58 * cg, .12 * cg, .25 * cg], m);
     u('uCyber').set(m, 46, m * lerp(0, .085, n), lerp(1.25, 1.9, n)); U.uNeonD.value = lerp(.10, 1, n);
     // imagem

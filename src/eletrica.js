@@ -1,6 +1,6 @@
 // Elétrica: a segunda cidade. Mesma malha de ruas, outros edifícios: torres empilhadas, megatorres, pontes habitadas, painéis e hologramas.
 // Só dados e sempre iguais em cada quarteirão; o desenho dos painéis, do tráfego e dos hologramas está em eletricaview.js
-import { ocoEm, fazOco } from './ocos.js'; import { futuroEm, fazFuturo } from './futuros.js';
+import { bar } from './bares.js'; import { ocoEm, fazOco } from './ocos.js'; import { futuroEm, fazFuturo } from './futuros.js';
 import { temMetro } from './rio.js';
 import { hash2, rng, lerp, clamp, smooth } from './util.js';
 export const TEC = 14, LED = 15; // estilos novos: fachada técnica e fita de luz
@@ -17,7 +17,8 @@ export function base(ix, iz, K) {
   const parts = [], props = [], solids = [], lights = [], trees = [], pan = [], holo = [];
   const zn = zona(cx, cz), T = TEMAS[(hash2(Math.floor(ix / 3), Math.floor(iz / 3), 41) * 3 + zn[0] * 3) | 0] || TEMAS[0], cor = () => T[R() < .55 ? 0 : R() < .7 ? 1 : 2];
   const add = (x, y, z, w, h, d, o = {}) => {
-    (o.prop ? props : parts).push(x, y, z, 0, w, h, d, o.r || 0, o.t ?? 1, o.s ?? S.PLAIN, o.seed ?? R(), o.p || 0);
+    const seed = o.seed ?? R(); if (y === 0 && o.s === TEC && h > 12 && !o.r && (o.t ?? 1) === 1 && !o.prop) { const f = seed * 7.31 % 1; parts.push(x, 0, z, 0, w, 5.6, d, 0, 1, f < .5 ? S.STEEL : S.RIBBON, (seed * 3.77 + .17) % 1, 0, x, 5.6, z, 0, w, h - 5.6, d, 0, 1, TEC, seed, o.p || 0); } // rés do chão com lojas
+    else (o.prop ? props : parts).push(x, y, z, 0, w, h, d, o.r || 0, o.t ?? 1, o.s ?? S.PLAIN, seed, o.p || 0);
     if (!o.ghost) solids.push({ x, z, y0: y, y1: y + h, hw: w / 2, hd: d / 2, r: Math.min(o.r || 0, w / 2, d / 2), t: o.t ?? 1, p: o.p || 0, c: 1, s: 0, R: Math.hypot(w, d) / 2 });
     return y + h;
   };
@@ -26,7 +27,8 @@ export function base(ix, iz, K) {
   const mast = (x, y, z, h) => { add(x, y, z, 1.1, h * .5, 1.1, { r: .55, t: .6, s: S.METAL, prop: 1, ghost: 1 }); add(x, y + h * .5, z, .46, h * .5, .46, { r: .23, t: .3, s: S.METAL, prop: 1, ghost: 1 }); beacon(x, y + h, z); beacon(x, y + h * .5, z, .7); };
   const cinta = (x, y, z, w, d, c, h = .42, r_ = 0) => led(x, y, z, w + .5, h, d + .5, c, { r: r_ ? r_ + .25 : 0 });
   const arestas = (x, y, z, w, h, d, c, n = 4) => { [[-1, -1], [1, 1], [1, -1], [-1, 1]].slice(0, n).forEach(([a, b]) => led(x + a * (w / 2 + .05), y, z + b * (d / 2 + .05), .55, h, .55, c)); };
-  function cobertura(x, z, w, d, y) { // máquinas, antenas e condutas
+  const bb = { v: null, el: 1 }, cobertura = (x, z, w, d, y) => { const n = [parts.length, props.length, solids.length, lights.length]; maquinas(x, z, w, d, y); bar(bb, ix, iz, x, z, w, d, y, { parts, props, solids, lights }, n); };
+  function maquinas(x, z, w, d, y) { // máquinas, antenas e condutas
     if (Math.min(w, d) < 8) return; const mw = r(.3, .5) * w, md = r(.3, .5) * d, mx = x + r(-.15, .15) * w, mz = z + r(-.15, .15) * d; add(mx, y, mz, mw, r(3, 6), md, { s: S.LOUVER, p: .3 });
     const n = clamp(w * d / 150, 2, 7) | 0; for (let i = 0; i < n; i++) { const px = x + r(-.4, .4) * w, pz = z + r(-.4, .4) * d; if (Math.abs(px - mx) < mw / 2 + 1.8 && Math.abs(pz - mz) < md / 2 + 1.8) continue; const q = R(); if (q < .45) add(px, y, pz, r(1.6, 3.4), r(1, 2.2), r(1.4, 2.6), { s: S.METAL, prop: 1 }); else if (q < .75) { const h = r(5, 13); add(px, y, pz, .22, h, .22, { r: .11, s: S.METAL, prop: 1, ghost: 1 }); if (R() < .5) beacon(px, y + h, pz, .45); } else add(px, y, pz, 1.5, r(1.6, 3), 1.5, { r: .75, s: S.METAL, prop: 1 }); }
     if (R() < .35) mast(x + r(-.3, .3) * w, y, z + r(-.3, .3) * d, r(12, 26));
@@ -100,7 +102,7 @@ export function base(ix, iz, K) {
   for (const z of [16, 48, 80]) for (const sx of [1, -1]) lamp(ix * PX + (sx > 0 ? 11.6 : PX - 11.6), iz * PZ + z, sx > 0 ? -1 : 1, 0); for (const x of [16, 48, 80, 112]) for (const sz of [1, -1]) lamp(ix * PX + x, iz * PZ + (sz > 0 ? 7.2 : PZ - 7.2), 0, sz > 0 ? -1 : 1);
   if (kind > .78) for (let i = 0; i < 6; i++) for (const a of [13.4, PX - 13.4]) if (R() < .4) trees.push(ix * PX + a, 0, iz * PZ + 20 + i * 12, r(.5, .75), R() * 6.28);
   for (let i = 0; i < parts.length; i += 12) { const e = (i / 12 % 7) * .014; parts[i + 4] += e; parts[i + 6] += e; } // milímetros de diferença, para duas faces nunca calharem no mesmo plano e tremerem
-  return { ix, iz, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
+  return { ix, iz, bar: bb.v, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
 }
 
 /** pontes habitadas: só onde há fachada dos dois lados à mesma altura */
