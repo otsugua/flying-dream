@@ -64,7 +64,11 @@ vec3 neonG(vec3 p){ if(uCyber.x<.001) return vec3(0.); return textureLod(uZona,p
 #ifndef NEON
 #define NEON neonG(p)
 #endif
+// dentro de uma sala ou de uma carruagem a luz é a de lá: uSala centro e seno/cosseno da frente, uSalaD meias medidas e alturas, uSalaL cor e se há sala
+uniform vec4 uSala, uSalaD, uSalaL, uVao, uVaoN;
+bool naSala(vec3 p, out float z){ z=0.; if(uSalaL.w<.5) return false; vec2 q=p.xz-uSala.xy; float x=q.x*uSala.w-q.y*uSala.z; z=q.x*uSala.z+q.y*uSala.w; return p.y>uSalaD.z&&p.y<uSalaD.w&&abs(x)<uSalaD.x&&abs(z)<uSalaD.y; }
 vec3 lit(vec3 alb, vec3 N, vec3 p, float ao, float wrap){
+  float zs; if(naSala(p,zs)) return alb*(uSalaL.rgb*(.34+.46*max(N.y,0.)+.26*(1.-abs(N.y)))+(uAmbUp*.55+uHorizon*.25+uBounce*.2)*exp(-(uSalaD.y-zs)*.38)*.7)*ao;
   float vis=mix(smoothstep(10.,190.,p.y),1.,.18+uCrep.w);
   float sun=max((dot(N,uSunDir)+wrap)/(1.+wrap),0.)*vis;
   vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*mix(.55,1.,smoothstep(0.,110.,p.y));
@@ -258,6 +262,9 @@ void main(){
         bool sp=span>0.&&(fy<span*.5||fy>1.-span*.5);
         if(sp){ inside=wall*.42*(.85+.3*var)*E1; float l=smoothstep(.0,.04,abs(fy-span*.5))*smoothstep(0.,.04,abs(fy-1.+span*.5)); inside*=mix(.6,1.,l); }
         else {
+#ifdef SALA
+          if(shop&&uVao.w>0.&&dot(N.xz,uVaoN.xy)>.9&&abs(dot(vP.xz-uVao.xy,vec2(uVaoN.y,-uVaoN.x)))<cw*.5&&in_>=.5){ vec2 fv=hw-abs(p2); bool po=hw.x<.57; if((po||min(fv.x,fv.y)>.05)&&h31(ivec3(gl_FragCoord.xy,int(uTime*61.)&1023))<uVao.w*(po?1.:1.-.8*fres)) discard; }
+#endif
           if(shop){ // loja: fundo pintado, móveis, gente e montra em planos, uns à frente dos outros
             float hr=4.6, y0=.16, k0=-1./vt.z, lod=max(0.,log2(max(aw.x,aw.y)*75.3)-.35); vec2 q0=vec2(pj.x+vt.x*tg,clamp(fy*fh,y0+.01,hr-.01)), dv=vt.xy*k0; vec3 E=rm.rgb*uWin.x, Ad=uAmbUp*.22+uBounce*.10; float ly=lj.x*4.; vec4 ac=vec4(0.);
             if(lod<5.2) for(int i=0;i<3;i++){ float d=i==0?.45:i==1?1.75:2.45; vec2 h=q0+dv*d; if(abs(h.x)>cw*.5||h.y<y0||h.y>hr) continue; float u=.5-h.x/6.8, v=1.-(h.y-y0)/3.4; if(i==1){ if(u<0.||u>1.||lj.y<=0.) continue; float sl=floor(u*4.), r1=fract(la.b*13.7+sl*.381+la.r*5.1); if(r1>lj.y) continue; u+=.0035*sin(uTime*(.45+.5*r1)+sl*2.1+la.g*30.)*(1.-v); }

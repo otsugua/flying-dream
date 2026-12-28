@@ -106,7 +106,7 @@ export class CityView {
     this.scene = new T.Group(); this.glow = new T.Group(); this.sectors = new Map(); this.queue = []; this.radius = 2350; this.nearR = 760; this.det = 1; this.corte = { value: new T.Vector2(CORTE, LONGE) }; this.corteP = { value: new T.Vector2(CORTE, LONGE) };
     this.lo = [unitBuilding(0, false), unitBuilding(4, false)]; this.hi = [unitBuilding(0, true), unitBuilding(6, true)]; this.cil = cilindro(8); this.tp = [tampa(0), tampa(6)];
     const raw = (vs, fs, u, o = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...u }, blending: T.NoBlending, ...o });
-    this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corte }); this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 }, uCorte: this.corte }, { defines: { LONGE: 1 } }); this.matPr = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corteP });
+    this.matHi = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corte }); this.matS = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corte }, { defines: { SALA: 1 } }); /* só o prédio da loja onde se pode entrar */ this.matLo = raw(CITY_VS, CITY_FS, { uDetail: { value: 0 }, uCorte: this.corte }, { defines: { LONGE: 1 } }); this.matPr = raw(CITY_VS, CITY_FS, { uDetail: { value: 1 }, uCorte: this.corteP });
     this.matG = raw(GROUND_VS, GROUND_FS, { uDetail: { value: 1 } });
     const folha = { value: leafTexture() }; this.uLod = { value: new T.Vector4(0, 0, 0, 1) }; this.matT = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: this.uLod }, { side: T.DoubleSide }); this.matTp = raw(TREE_VS, TREE_FS, { uLeaf: folha, uLod: { value: new T.Vector4(0, 0, 0, 0) } }, { side: T.DoubleSide });
     this.matL = raw(LIGHT_VS, LIGHT_FS, {}, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
@@ -115,8 +115,9 @@ export class CityView {
     const A = [['iA', 4, 0], ['iB', 4, 4], ['iC', 4, 8]], LA = [['iP', 4, 0], ['iL', 4, 4]], TA = [['iA', 4, 0], ['iR', 1, 4]], C = this.scene, G = this.glow, b = (g, m, n, par = C, st = STRIDE, at = A) => new Balde(g, st, at, m, par, n), [l0, l1] = this.lo, [h0, h1] = this.hi, ci = this.cil;
     // por classe de peça (ver classe): longe e perto; as simples só mudam de material
     this.bL = [b(l0, this.matLo, 3000), null, b(l1, this.matLo, 1500), null]; this.bL[1] = b(l0, this.matLo, 6000); this.bL[3] = b(ci, this.matLo, 2500); this.bH = [b(h0, this.matHi, 700), b(l0, this.matHi, 3000), b(h1, this.matHi, 500), b(ci, this.matHi, 1500)]; this.bP = [null, b(l0, this.matPr, 4000), b(l1, this.matPr, 1200), b(ci, this.matPr, 2500)]; this.bS = this.tp.map((g) => b(g, this.matLo, 900)); // e o lado de baixo do que está suspenso
+    this.bX = [b(h0, this.matS, 2), b(l0, this.matS, 2), b(h1, this.matS, 2), b(ci, this.matS, 2)]; this.fura = null;
     this.bPan = [b(this.caixa, this.matP, 300), b(this.caixaL, this.matP, 2500), b(this.quad, this.matPH, 2500, G)]; this.bT = [b(this.tree, this.matT, 1200, C, 5, TA), b(this.treeL, this.matT, 3000, C, 5, TA)]; this.bF = b(this.quad, this.matL, 3000, G, 8, LA); this.bB = b(this.quad, this.matL, 2000, G, 8, LA);
-    this.baldes = [...this.bL, ...this.bH, ...this.bP, ...this.bS, ...this.bPan, ...this.bT, this.bF, this.bB].filter(Boolean); this.vis = new Visao(); this.R = []; this.oc = []; this.im = 0; this.cO = [1e9, 0, 0];
+    this.baldes = [...this.bX, ...this.bL, ...this.bH, ...this.bP, ...this.bS, ...this.bPan, ...this.bT, this.bF, this.bB].filter(Boolean); this.vis = new Visao(); this.R = []; this.oc = []; this.im = 0; this.cO = [1e9, 0, 0];
     const g = new T.PlaneGeometry(6144, 6144, 8, 8).rotateX(-Math.PI / 2); this.ground = new T.Mesh(g, this.matG); this.ground.frustumCulled = false; this.ground.renderOrder = 5; this.scene.add(this.ground);
   }
   geo(base, data, stride, attrs, sphere) {
@@ -146,12 +147,12 @@ export class CityView {
   ve(c, org) {
     if (this.scene.visible === false) return; const px = c.position.x + org.x, py = c.position.y, pz = c.position.z + org.z, O = this.cO, V = this.vis, f = ++this.im;
     if (!O[2] || (px - O[0]) ** 2 + (pz - O[1]) ** 2 > 100) { O[0] = px; O[1] = pz; O[2] = 1; const R = this.R = [], L = []; for (const s of this.sectors.values()) for (const r of s.r) { const B = r.B; r.o = Math.hypot(Math.max(B[0] - px, 0, px - B[3]), Math.max(B[2] - pz, 0, pz - B[5])); R.push(r); if (r.o < 700) for (const q of r.oc) L.push([q[5] * Math.max(q[4], q[6]) / ((q[0] - px) ** 2 + (q[2] - pz) ** 2 + 400), q]); } R.sort((a, b) => a.o - b.o); L.sort((a, b) => b[0] - a[0]); this.oc = L.slice(0, 72).map((q) => q[1]); }
-    V.comeca(c, .05); V.P[0] = px; V.P[2] = pz; for (const q of this.oc) { V.tapa(q[0], q[1], q[2], q[3], q[4], q[5], q[6]); if (V.oc >= 30) break; }
+    V.comeca(c, .05); V.P[0] = px; V.P[2] = pz; const X = this.fura; for (const q of this.oc) { if (X && (Math.abs(q[0] - X.cx) < q[4] / 2 + 1 && Math.abs(q[2] - X.cz) < q[6] / 2 + 1)) continue; V.tapa(q[0], q[1], q[2], q[3], q[4], q[5], q[6]); if (V.oc >= 30) break; }
     olho.V = V; olho.x = org.x; olho.z = org.z; const bx = Math.round(px / 512) * 512, bz = Math.round(pz / 512) * 512, h = (bx * 31 + bz) | 0; for (const q of this.baldes) q.comeca(h); const kd = CORTE * this.det, lg = this.corte.value.y, nr = this.nearR, { bL, bH, bP, bS, bPan, bT, bF, bB } = this; let vistos = 0;
     for (const r of this.R) {
       const B = r.B; if (!V.rect(B[0], B[1], B[2], B[3], B[4], B[5])) continue; if (!V.tapada()) r.t = f; else if (f - r.t > 5) continue; vistos++;
       const D = Math.hypot(Math.max(B[0] - px, 0, px - B[3]), Math.max(B[2] - pz, 0, pz - B[5])), t = D < 1 ? 0 : 2 ** (Math.floor(Math.log2(kd * D * (1 + D * lg)) * 5) / 5); // em degraus, para as listas não mudarem a cada metro
-      for (let k = 0; k < 4; k++) { const q = r.p[k]; if (q) (D < (k === 0 ? 230 : k === 2 ? 170 : 330) ? bH : bL)[k].poe(q.d, quantos(q.k, t), r); }
+      for (let k = 0; k < 4; k++) { const q = r.p[k]; if (!q) continue; const n = quantos(q.k, t), L = (D < (k === 0 ? 230 : k === 2 ? 170 : 330) ? bH : bL)[k]; if (X && X.ix * PX === r.x && X.iz * PZ === r.z) { const j = this.qual(q.d, n, r, X); if (j >= 0) { L.poe(q.d, j, r); this.bX[k].poe(q.d.subarray(j * STRIDE, j * STRIDE + STRIDE), 1, r); L.h = Math.imul(L.h ^ 77, 16777619); L.poe(q.d.subarray(j * STRIDE + STRIDE), n - j - 1, r); continue; } } L.poe(q.d, n, r); }
       for (let j = 0; j < 2; j++) { const q = j ? r.sq : r.s; if (q && q.y > py && (!j || D < nr)) for (let k = 0; k < 2; k++) if (q.s[k]) bS[k].poe(q.s[k].d, quantos(q.s[k].k, j ? t * PROP : t), r); }
       if (r.pan) { bPan[D < 60 ? 0 : 1].poe(r.pan.d, quantos(r.pan.k, t), r); bPan[2].poe(r.pan.d, quantos(r.pan.k, t * HALO), r); } if (r.far.length) bB.poe(r.far, r.far.length / 8, r);
       if (D < nr && r.q?.[1]) for (let k = 1; k < 4; k++) { const q = r.q[1][k]; if (q) bP[k].poe(q.d, quantos(q.k, t * PROP), r); }
@@ -161,6 +162,8 @@ export class CityView {
     }
     this.vistos = vistos; for (const q of this.baldes) { q.fecha(bx, bz); q.o.position.set(bx - org.x, 0, bz - org.z); q.o.updateMatrixWorld(true); }
   }
+  /** a peça do prédio que tem a loja aberta */
+  qual(d, n, r, X) { for (let j = 0; j < n; j++) { const i = j * STRIDE; if (Math.abs(d[i] + r.x - X.x) < .02 && Math.abs(d[i + 2] + r.z - X.z) < .02 && Math.abs(d[i + 1]) < .1 && Math.abs(d[i + 4] - X.w) < .02 && Math.abs(d[i + 6] - X.d) < .02) return j; } return -1; }
   /** materiais que ainda não têm nada a usá-los, para se prepararem no arranque */
   aquecer() { return []; }
   /** árvores completas só à volta de quem joga; o resto usa a versão simples */

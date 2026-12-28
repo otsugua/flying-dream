@@ -8,7 +8,7 @@ import { clamp, damp, smooth, wrapPi } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), CX = 12.9, CZ = 8.1; // cantos do passeio, medidos do meio do cruzamento
 const PASSO = [['anda', 'walk', 20], ['corre', 'jog', 16], ['quieto', 'wait', 24], ['espera', 'wait', 24], ['andaTel', 'walk', 20], ['paraTel', 'wait', 24], ['senta', 'wait', 12], ['aponta', 'wait', 12], ['fala', 'wait', 32], ['sentaFala', 'wait', 24]];
 const RT0 = { gente: 1, pressa: 0, mesas: 1 }; /* sem ritmo: tudo cheio */ export const POVO = [330, 220]; // quantas pessoas há à volta de quem joga: cidade normal, Elétrica
-const CELA = 2, RIOS = 4096, cel = (x, z) => ((x * 73 + z * 151) & (RIOS - 1)), MAO = [-.17, .34]; // onde fica a mão que segura o guarda-chuva
+const fr = (x) => x - Math.floor(x), CELA = 2, RIOS = 4096, cel = (x, z) => ((x * 73 + z * 151) & (RIOS - 1)), MAO = [-.17, .34]; // onde fica a mão que segura o guarda-chuva
 const GVS = /* glsl */`${COMMON} uniform mat4 viewMatrix, projectionMatrix; uniform highp sampler2D tPos, tOss; uniform vec3 uCab[10];
 in float aI; in vec2 aU; in vec4 aB; in vec4 iA, iB, iC, iD; out vec3 vP, vN, vL; out vec4 vC; out vec2 vU; flat out vec4 vI, vD;
 mat3x4 le(float r, int b){ int y=int(r+.5); return mat3x4(texelFetch(tOss,ivec2(b,y),0),texelFetch(tOss,ivec2(b+1,y),0),texelFetch(tOss,ivec2(b+2,y),0)); }
@@ -129,6 +129,8 @@ export class Gente {
       m.w = Math.max(0, m.w - dt * 4); const [f0, nf] = this.C[m.cl], q = clip === 'corre' ? 1 : 0, anda = clip.startsWith('anda') || q; m.fase = (m.fase + (anda ? m.v * dt / (this.passada[q] * this.perna[m.p] * m.s) : dt / (nf / 4))) % 1; const f = m.fase * nf, a = f | 0, b0 = m.p * this.nf + f0; m.fr = b0 + a;
       const D2 = (m.x - cx) ** 2 + (m.z - cz) ** 2 + cy * cy; if (D2 > 175 * 175 || alto) continue; const dados = [[m.x - org.x, m.y, m.z - org.z, m.yaw], [m.p, m.s, m.w * m.w * (3 - 2 * m.w), 0], [b0 + a, b0 + (a + 1) % nf, f - a, m.fb], [m.hy, m.hp - (gc ? .40 : 0), m.t1, m.t2]]; if (D2 > 21 * 21 || this.perto.poe(...dados) < 0) this.longe.poe(...dados); if (d < 40) povo += (m.est === 'conversa' || m.fala || m.li || m.pa ? 1 : .35) / (1 + (d / 8) ** 2); if (gc) { const co = Math.cos(m.yaw), s = Math.sin(m.yaw), gx = MAO[0] * m.s, gz = MAO[1] * m.s; R.mCh.poe([m.x - org.x + gx * co + gz * s, m.y + 1.94 * this.alt[m.p] * m.s, m.z - org.z - gx * s + gz * co, m.yaw], [m.fase0 ??= Math.random(), 0, 0, 0]); } if (D2 < 90 * 90) R.somD(m.x, m.z, m.yaw, .17, .13, .30, .62, m.y);
     }
+    // quem está dentro das lojas e do metro: fica no lugar, com os seus gestos
+    for (const m of this.dentro || []) { const [f0, nf] = this.C[m.clip], f = fr(m.f + time * m.v / (nf / 4)) * nf, a = f | 0, b0 = m.p * this.nf + f0, dx = m.x - cx, dz = m.z - cz, h = Math.hypot(dx, dz), D2 = h * h; if (D2 > 60 * 60) continue; const olha = h < 3.6 ? clamp(wrapPi(Math.atan2(-dx, -dz) - m.yaw) * .8, -.8, .8) : 0; m.hy = (m.hy || 0) + (olha - (m.hy || 0)) * damp(3, dt); const q = [[m.x - org.x, m.y, m.z - org.z, m.yaw], [m.p, 1, 0, 0], [b0 + a, b0 + (a + 1) % nf, f - a, b0], [m.hy, 0, 0, 0]]; if (D2 > 21 * 21 || this.perto.poe(...q) < 0) this.longe.poe(...q); R.somD(m.x, m.z, m.yaw, .17, .13, .22, .5, m.y); }
     for (let i = L.length - 1; i >= 0; i--) if (L[i].some) this.tira(i); R.snd.povo = Math.min(1, povo * .28);
   }
 }

@@ -194,13 +194,19 @@ function chaoRio(x, y, z) { // cais, muro da margem e água; a normal fica em nm
   const r = margem(x, z, gm), w = y - RIO.agua; let b = w; nm.x = 0; nm.y = 1; nm.z = 0;
   for (let i = 0; i < 2; i++) { const h = i ? Math.abs(r - .21) - .21 : -r, v = i ? y - RIO.muro : y, d = h > 0 && v > 0 ? Math.hypot(h, v) : Math.max(h, v); if (d >= b) continue; b = d; const l = i && r > .21 ? 1 : -1; if (h > 0 && v > 0) { nm.x = l * gm.x * h / d; nm.y = v / d; nm.z = l * gm.z * h / d; } else if (h > v) { nm.x = l * gm.x; nm.y = 0; nm.z = l * gm.z; } else { nm.x = nm.z = 0; nm.y = 1; } } return b;
 }
+/** a porta aberta de uma loja: um buraco no prédio com a forma da sala e da porta. Os sólidos furados levam a marca vao */
+export const vao = { on: 0, x: 0, z: 0, nx: 0, nz: 1, hw: 0, d: 0, px: 0 }; const gv = { a: 0, b: 0, y: 0 };
+function furo(x, y, z) { // quanto falta até às paredes do vão livre (negativo: fora dele)
+  const v = vao, dx = x - v.x, dz = z - v.z, a = dx * v.nz - dz * v.nx, b = -(dx * v.nx + dz * v.nz), s0 = v.hw - Math.abs(a), s1 = 4.6 - y, s2 = b - .35, s3 = v.d - b, p0 = .84 - Math.abs(a - v.px), p1 = 2.56 - y, p2 = b + 1.5, p3 = 2.2 - b, S = Math.min(s0, s1, s2, s3), P = Math.min(p0, p1, p2, p3); gv.a = gv.b = gv.y = 0;
+  if (S >= P) { if (S === s0) gv.a = -Math.sign(a); else if (S === s1) gv.y = -1; else gv.b = S === s2 ? 1 : -1; return S; } if (P === p0) gv.a = -Math.sign(a - v.px); else if (P === p1) gv.y = -1; else gv.b = P === p2 ? 1 : -1; return P;
+}
 export function sdf(x, y, z, n, max = 60) {
   const rio = !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : y; const L = max <= 6 ? fino(x, z) : gather(x, z); if (n) { n.x = rio ? nm.x : 0; n.y = rio ? nm.y : 1; n.z = rio ? nm.z : 0; }
   if (best > max) best = max; perto.s = null;
   for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
     const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > best) continue; s.y1 = s.f(x, z); s.y0 = s.g(x, z); } const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
     if (vy > best) continue; const ddx = x - s.x, ddz = z - s.z; if (Math.max(Math.abs(ddx), Math.abs(ddz)) - s.R > best) continue;
-    const h = d2(s, x, z, y, n && g); let d;
+    const h = d2(s, x, z, y, n && g); let d; if (s.vao && vao.on) { const e = furo(x, y, z); if (e > (h > 0 && vy > 0 ? Math.hypot(h, vy) : Math.max(h, vy))) { if (e < best) { best = e; perto.s = s; if (n) { n.x = gv.a * vao.nz - gv.b * vao.nx; n.z = -gv.a * vao.nx - gv.b * vao.nz; n.y = gv.y; } } continue; } }
     if (h > 0 && vy > 0) { d = Math.hypot(h, vy); if (d < best && n) { n.x = g.x * h / d; n.z = g.z * h / d; n.y = (y > s.y1 ? 1 : -1) * vy / d; } }
     else if (h > vy) { d = h; if (d < best && n) { n.x = g.x; n.z = g.z; n.y = 0; } }
     else { d = vy; if (d < best && n) { n.x = 0; n.z = 0; n.y = y - s.y0 < s.y1 - y ? -1 : 1; } }
