@@ -1,7 +1,7 @@
 // Sítios onde se entra: a loja aberta mais próxima abre a montra e a porta, e passa a ter sala, móveis, gente e som
 import * as T from 'three';
 import { block, modo, PX, PZ, STRIDE, sdf, extra, vao } from './city.js'; import { U } from './moods.js'; import { caixa } from './ocos.js';
-import { LOJAS, aberta } from './ritmo.js'; import { cena, casca, folha, matSala, CHAO, FUNDO, DESL, TETO } from './sala.js'; import { clamp, smooth } from './util.js';
+import { LOJAS, aberta } from './ritmo.js'; import { cena, casca, folha, matSala, CHAO, FUNDO, DESL, TETO } from './sala.js'; import { clamp, smooth } from './util.js'; import { corrente } from './rede.js';
 const PROF = FUNDO + DESL + .02, PERTO = 13, LARGA = 17, fr = (x) => x - Math.floor(x);
 export class Lugares {
   constructor(shared, P, { org, pl, rua, city, gente, snd }) {
@@ -44,6 +44,6 @@ export class Lugares {
   }
   /** depois de mover a pessoa: luz, desenho e quem lá está */
   update(dt) {
-    const q = this.q, v = U.uVao.value; if (!q) { v.w = 0; U.uSalaL.value.w = 0; this.G.visible = false; return; } const o = this.org, L = LOJAS[this.t].luz, e = (1.05 + .35 * q.lj.a[2]) * (.85 + .6 * U.uWin.value.x); this.G.visible = true; this.G.position.set(q.x - o.x, 0, q.z - o.z); v.set(q.x - o.x, q.z - o.z, q.L / 2 - .02, this.k); U.uVaoN.value.set(q.nx, q.nz, this.px, 0); U.uSala.value.set(caixa.x - o.x, caixa.z - o.z, q.nx, q.nz); U.uSalaD.value.set(q.L / 2, PROF / 2, -.2, TETO + .1); U.uSalaL.value.set(L[0] * e, L[1] * e, L[2] * e, 1); this.city.fura = this.fura;
+    const q = this.q, v = U.uVao.value; if (!q) { v.w = 0; U.uSalaL.value.w = 0; this.G.visible = false; return; } const o = this.org, L = LOJAS[this.t].luz, e = (1.05 + .35 * q.lj.a[2]) * (.85 + .6 * U.uWin.value.x) * (.06 + .94 * corrente(q.x, q.z)); this.G.visible = true; this.G.position.set(q.x - o.x, 0, q.z - o.z); v.set(q.x - o.x, q.z - o.z, q.L / 2 - .02, this.k); U.uVaoN.value.set(q.nx, q.nz, this.px, 0); U.uSala.value.set(caixa.x - o.x, caixa.z - o.z, q.nx, q.nz); U.uSalaD.value.set(q.L / 2, PROF / 2, -.2, TETO + .1); U.uSalaL.value.set(L[0] * e, L[1] * e, L[2] * e, 1); this.city.fura = this.fura;
   }
 }

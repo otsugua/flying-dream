@@ -1,6 +1,6 @@
 // Som com origem: cada música, voz ou máquina vem de um sítio. Ouve-se abafada na rua, abre-se à porta e enche a sala lá dentro.
 // Há um laço por género; toca o que está mais perto e, quando outro passa a estar mais perto, o som muda-se para lá
-import { aberta } from './ritmo.js';
+import { aberta } from './ritmo.js'; import { corrente } from './rede.js';
 const K = { 0: ['loica', .34], 2: ['maquinas', .30], 7: ['radio', .26], 8: ['jazz', .62], 10: ['loica', .36], 11: ['arcada', .34], 13: ['tecnobar', .66] };
 export class Fontes {
   constructor(snd) { this.s = snd; this.V = new Map(); this.extra = []; this.t = -1; this.duck = 0; }
@@ -8,7 +8,7 @@ export class Fontes {
   update(p, rua, rt, dentro) {
     const s = this.s; if (!s.ready || !s.tr || s.c.state !== 'running' && !s.fora) return; const t = s.c.currentTime; if (t - this.t < .06 && t >= this.t) return; this.t = t; const o = s.ouv, M = new Map();
     const quer = (id, k, x, y, z, g, R = 7, fc = 0, r = 1) => { const d = Math.hypot(x - o.x, y - o.y, z - o.z); if (d > 420) return; const G = R > 999 ? g / 9 : g / (1 + (d / R) ** 1.8), a = M.get(k), v = this.V.get(k); const peso = G * (v?.id === id ? 1.4 : 1); if (G > .003 && (!a || peso > a.peso)) M.set(k, { id, k, x, y, z, G, d, fc, r, peso }); };
-    if (p.y < 70) { for (const q of rua.lojas || []) { const L = K[q.lj.t]; if (!L) continue; const ab = aberta(q.lj, rt.h, rt.sem); if (ab < .5) continue; { const id = 'l' + q.px.toFixed(1) + q.pz.toFixed(1); if (id === dentro) { quer(id, L[0], q.x - q.nx * 5, 2.4, q.z - q.nz * 5, L[1] * .9, 14, 16000); continue; } } const d = Math.hypot(q.px - o.x, q.pz - o.z); quer('l' + q.px.toFixed(1) + q.pz.toFixed(1), L[0], q.px - q.nx, 1.6, q.pz - q.nz, L[1] * (q.lj.t === 8 ? .35 + .65 * rt.bares : 1) * (dentro ? .12 : 1), 6, 620 + 4200 * Math.exp(-Math.max(0, d - 1.5) / 3.2)); }
+    if (p.y < 70) { for (const q of rua.lojas || []) { const L = K[q.lj.t]; if (!L) continue; const ab = aberta(q.lj, rt.h, rt.sem); if (ab < .5 || corrente(q.x, q.z) < .5) continue; { const id = 'l' + q.px.toFixed(1) + q.pz.toFixed(1); if (id === dentro) { quer(id, L[0], q.x - q.nx * 5, 2.4, q.z - q.nz * 5, L[1] * .9, 14, 16000); continue; } } const d = Math.hypot(q.px - o.x, q.pz - o.z); quer('l' + q.px.toFixed(1) + q.pz.toFixed(1), L[0], q.px - q.nx, 1.6, q.pz - q.nz, L[1] * (q.lj.t === 8 ? .35 + .65 * rt.bares : 1) * (dentro ? .12 : 1), 6, 620 + 4200 * Math.exp(-Math.max(0, d - 1.5) / 3.2)); }
       if (rt.h > 7.5 && !dentro) for (const b of rua.bl || []) if (Math.abs(b.x + 64 - p.x) < 110 && Math.abs(b.z + 48 - p.z) < 90) for (const c of b.car) if (c.s > .965 && c.t !== 5 && !c.y) quer('c' + c.id, 'radio', c.x, 1.1, c.z, .42, 6, 2600); }
     /* o comboio passa de um lado para o outro e o eco fica nas paredes da rua */ { const q = s.comboio; if (q?.g > .003 && !s.noTrem) quer('trem', q.f ? 'mono' : 'comboio', q.x, q.y, q.z, 9 * q.g * (.10 + .90 * q.v) * (q.f ? .42 : .50) * (dentro ? .25 : 1), 1e4, 0, (q.f ? .50 : .45) + .65 * q.v); }
     for (const e of this.extra) quer(e.id, e.k, e.x, e.y, e.z, e.g, e.R || 7, e.fc || 0, e.r || 1);

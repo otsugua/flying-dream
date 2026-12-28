@@ -1,7 +1,7 @@
 // Desenho dos bares nos terraços: estrado de madeira, balcão, luzes penduradas, mesas e plantas
 import * as T from 'three';
 import { block, temBloco, modo, extra, PX, PZ } from './city.js'; import { BW, BD, ALT, aberto, solidos, gente } from './bares.js';
-import { Kit } from './ruageo.js'; import { materialDe, Lote } from './obra.js'; import { U } from './moods.js'; import { clamp, smooth } from './util.js';
+import { Kit } from './ruageo.js'; import { materialDe, Lote } from './obra.js'; import { U } from './moods.js'; import { clamp, smooth } from './util.js'; import { corrente } from './rede.js';
 const MAD = [.30, .17, .08, 8], ESC = [.10, .06, .035, 8], ACO = [.05, .055, .06, 0], LZ = 21, FOLHA = 20, PANO = 22, NEON = 23;
 function geos() {
   const k = new Kit(), d = new Kit(), a = ALT, bx = (K, x0, x1, y0, y1, z0, z1, c, o = {}) => K.caixa((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c, o), lamp = (K, x, y, z, r, c = [1, .74, .40, LZ]) => { const p = [[0, -r, 0], [r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r], [0, r, 0]]; for (const [i, j, q] of [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [5, 1, 2], [5, 2, 3], [5, 3, 4], [5, 4, 1]]) { const t = [i, j, q].map((e) => p[e]), n = [0, 1, 2].map((e) => t[0][e] + t[1][e] + t[2][e]), l = Math.hypot(...n), v = t.map((e) => K.v([x + e[0], y + e[1], z + e[2]], n.map((g) => g / l), c)); K.I.push(...v); } };
@@ -48,10 +48,10 @@ export class Terracos {
     if (b && md < 40) for (const s of this.S) extra.push(s); const ch = U.uTempo.value.x > .3, oc = b ? this.ab * clamp(.30 + .75 * rt.bares) : 0; if (b && (Math.abs(oc - this.og) > .04 || ch !== this.ch) || !b) { this.og = oc; this.ch = ch; this.fig = b && oc > .02 ? gente(b, oc, ch) : []; }
     const c = b && Math.cos(b.yaw), s = b && Math.sin(b.yaw), dx = b && p.x - b.x, dz = b && p.z - b.z; this.eu = !!b && Math.abs(dx * c - dz * s) < BW && Math.abs(dx * s + dz * c) < BD && p.y > b.y - .2 && p.y < b.y + 3.2; this.luz = !!b && livre && md < 60;
   }
-  som(F) { const b = this.b, i = F.extra.findIndex((e) => e.id[0] === 't'); if (i >= 0) F.extra.splice(i, 1); if (!b || this.ab < .3) return; F.extra.push({ id: b.id, k: modo ? 'tecnobar' : 'jazz', x: b.x - 3.4 * Math.sin(b.yaw), y: b.y + 2, z: b.z - 3.4 * Math.cos(b.yaw), g: .60 * this.ab, R: 9, fc: 1200 + 14000 * smooth(60, 6, this.d) }); }
+  som(F) { const b = this.b, i = F.extra.findIndex((e) => e.id[0] === 't'); if (i >= 0) F.extra.splice(i, 1); if (!b || this.ab < .3 || corrente(b.x, b.z) < .5) return; F.extra.push({ id: b.id, k: modo ? 'tecnobar' : 'jazz', x: b.x - 3.4 * Math.sin(b.yaw), y: b.y + 2, z: b.z - 3.4 * Math.cos(b.yaw), g: .60 * this.ab, R: 9, fc: 1200 + 14000 * smooth(60, 6, this.d) }); }
   update() {
-    const X = this.org.x, Z = this.org.z, el = modo; for (const l of this.L) { l.limpa(); for (const b of this.B) l.poe(b.x - X, b.y, b.z - Z, b.yaw, 1, b.f, el, this.ab ?? 0); }
-    if (!this.luz) return; const b = this.b, k = this.ab * U.uWin.value.y * .95, q = el ? [1, .42, .62] : [1, .64, .32]; U.uSala.value.set(b.x - X, b.z - Z, Math.sin(b.yaw), Math.cos(b.yaw)); U.uSalaD.value.set(BW + .6, BD + .6, b.y - .1, b.y + 3.2); U.uSalaL.value.set(q[0] * k, q[1] * k, q[2] * k, 2);
+    const X = this.org.x, Z = this.org.z, el = modo; for (const l of this.L) { l.limpa(); for (const b of this.B) l.poe(b.x - X, b.y, b.z - Z, b.yaw, 1, b.f, el, (this.ab ?? 0) * corrente(b.x, b.z)); }
+    if (!this.luz) return; const b = this.b, k = corrente(b.x, b.z) * this.ab * U.uWin.value.y * .95, q = el ? [1, .42, .62] : [1, .64, .32]; U.uSala.value.set(b.x - X, b.z - Z, Math.sin(b.yaw), Math.cos(b.yaw)); U.uSalaD.value.set(BW + .6, BD + .6, b.y - .1, b.y + 3.2); U.uSalaL.value.set(q[0] * k, q[1] * k, q[2] * k, 2);
   }
   ve() { const c = this.P.cam; this.mx.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const l of this.L) l.ve(this.fr.planes, c.position); }
 }

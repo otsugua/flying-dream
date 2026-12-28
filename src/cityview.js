@@ -70,7 +70,7 @@ void main(){ float nv0=uTempo.z; { vec2 q=abs(vP.xz-uTeto.xy); if(uTeto.z>1.5&&u
 const LIGHT_VS = /* glsl */`${COMMON}
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec2 aQ; in vec4 iP, iL; uniform vec3 uRight, uUp; uniform float uPx; out vec2 vQ; flat out vec3 vC; flat out float vDist;${VISIVEL}
 void main(){ vec3 w=(modelMatrix*vec4(iP.xyz,1.)).xyz; float d=length(w-uCam); bool lamp=iL.w<0.; float s=lamp?1.15:1.0; float mn=d*uPx*2.4; float k=1.; if(s<mn){ k=pow(s/mn,1.1); s=mn; }
- float bl=lamp?1.:smoothstep(.1,.35,.5+.5*sin(uTime*1.9+iL.w*20.)); vec3 base=lamp?uLampCol:vec3(1.,.09,.035)*2.2; vC=base*bl*max(k,.22)*(lamp?1.2:1.6); vQ=aQ; vDist=d; mat4 VP=projectionMatrix*viewMatrix; float nu; if(visivel(VP,w,vec2(s),d,2.,nu)<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } vC*=hazeT(uCam,(w-uCam)/d,d)*nu; gl_Position=VP*vec4(w+(uRight*aQ.x+uUp*aQ.y)*s,1.); }`;
+ float bl=lamp?1.:smoothstep(.1,.35,.5+.5*sin(uTime*1.9+iL.w*20.)); vec3 base=lamp?uLampCol:vec3(1.,.09,.035)*2.2; vC=base*bl*max(k,.22)*(lamp?1.2:1.6)*luzQ(w.xz); vQ=aQ; vDist=d; mat4 VP=projectionMatrix*viewMatrix; float nu; if(visivel(VP,w,vec2(s),d,2.,nu)<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } vC*=hazeT(uCam,(w-uCam)/d,d)*nu; gl_Position=VP*vec4(w+(uRight*aQ.x+uUp*aQ.y)*s,1.); }`;
 const LIGHT_FS = /* glsl */`${COMMON}
 in vec2 vQ; flat in vec3 vC; flat in float vDist; uniform sampler2D tScene; uniform vec2 uRes; out vec4 o;
 void main(){ float r=dot(vQ,vQ); if(r>1.||unpackD(texture(tScene,gl_FragCoord.xy/uRes).a)<vDist-2.) discard; o=vec4(vC*(exp(-r*9.)*1.4+exp(-r*2.6)*.22*(1.-r)),0.); }`;
