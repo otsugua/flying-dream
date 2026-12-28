@@ -13,7 +13,7 @@ const EF = {
 export class Sound {
   constructor() { this.on = true; this.ready = false; this.vol = { musica: .7, efeitos: .8, ambiente: .8 }; this.L = {}; this.ult = {}; this.ouv = { x: 0, y: 0, z: 0, yaw: 0 }; this.modo = 0; this.mi = 0; this.ma = 0; this.tu = -1; this.lugar = {}; this.pausado = 0; }
   /** descarrega e descodifica antes de ser preciso; não precisa de toque no ecrã */
-  prepara() { return this.prep ||= Promise.allSettled([banco('efeitos').then((B) => { this.Be = B; }), banco('ambiente').then((B) => { this.Ba = B; })]).then((r) => { if (r.some((x) => x.status === 'rejected')) { this.prep = null; setTimeout(() => this.prepara(), 12000); } this.liga(); }); }
+  prepara() { return this.prep ||= Promise.allSettled([banco('efeitos').then((B) => { this.Be = B; }), banco('ambiente').then((B) => { this.Ba = B; }), banco('rua').then((B) => { this.Br = B; })]).then((r) => { if (r.some((x) => x.status === 'rejected')) { this.prep = null; setTimeout(() => this.prepara(), 12000); } this.liga(); }); }
   start(c0) {
     if (this.ready) { if (this.c.state !== 'running') this.c.resume?.()?.catch?.(() => {}); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C && !c0) return;
     try {
@@ -24,10 +24,10 @@ export class Sound {
       this.ready = true; this.volumes(true); if (!c0) { c.resume?.()?.catch?.(() => {}); this.rel = setInterval(() => this.marca(), 120); } this.prepara(); this.liga();
     } catch (e) { this.ready = false; console.warn('som', e); }
   }
-  liga() { if (!this.ready) return; if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); this.tc ||= new Toca(this.c, transito(this.c)); }
+  liga() { if (!this.ready) return; if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); if (this.Br && !this.tr) this.tr = new Toca(this.c, this.Br); this.tc ||= new Toca(this.c, transito(this.c)); }
   /** a música tapa o som de outras aplicações; sem ela, o jogo mistura-se com o que estiver a tocar */
   sessao() { try { if (navigator.audioSession) navigator.audioSession.type = this.vol.musica > 0 && this.on ? 'playback' : 'ambient'; } catch {} }
-  volumes(ja) { this.sessao(); if (!this.ready) return; const t = this.c.currentTime, k = ja ? .01 : .08, v = (n) => VOL[n] * this.vol[n] ** 1.6; this.bM.gain.setTargetAtTime(v('musica') * (this.pausado ? .75 : 1), t, k); this.sM.gain.setTargetAtTime(v('musica') * (this.pausado ? .75 : 1), t, k); this.bE.gain.setTargetAtTime(v('efeitos'), t, k); this.bER.gain.setTargetAtTime(v('efeitos'), t, k); this.bU.gain.setTargetAtTime(.75 * this.vol.efeitos ** 1.6, t, k); this.bA.gain.setTargetAtTime(v('ambiente') * (this.pausado ? .35 : 1), t, k); }
+  volumes(ja) { this.sessao(); if (!this.ready) return; const t = this.c.currentTime, k = ja ? .01 : .08, v = (n) => VOL[n] * this.vol[n] ** 1.6; { const g = v('musica') * (this.pausado ? .75 : 1) * (this.baixa ?? 1); this.bM.gain.setTargetAtTime(g, t, k); this.sM.gain.setTargetAtTime(g, t, k); } this.bE.gain.setTargetAtTime(v('efeitos'), t, k); this.bER.gain.setTargetAtTime(v('efeitos'), t, k); this.bU.gain.setTargetAtTime(.75 * this.vol.efeitos ** 1.6, t, k); this.bA.gain.setTargetAtTime(v('ambiente') * (this.pausado ? .35 : 1), t, k); }
   volume(n, v) { this.vol[n] = lim(v); this.volumes(); }
   /** na Pausa a música afasta-se; no separador do som ouve-se inteira, para se acertar o volume */
   pausa(v, inteira) { this.pausado = v && !inteira ? 1 : 0; if (!this.ready) return; this.volumes(); this.pf.frequency.setTargetAtTime(this.pausado ? 1100 : 20000, this.c.currentTime, .18); }
@@ -76,7 +76,7 @@ export class Sound {
     L('fluxo', .22 * (this.fluxo || 0) * ab, .58 + .10 * (this.fluxo || 0), t, .5); L('vozes', .26 * (this.povo || 0) * ab * (1 - .6 * Math.min(1, s * 2)), 1, t, .4); // a cidade a mexer: carros mais longe e gente à conversa
     // o lugar
     const ch = Math.exp(-Math.max(0, alt) / 200), rio = Q.rio || 0; L('cidade', (1 - ele) * (.05 + .17 * ch) * (alt < 1500 ? 1 : 0) * (1 - .4 * dentro), 1, t, .8); L('neon', ele * (.05 + .22 * ch) * (alt < 1500 ? 1 : 0), 1, t, .8); L('rio', rio * .42, 1 - .06 * raj, t, .5);
-    { const q = this.comboio || { g: 0, v: 0 }, g = q.g * (.10 + .90 * q.v); L('comboio', q.f ? 0 : .75 * g, .45 + .65 * q.v, t, .15); L('mono', q.f ? .62 * g : 0, .50 + .62 * q.v, t, .15); }
+    { const q = this.comboio || { g: 0, v: 0 }, g = q.g * (.10 + .90 * q.v); const u = this.noTrem ? 1 : this.fontes ? 0 : 1; L('comboio', q.f ? 0 : .75 * g * u, .45 + .65 * q.v, t, .15); L('mono', q.f ? .62 * g * u : 0, .50 + .62 * q.v, t, .15); }
     // bichos: de vez em quando, e nunca a alta velocidade
     if (speed < 45 && chuva < .3) { if (rio > .15 && this.dia) { this.gv ??= t + 6; if (t > this.gv) { this.gv = t + 9 + Math.random() * 22; const o = this.ouv, a = Math.random() * 6.28; this.efeito('gaivota', .7, .92 + .2 * Math.random(), { x: o.x + Math.sin(a) * 30, y: o.y + 12, z: o.z + Math.cos(a) * 30 }, .5); } } }
     if (Q.sino && !(this.sn > t)) { this.sn = t + 75 + Math.random() * 80; const n = 2 + (Math.random() * 3 | 0), p = { ...Q.sino }, f = p.f || 1; for (let i = 0; i < n; i++) setTimeout(() => { if (this.c.state === 'running') this.efeito('sino', 1.5, f, p, .9); }, i * 2300); }

@@ -45533,8 +45533,8 @@ void main() {
   var zona = (x, z) => [0.5 + 0.5 * Math.sin(x * 409062e-8 + Math.sin(z * 409062e-8) * 1.7), 0.5 + 0.5 * Math.sin(z * 409062e-8 - x * 204531e-8 + 2.1)];
   var CORES = [[0.1, 0.8, 1], [1, 0.1, 0.52], [1, 0.15, 0.11], [1, 0.5, 0.1], [0.1, 1, 0.62], [0.45, 0.28, 1], [0.75, 0.9, 1]];
   var TEMAS = [[1, 0, 5], [2, 3, 1], [0, 4, 6], [5, 1, 0], [2, 6, 0], [3, 1, 4]];
-  function base(ix, iz, K2) {
-    const { S: S2, PX: PX4, PZ: PZ4, AV: AV4, ST: ST3, downtown: downtown2 } = K2, R = rng(hash2(ix, iz, 777) * 4294967296 >>> 0), r = (a, b) => a + (b - a) * R();
+  function base(ix, iz, K3) {
+    const { S: S2, PX: PX4, PZ: PZ4, AV: AV4, ST: ST3, downtown: downtown2 } = K3, R = rng(hash2(ix, iz, 777) * 4294967296 >>> 0), r = (a, b) => a + (b - a) * R();
     const X0 = ix * PX4 + AV4 / 2, Z0 = iz * PZ4 + ST3 / 2, W2 = PX4 - AV4, D = PZ4 - ST3, cx = X0 + W2 / 2, cz = Z0 + D / 2, X1 = X0 + W2, Z1 = Z0 + D;
     const parts = [], props = [], solids = [], lights = [], trees = [], pan = [], holo = [];
     const zn = zona(cx, cz), T2 = TEMAS[hash2(Math.floor(ix / 3), Math.floor(iz / 3), 41) * 3 + zn[0] * 3 | 0] || TEMAS[0], cor2 = () => T2[R() < 0.55 ? 0 : R() < 0.7 ? 1 : 2];
@@ -45809,8 +45809,8 @@ void main() {
     }
     return { ix, iz, oco: ob, mon: fb && fb.mon, parts, props, solids, lights, trees, pan, holo };
   }
-  function pontes(b, oeste, sul, K2) {
-    const { S: S2, PX: PX4, PZ: PZ4 } = K2, R = rng(hash2(b.ix, b.iz, 991) * 4294967296 >>> 0), r = (a, c4) => a + (c4 - a) * R(), X2 = b.ix * PX4, Z = b.iz * PZ4, P = [], O2 = [], G = [];
+  function pontes(b, oeste, sul, K3) {
+    const { S: S2, PX: PX4, PZ: PZ4 } = K3, R = rng(hash2(b.ix, b.iz, 991) * 4294967296 >>> 0), r = (a, c4) => a + (c4 - a) * R(), X2 = b.ix * PX4, Z = b.iz * PZ4, P = [], O2 = [], G = [];
     const face2 = (L, eixo, sg, t, y) => {
       let m2 = 1e9;
       for (let i = 0; i < L.length; i += 12) {
@@ -48861,13 +48861,13 @@ void main(){ vec3 v=iA.xyz-uCam; float d=length(v), fr=iA.w, fa=dot(-v/d,iB.xyz)
 in vec2 vQ; flat in vec3 vC; flat in float vDist; uniform sampler2D tScene; uniform vec2 uRes; out vec4 o; void main(){ float r=dot(vQ,vQ); if(r>1.||unpackD(texture(tScene,gl_FragCoord.xy/uRes).a)<vDist-2.2) discard; o=vec4(vC*(exp(-r*9.)*1.2+exp(-r*2.6)*.16*(1.-r)),0.); }`
   );
   function holoGeo(t) {
-    const Q2 = [], K2 = [], I = [];
+    const Q2 = [], K3 = [], I = [];
     let n = 0;
     const grelha = (a, b, k, i) => {
       const o = n;
       for (let y = 0; y <= b; y++) for (let x = 0; x <= a; x++) {
         Q2.push(x / a, y / b);
-        K2.push(k, i);
+        K3.push(k, i);
         n++;
       }
       for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) {
@@ -48882,7 +48882,7 @@ in vec2 vQ; flat in vec3 vC; flat in float vDist; uniform sampler2D tScene; unif
     } else if (t === 1) for (let l = 0; l < 4; l++) for (let i = 0; i < 8; i++) grelha(4, 6, 2, l * 8 + i);
     else for (let i = 0; i < 6; i++) grelha(1, 1, 3, i);
     grelha(28, 1, 4, 0);
-    return { aQ: new Float32BufferAttribute(Q2, 2), aK: new Float32BufferAttribute(K2, 2), index: new Uint16BufferAttribute(I, 1) };
+    return { aQ: new Float32BufferAttribute(Q2, 2), aK: new Float32BufferAttribute(K3, 2), index: new Uint16BufferAttribute(I, 1) };
   }
   var HOL_VS = (
     /* glsl */
@@ -49163,8 +49163,8 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 uv=gl_FragCoord.xy/uR
     }
     /** secções ao longo de z; cada uma devolve pontos [x, y, u?, v?] da esquerda para a direita, por cima */
     casco(secs, col, tampas = true) {
-      const o = this.n, K2 = secs[0].p.length, G = secs.map((s) => s.p.map((q) => new Vector3(q[0], q[1], s.z + (q[4] || 0)))), nn = G.map((l) => l.map(() => new Vector3())), e2 = new Vector3(), f = new Vector3(), m2 = new Vector3();
-      for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < K2 - 1; j++) {
+      const o = this.n, K3 = secs[0].p.length, G = secs.map((s) => s.p.map((q) => new Vector3(q[0], q[1], s.z + (q[4] || 0)))), nn = G.map((l) => l.map(() => new Vector3())), e2 = new Vector3(), f = new Vector3(), m2 = new Vector3();
+      for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < K3 - 1; j++) {
         const a = G[i][j], b = G[i][j + 1], c4 = G[i + 1][j + 1], d3 = G[i + 1][j];
         e2.subVectors(c4, a);
         f.subVectors(d3, b);
@@ -49177,14 +49177,14 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 uv=gl_FragCoord.xy/uR
         nn[i][j].normalize();
         this.v(p.toArray(), nn[i][j].toArray(), col, [q[2] || 0, q[3] || 0]);
       }));
-      for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < K2 - 1; j++) {
-        const a = o + i * K2 + j, b = a + 1, c4 = b + K2, d3 = a + K2;
+      for (let i = 0; i < G.length - 1; i++) for (let j = 0; j < K3 - 1; j++) {
+        const a = o + i * K3 + j, b = a + 1, c4 = b + K3, d3 = a + K3;
         this.I.push(a, d3, c4, a, c4, b);
       }
       if (tampas) for (const [i, s] of [[0, -1], [G.length - 1, 1]]) {
-        const c4 = G[i].reduce((a, p) => a.add(p), new Vector3()).divideScalar(K2), m0 = this.v(c4.toArray(), [0, 0, s], col), r = G[i].map((p) => this.v(p.toArray(), [0, 0, s], col));
-        for (let j = 0; j < K2; j++) {
-          const a = r[j], b = r[(j + 1) % K2];
+        const c4 = G[i].reduce((a, p) => a.add(p), new Vector3()).divideScalar(K3), m0 = this.v(c4.toArray(), [0, 0, s], col), r = G[i].map((p) => this.v(p.toArray(), [0, 0, s], col));
+        for (let j = 0; j < K3; j++) {
+          const a = r[j], b = r[(j + 1) % K3];
           s > 0 ? this.I.push(m0, b, a) : this.I.push(m0, a, b);
         }
       }
@@ -49910,17 +49910,17 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 uv=gl_FragCoord.xy/uR
     }
     /** leva o tornozelo a `T` dobrando anca e joelho no plano em que já estão; `S` desloca a raiz */
     perna(s, T2, S2, w = 1, m2 = ["UpLeg", "Leg", "Foot"]) {
-      const { G, P, cur, ix, B } = this, u = ix[s + m2[0]], l = ix[s + m2[1]], f = ix[s + m2[2]], H2 = P[u].clone().add(S2), K2 = P[l].clone().add(S2), A2 = P[f].clone().add(S2), t = A2.clone().lerp(T2, w), l1 = K2.distanceTo(H2), l2 = A2.distanceTo(K2), D = t.sub(H2), mx = l1 + l2, d0 = A2.distanceTo(H2), s0 = Math.max(d0, mx * 0.975);
+      const { G, P, cur, ix, B } = this, u = ix[s + m2[0]], l = ix[s + m2[1]], f = ix[s + m2[2]], H2 = P[u].clone().add(S2), K3 = P[l].clone().add(S2), A2 = P[f].clone().add(S2), t = A2.clone().lerp(T2, w), l1 = K3.distanceTo(H2), l2 = A2.distanceTo(K3), D = t.sub(H2), mx = l1 + l2, d0 = A2.distanceTo(H2), s0 = Math.max(d0, mx * 0.975);
       let d3 = D.length();
       if (d3 > s0) {
         const g2 = mx * 0.9995 - s0, n = s0 + (g2 > 1e-5 ? g2 * (1 - Math.exp(-(d3 - s0) / g2)) : 0);
         D.multiplyScalar(n / d3);
         d3 = n;
       }
-      const dir2 = D.clone().divideScalar(d3), o = A2.clone().sub(H2).normalize(), k = K2.clone().sub(H2), b = k.clone().addScaledVector(o, -k.dot(o)), fw = V2(0, 0, 1).applyQuaternion(G[ix.Hips]);
+      const dir2 = D.clone().divideScalar(d3), o = A2.clone().sub(H2).normalize(), k = K3.clone().sub(H2), b = k.clone().addScaledVector(o, -k.dot(o)), fw = V2(0, 0, 1).applyQuaternion(G[ix.Hips]);
       b.addScaledVector(fw, Math.max(0, 0.05 - b.length()));
       b.addScaledVector(dir2, -b.dot(dir2)).normalize();
-      const a = clamp2((l1 * l1 + d3 * d3 - l2 * l2) / (2 * d3), -l1, l1), e2 = Math.sqrt(Math.max(0, l1 * l1 - a * a)), K22 = H2.clone().addScaledVector(dir2, a).addScaledVector(b, e2), E = H2.clone().add(D), gu = Q().setFromUnitVectors(k.normalize(), K22.clone().sub(H2).normalize()).multiply(G[u]), gl = Q().setFromUnitVectors(A2.clone().sub(K2).normalize(), E.sub(K22).normalize()).multiply(G[l]);
+      const a = clamp2((l1 * l1 + d3 * d3 - l2 * l2) / (2 * d3), -l1, l1), e2 = Math.sqrt(Math.max(0, l1 * l1 - a * a)), K22 = H2.clone().addScaledVector(dir2, a).addScaledVector(b, e2), E = H2.clone().add(D), gu = Q().setFromUnitVectors(k.normalize(), K22.clone().sub(H2).normalize()).multiply(G[u]), gl = Q().setFromUnitVectors(A2.clone().sub(K3).normalize(), E.sub(K22).normalize()).multiply(G[l]);
       cur[u].copy(G[B[u].p]).invert().multiply(gu);
       cur[l].copy(gu).invert().multiply(gl);
       cur[f].copy(gl).invert().multiply(G[f]);
@@ -51699,7 +51699,7 @@ void main(){ float t=fract(uTime*(.16+.05*iA.y)+iA.w), s=fract(iA.w*7.31+iA.y*3.
   var NZ = 4;
   var SX = PX3 * NX;
   var SZ = PZ3 * NZ;
-  function unitBuilding(K2, hi) {
+  function unitBuilding(K3, hi) {
     const C5 = [], F2 = [], Uv = [], I = [];
     let n = 0;
     const ringPts = [];
@@ -51707,11 +51707,11 @@ void main(){ float t=fract(uTime*(.16+.05*iA.y)+iA.w), s=fract(iA.w*7.31+iA.y*3.
     for (let q = 0; q < 4; q++) {
       const a0 = q * Math.PI / 2, s = [[1, 1], [-1, 1], [-1, -1], [1, -1]][q];
       const arc = [];
-      for (let k = 0; k <= K2; k++) {
-        const a = a0 + k / (K2 || 1) * Math.PI / 2;
-        arc.push([s[0], s[1], Math.cos(a), Math.sin(a), k / (K2 || 1)]);
+      for (let k = 0; k <= K3; k++) {
+        const a = a0 + k / (K3 || 1) * Math.PI / 2;
+        arc.push([s[0], s[1], Math.cos(a), Math.sin(a), k / (K3 || 1)]);
       }
-      if (K2) ringPts.push({ f: q * 2 + 1, p: arc });
+      if (K3) ringPts.push({ f: q * 2 + 1, p: arc });
       const a1 = a0 + Math.PI / 2, s2 = [[1, 1], [-1, 1], [-1, -1], [1, -1]][(q + 1) % 4], c4 = Math.round(Math.cos(a1)), d3 = Math.round(Math.sin(a1));
       ringPts.push({ f: Math.abs(d3) ? d3 > 0 ? 0 : 4 : c4 > 0 ? 6 : 2, p: [[s[0], s[1], c4, d3, 0], [s2[0], s2[1], c4, d3, 1]] });
     }
@@ -51729,7 +51729,7 @@ void main(){ float t=fract(uTime*(.16+.05*iA.y)+iA.w), s=fract(iA.w*7.31+iA.y*3.
       }
     };
     const cap2 = (i, l) => {
-      const P = K2 ? ringPts.filter((g2) => g2.f % 2).flatMap((g2) => g2.p) : ringPts.map((g2) => g2.p[0]);
+      const P = K3 ? ringPts.filter((g2) => g2.f % 2).flatMap((g2) => g2.p) : ringPts.map((g2) => g2.p[0]);
       const b = n;
       for (const p of P) {
         C5.push(p[0], p[1], p[2], p[3]);
@@ -51750,10 +51750,10 @@ void main(){ float t=fract(uTime*(.16+.05*iA.y)+iA.w), s=fract(iA.w*7.31+iA.y*3.
     }
     return { aC: new Float32BufferAttribute(C5, 4), aF: new Float32BufferAttribute(F2, 4), aU: new Float32BufferAttribute(Uv, 2), index: new Uint16BufferAttribute(I, 1) };
   }
-  function tampa(K2) {
+  function tampa(K3) {
     const C5 = [], F2 = [], Uv = [], I = [], S2 = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-    for (let q = 0; q < 4; q++) for (let k = 0; k <= K2; k++) {
-      const a = (q + (K2 ? k / K2 : 0)) * Math.PI / 2;
+    for (let q = 0; q < 4; q++) for (let k = 0; k <= K3; k++) {
+      const a = (q + (K3 ? k / K3 : 0)) * Math.PI / 2;
       C5.push(S2[q][0], S2[q][1], Math.cos(a), Math.sin(a));
       F2.push(0, 0, 0, 4);
       Uv.push(0, 0);
@@ -51899,8 +51899,8 @@ void main(){ float t=fract(uTime*(.16+.05*iA.y)+iA.w), s=fract(iA.w*7.31+iA.y*3.
     tubo(V32(0, -0.05, 0), top, 0.19, 0.125, 8, 4, 0.06);
     for (const l of LB2) tubo(top.clone().lerp(V32(l[0], l[1], l[2]), 0), V32(l[0] * 0.85, l[1] - 0.2, l[2] * 0.85), 0.085, 0.025, 5, 2, 0.1);
     const cc = V32(0, 5, 0);
-    for (const [x, y, z, r] of LB2) for (let i = 0, K2 = longe2 === 2 ? 3 : longe2 ? 6 : 21; i < K2; i++) {
-      const yy = 1 - 2 * (i + 0.5) / K2, ph = i * 2.39996 + x * 7, h = Math.sqrt(1 - yy * yy);
+    for (const [x, y, z, r] of LB2) for (let i = 0, K3 = longe2 === 2 ? 3 : longe2 ? 6 : 21; i < K3; i++) {
+      const yy = 1 - 2 * (i + 0.5) / K3, ph = i * 2.39996 + x * 7, h = Math.sqrt(1 - yy * yy);
       w.set(Math.cos(ph) * h, yy, Math.sin(ph) * h);
       const rd = r * (0.62 + R() * 0.42);
       c4.set(x, y, z).addScaledVector(w, rd);
@@ -53034,8 +53034,8 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       this.iq = new Quaternion();
     }
     /** rumo do corpo: persegue o alvo com velocidade e aceleração limitadas, como quem tem massa */
-    roda(e2, dt, K2, R, A2) {
-      const t = Math.sign(e2) * Math.min(R, K2 * Math.abs(e2), Math.sqrt(1.3 * A2 * Math.abs(e2)));
+    roda(e2, dt, K3, R, A2) {
+      const t = Math.sign(e2) * Math.min(R, K3 * Math.abs(e2), Math.sqrt(1.3 * A2 * Math.abs(e2)));
       this.yawV += clamp2(t - this.yawV, -A2 * dt, A2 * dt);
       this.yaw += this.yawV * dt;
     }
@@ -53308,9 +53308,9 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       v.lerp(w, damp2(mag > 0.1 ? 4.5 : 6.5, dt));
       if (mag < 0.1 && v.length() < 0.05) v.set(0, 0, 0);
       this.wK += ((v.length() < 1.1 && mag < 0.12 ? 1 : 0) - this.wK) * damp2(mag > 0.1 ? 10 : 6, dt);
-      const K2 = Math.max(1, Math.ceil(v.length() * dt / 0.3));
-      for (let i = 0; i < K2; i++) {
-        this.pos.addScaledVector(v, dt / K2);
+      const K3 = Math.max(1, Math.ceil(v.length() * dt / 0.3));
+      for (let i = 0; i < K3; i++) {
+        this.pos.addScaledVector(v, dt / K3);
         const d3 = sdf(this.pos.x, this.pos.y, this.pos.z, n, 6), fl = floorAt(this.pos.x, this.pos.z, this.pos.y, 0.1);
         if (piso.agua && this.pos.y - fl < this.stand + 0.12) {
           this.pos.y = fl + this.stand + 0.12;
@@ -53348,8 +53348,8 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         n.y = 0;
         if (n.lengthSq() < 0.2) continue;
         n.normalize();
-        N4.lerp(n, damp2(12, dt / K2)).normalize();
-        this.wd += (lerp2(this.stand, 0.4, this.wK) - this.wd) * damp2(7, dt / K2);
+        N4.lerp(n, damp2(12, dt / K3)).normalize();
+        this.wd += (lerp2(this.stand, 0.4, this.wK) - this.wd) * damp2(7, dt / K3);
         this.pos.addScaledVector(n, this.wd - d3);
         const q = v.dot(N4), s = v.length();
         v.addScaledVector(N4, -q);
@@ -53823,7 +53823,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         }
         const dir2 = d3.clone().divideScalar(l), a = (l1 * l1 + l * l - l2 * l2) / (2 * l), po = v(-0.15, -1, 0.55).addScaledVector(V6(0, 0, 1).applyQuaternion(rig.G[ix.Spine2]), 1.6 * fr2);
         po.addScaledVector(dir2, -po.dot(dir2)).normalize();
-        const K2 = dir2.clone().multiplyScalar(a).addScaledVector(po, Math.sqrt(Math.max(0, l1 * l1 - a * a))), d1 = K2.clone().normalize(), d22 = d3.clone().sub(K2).normalize(), d0 = V6(x, 0, 0), h0 = V6(0, -x, 0), hn = V6().crossVectors(d1, d22);
+        const K22 = dir2.clone().multiplyScalar(a).addScaledVector(po, Math.sqrt(Math.max(0, l1 * l1 - a * a))), d1 = K22.clone().normalize(), d22 = d3.clone().sub(K22).normalize(), d0 = V6(x, 0, 0), h0 = V6(0, -x, 0), hn = V6().crossVectors(d1, d22);
         if (hn.lengthSq() < 1e-4) hn.copy(L).multiplyScalar(x);
         hn.normalize();
         const pal = v(e2[6], e2[7], e2[8]).normalize(), ded = v(e2[3], e2[4], e2[5]).normalize();
@@ -53838,7 +53838,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         rig.cur[iA].copy(G[rig.B[iA].p]).invert().multiply(gA);
         rig.cur[iF].copy(gA).invert().multiply(gF);
         rig.cur[iH].copy(gF).invert().multiply(gH);
-        for (const [A2, S2] of [[V6(), K2], [K2, d3.clone().sub(K2)]]) {
+        for (const [A2, S2] of [[V6(), K22], [K22, d3.clone().sub(K22)]]) {
           const o = this.olho.clone().sub(D.foge).sub(H2).sub(A2), u2 = clamp2(o.dot(S2) / S2.lengthSq());
           o.addScaledVector(S2, -u2);
           const r2 = o.length();
@@ -53882,14 +53882,14 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
           this.yawV = wrapPi(this.yaw - o) / Math.max(dt, 1e-3);
         } else {
           const wq = this.wq, wl2 = Math.hypot(wq.x, wq.z);
-          let e3 = wrapPi((h > 1.2 ? cy + wrapPi(a - cy) * look : cy) - this.yaw), R = lerp2(4.4, 5.4, clamp2(sp / 40)), K3 = h > 1.2 ? lerp2(3.6, 6, clamp2((h - 1.2) / 8)) : I.look ? 2.2 : 0.8;
+          let e3 = wrapPi((h > 1.2 ? cy + wrapPi(a - cy) * look : cy) - this.yaw), R = lerp2(4.4, 5.4, clamp2(sp / 40)), K4 = h > 1.2 ? lerp2(3.6, 6, clamp2((h - 1.2) / 8)) : I.look ? 2.2 : 0.8;
           if ((q2.on || q2.w > 0.25) && wl2 > 2) {
             e3 = wrapPi(Math.atan2(wq.x, wq.z) - this.yaw);
             if (e3 * q2.s < -0.5) e3 += q2.s * 6.2832;
-            K3 = 5;
+            K4 = 5;
             R = q2.on ? lerp2(0.7, 5.8, smooth(0.12, 0.8, q2.u)) : 5.8;
           }
-          this.roda(e3, dt, K3, R, 19);
+          this.roda(e3, dt, K4, R, 19);
         }
         q2.w += (q2.on - q2.w) * damp2(q2.on ? 6 : 3.4, dt);
         q2.p += ((q2.on ? 1 : 0) - q2.p) * damp2(q2.on ? 5.5 : 5, dt);
@@ -54063,10 +54063,10 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         this.lean.x = osc(this.lx, clamp2(h * 0.02, 0, 0.15) + clamp2(fw * 0.011, -0.13, 0.13), coef(9, 0.7, dt));
         if (this.landT > 0 && this.hard) this.lean.x *= 0.3;
       }
-      const K2 = {};
+      const K3 = {};
       for (const k in GR) {
         const [w, z] = GR[k];
-        K2[k] = coef(Math.min(46, w * kq * (air || kq < 3 || !/Arm|Hand|Shoulder/.test(k) ? 1 : 0.8)), kq > 2.5 ? Math.max(z, 0.9) : z, dt);
+        K3[k] = coef(Math.min(46, w * kq * (air || kq < 3 || !/Arm|Hand|Shoulder/.test(k) ? 1 : 0.8)), kq > 2.5 ? Math.max(z, 0.9) : z, dt);
       }
       for (const j of [0, 1]) {
         const x = j ? -1 : 1, i = this.iB[j], T0 = this.tgt[i], f = eleva(this.sq[i], x), g2 = clamp2(eleva(T0, x), -0.95, 3.25), dl = g2 - f, ex = Math.sign(dl) * Math.max(0, Math.abs(dl) - 1.65);
@@ -54079,7 +54079,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       for (let i = 0; i < rig.n; i++) {
         const g2 = this.gr[i];
         if (!g2) continue;
-        const s = this.sq[i], vv = this.sv[i], k = K2[g2];
+        const s = this.sq[i], vv = this.sv[i], k = K3[g2];
         q.copy(T_[i]).conjugate().multiply(s);
         if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
         const sn = Math.hypot(q.x, q.y, q.z), an = 2 * Math.atan2(sn, q.w), m2 = sn > 1e-6 ? an / sn : 2;
@@ -54281,8 +54281,8 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         for (const s of ["Left", "Right"]) {
           const F2 = ix[s + "Foot"], O2 = ix[s + "ToeBase"], hf = rig.head[F2], ht = rig.head[O2];
           m2 = Math.min(m2, rig.xf(F2, a.set(hf.x, 0, hf.z - 0.055), b).y, rig.xf(O2, a.set(ht.x, 0, ht.z), b).y, rig.xf(O2, a.set(ht.x, 0.012, ht.z + 0.07), b).y);
-          const K3 = ix[s + "Leg"];
-          m2 = Math.min(m2, rig.P[K3].y - 0.055);
+          const K4 = ix[s + "Leg"];
+          m2 = Math.min(m2, rig.P[K4].y - 0.055);
         }
         const want = -m2 - this.stand + Math.max(0, lift);
         this.lift = lerp2(this.lift, want, damp2(this.landT > this.landDur - 0.12 ? 22 : 40, dt));
@@ -54405,6 +54405,124 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       rig.perna("Right", A2[1], S2, wk);
       root.add(S2);
       rig.solve(root, Q2);
+    }
+  };
+
+  // src/fontes.js
+  var K2 = { 0: ["loica", 0.34], 2: ["maquinas", 0.3], 7: ["radio", 0.26], 8: ["jazz", 0.62], 10: ["loica", 0.36], 11: ["arcada", 0.34], 13: ["tecnobar", 0.66] };
+  var Fontes = class {
+    constructor(snd) {
+      this.s = snd;
+      this.V = /* @__PURE__ */ new Map();
+      this.extra = [];
+      this.t = -1;
+      this.duck = 0;
+    }
+    /** p: jogador; dentro: id do sítio onde se está (café, bar), ou nulo */
+    update(p, rua, rt, dentro) {
+      const s = this.s;
+      if (!s.ready || !s.tr || s.c.state !== "running" && !s.fora) return;
+      const t = s.c.currentTime;
+      if (t - this.t < 0.06 && t >= this.t) return;
+      this.t = t;
+      const o = s.ouv, M2 = /* @__PURE__ */ new Map();
+      const quer = (id, k, x, y, z, g2, R = 7, fc = 0, r = 1) => {
+        const d3 = Math.hypot(x - o.x, y - o.y, z - o.z);
+        if (d3 > 420) return;
+        const G = R > 999 ? g2 / 9 : g2 / (1 + (d3 / R) ** 1.8), a = M2.get(k), v = this.V.get(k);
+        const peso2 = G * (v?.id === id ? 1.4 : 1);
+        if (G > 3e-3 && (!a || peso2 > a.peso)) M2.set(k, { id, k, x, y, z, G, d: d3, fc, r, peso: peso2 });
+      };
+      if (p.y < 70) {
+        for (const q of rua.lojas || []) {
+          const L = K2[q.lj.t];
+          if (!L) continue;
+          const ab = aberta(q.lj, rt.h, rt.sem);
+          if (ab < 0.5) continue;
+          const d3 = Math.hypot(q.px - o.x, q.pz - o.z);
+          quer("l" + q.px.toFixed(1) + q.pz.toFixed(1), L[0], q.px - q.nx, 1.6, q.pz - q.nz, L[1] * (q.lj.t === 8 ? 0.35 + 0.65 * rt.bares : 1) * (dentro ? 0.12 : 1), 6, 620 + 4200 * Math.exp(-Math.max(0, d3 - 1.5) / 3.2));
+        }
+        if (rt.h > 7.5 && !dentro) {
+          for (const b of rua.bl || []) if (Math.abs(b.x + 64 - p.x) < 110 && Math.abs(b.z + 48 - p.z) < 90) {
+            for (const c4 of b.car) if (c4.s > 0.965 && c4.t !== 5 && !c4.y) quer("c" + c4.id, "radio", c4.x, 1.1, c4.z, 0.42, 6, 2600);
+          }
+        }
+      }
+      {
+        const q = s.comboio;
+        if (q?.g > 3e-3 && !s.noTrem) quer("trem", q.f ? "mono" : "comboio", q.x, q.y, q.z, 9 * q.g * (0.1 + 0.9 * q.v) * (q.f ? 0.42 : 0.5) * (dentro ? 0.25 : 1), 1e4, 0, (q.f ? 0.5 : 0.45) + 0.65 * q.v);
+      }
+      for (const e2 of this.extra) quer(e2.id, e2.k, e2.x, e2.y, e2.z, e2.g, e2.R || 7, e2.fc || 0, e2.r || 1);
+      let du = 0;
+      for (const [k, q] of M2) {
+        let v = this.V.get(k);
+        if (v && v.id !== q.id && !v.sai) {
+          v.sai = t;
+          v.g.gain.setTargetAtTime(0, t, 0.25);
+        }
+        if (v?.sai) {
+          if (t - v.sai < 0.9) continue;
+          this.para(k, v);
+          v = null;
+        }
+        const lx = q.x - o.x, lz = q.z - o.z, h = Math.hypot(lx, lz), pan = h > 0.3 ? Math.max(-1, Math.min(1, -Math.sin(Math.atan2(lx, lz) - o.yaw) * Math.min(1, h / 4) * 0.85)) : 0, fc = Math.min(q.fc || 18e3, 16e3 / (1 + q.d / 60));
+        if (!v) {
+          v = this.liga(k, q, pan, fc, t);
+          if (!v) continue;
+        } else {
+          v.p?.pan.setTargetAtTime(pan, t, 0.08);
+          v.f.frequency.setTargetAtTime(fc, t, 0.12);
+          if (Math.abs(q.r - v.r) > 3e-3) {
+            v.r = q.r;
+            v.n.playbackRate.setTargetAtTime(q.r, t, 0.1);
+          }
+        }
+        v.g.gain.setTargetAtTime(q.G, t, 0.15);
+        v.e.gain.setTargetAtTime((k === "comboio" || k === "mono" ? 0.6 : 0.25) + 0.5 * Math.min(1, q.d / 40), t, 0.3);
+        v.u = t;
+        if (k !== "loica" && k !== "maquinas" && k !== "sirene" && k !== "comboio" && k !== "mono") du = Math.max(du, q.G);
+      }
+      for (const [k, v] of this.V) if (v.u !== t && !v.sai) {
+        v.sai = t;
+        v.g.gain.setTargetAtTime(0, t, 0.3);
+      } else if (v.sai && t - v.sai > 1.6) this.para(k, v);
+      du = Math.min(1, du * 3.2);
+      this.duck += (du - this.duck) * 0.05;
+      if (Math.abs(this.duck - (this.dq ?? 0)) > 0.03) {
+        this.dq = this.duck;
+        s.baixa = 1 - 0.72 * this.duck;
+        s.volumes();
+      }
+    }
+    liga(k, q, pan, fc, t) {
+      const s = this.s, c4 = s.c, T2 = k === "comboio" || k === "mono" ? s.ta : s.tr;
+      if (!T2) return null;
+      const g2 = s.G(0), f = c4.createBiquadFilter();
+      f.type = "lowpass";
+      f.Q.value = 0.4;
+      f.frequency.value = fc;
+      const n = T2.som(k, t, f, { g: 1, r: q.r });
+      if (!n) return null;
+      const p = c4.createStereoPanner ? c4.createStereoPanner() : null;
+      if (p) {
+        p.pan.value = pan;
+        f.connect(p);
+        p.connect(g2);
+      } else f.connect(g2);
+      g2.connect(s.bE);
+      const e2 = s.G(0.3, s.bER);
+      g2.connect(e2);
+      const v = { id: q.id, n, g: g2, f, p, e: e2, r: q.r, u: t };
+      this.V.set(k, v);
+      return v;
+    }
+    para(k, v) {
+      try {
+        v.n.stop();
+      } catch {
+      }
+      for (const x of [v.n, v.g, v.f, v.p, v.e]) x?.disconnect();
+      this.V.delete(k);
     }
   };
 
@@ -54669,7 +54787,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
   };
 
   // src/som.json
-  var som_default = { efeitos: { f: "efeitos-f6619b3a.mp3", sr: 32e3, ch: 1, sons: { betao1: [0.3, 0.199417, 0.7608, 0], betao2: [0.549417, 0.199417, 0.7872, 0], betao3: [0.798833, 0.200375, 0.7369, 0], betao4: [1.049208, 0.199417, 0.7618, 0], betao5: [1.298625, 0.201104, 0.8408, 0], metal1: [1.549729, 0.42, 0.7222, 0], metal2: [2.019729, 0.419875, 0.5381, 0], metal3: [2.489604, 0.42, 0.5882, 0], metal4: [2.959604, 0.42, 0.736, 0], relva1: [3.429604, 0.232042, 0.5438, 0], relva2: [3.711646, 0.199521, 0.8967, 0], relva3: [3.961167, 0.206646, 0.6404, 0], relva4: [4.217812, 0.232042, 0.5438, 0], neve1: [4.499854, 0.258917, 0.6459, 0], neve2: [4.808771, 0.208646, 0.6275, 0], neve3: [5.067417, 0.231271, 0.7726, 0], neve4: [5.348687, 0.240208, 0.6434, 0], molha1: [5.638896, 0.241187, 0.5226, 0], molha2: [5.930083, 0.307521, 0.6216, 0], molha3: [6.287604, 0.277187, 0.6643, 0], molha4: [6.614792, 0.237604, 0.4049, 0], tecido1: [6.902396, 0.231208, 0.3334, 0], tecido2: [7.183604, 0.424687, 0.3342, 0], tecido3: [7.658292, 0.316937, 0.361, 0], tecido4: [8.025229, 0.341833, 0.4249, 0], descola1: [8.417062, 1.4945, 0.8047, 0], descola2: [9.961562, 1.492333, 0.7487, 0], acelera1: [11.503896, 2.388542, 0.8945, 0], acelera2: [13.942437, 2.382292, 1.0331, 0], estrondo1: [16.374729, 5.5, 2.2392, 0], aterra1: [21.924729, 0.455813, 1.0715, 0], aterra2: [22.430542, 0.382833, 0.8239, 0], aterra3: [22.863375, 0.454771, 1.0771, 0], impacto1: [23.368146, 3.065271, 1.4665, 0], impacto2: [26.483417, 3.197125, 1.5309, 0], mao1: [29.730542, 0.3, 0.411, 0], mao2: [30.080542, 0.249312, 0.3751, 0], mao3: [30.379854, 0.252271, 0.3944, 0], raspa1: [30.682125, 1.180792, 1.2944, 0], raspa2: [31.912917, 1.182854, 1.4941, 0], vira1: [33.145771, 0.747729, 0.4504, 0], vira2: [33.9435, 0.747854, 0.4648, 0], saida1: [34.741354, 2.191604, 1.0024, 0], cai1: [36.982958, 1.999021, 0.6034, 0], roda1: [39.031979, 0.757083, 0.5962, 0], roda2: [39.839062, 0.758354, 0.5792, 0], chapa1: [40.647417, 0.898417, 1.2588, 0], chapa2: [41.595833, 0.896604, 1.0287, 0], chapa3: [42.542437, 0.9, 1.0129, 0], alarme1: [43.492437, 4.164042, 0.4059, 0], toldo1: [47.706479, 0.897146, 0.8848, 0], toldo2: [48.653625, 0.897, 0.8925, 0], pano1: [49.600625, 0.547167, 0.6144, 0], pano2: [50.197792, 0.528208, 0.5051, 0], luz1: [50.776, 1.3825, 0.3624, 0], luz2: [52.2085, 1.2345, 0.3587, 0], luz3: [53.493, 1.363646, 0.3203, 0], asas1: [54.906646, 2.541979, 0.8881, 0], asas2: [57.498625, 2.318479, 0.7632, 0], papel1: [59.867104, 0.598437, 0.4536, 0], papel2: [60.515542, 0.6, 0.3611, 0], papel3: [61.165542, 0.596458, 0.4548, 0], nave1: [61.812, 2.945438, 1.1763, 0], nave2: [64.807437, 2.958312, 0.8471, 0], agua1: [67.81575, 1.226375, 0.961, 0], agua2: [69.092125, 1.345229, 0.9798, 0], agua3: [70.487354, 1.782, 1.0944, 0], sino1: [72.319354, 7, 0.7222, 0], porta1: [79.369354, 1.9, 0.2331, 0], mono1: [81.319354, 1.9, 0.1813, 0], tperto1: [83.269354, 6.847979, 1.1277, 0], tperto2: [90.167333, 6.809104, 1.6273, 0], tmeio1: [97.026437, 6.831396, 1.0428, 0], tmeio2: [103.907833, 6.850083, 0.9691, 0], tlonge1: [110.807917, 6.918812, 0.9858, 0], ave1: [117.776729, 0.924854, 0.1026, 0], ave2: [118.751583, 1.022896, 0.0994, 0], ave3: [119.824479, 0.87925, 0.1067, 0], trilo1: [120.753729, 0.832688, 0.1314, 0], melro1: [121.636417, 1.0665, 0.0874, 0], mocho1: [122.752917, 1.501875, 0.1066, 0], gaivota1: [124.304792, 1.295958, 0.118, 0], gaivota2: [125.65075, 1.295479, 0.1176, 0], uimove: [126.996229, 0.119792, 0.1729, 0], uimuda: [127.166021, 0.2, 0.1689, 0], uiescolhe: [127.416021, 0.555, 0.1806, 0], uivolta: [128.021021, 0.455, 0.1754, 0], uiaba: [128.526021, 0.229979, 0.2183, 0], uiabre: [128.806, 0.986688, 0.2055, 0], uifecha: [129.842687, 0.88925, 0.255, 0], mudanca: [130.781937, 3.575604, 0.62, 0] } }, ambiente: { f: "ambiente-e5bc3ee4.mp3", sr: 32e3, ch: 2, sons: { vgrave: [0.36, 6, 1.6254, 0, 0, 6], var: [6.53, 6, 0.781, 0, 0, 6], vsilvo: [12.7, 6, 1.0278, 0, 0, 6], vpano: [18.87, 3, 1.1581, 0, 0, 3], chuva: [22.04, 5, 1.0468, 0, 0, 5], pingos: [27.21, 5, 1.1653, 0, 0, 5], rio: [32.38, 6, 1.0704, 0, 0, 6], mata: [38.55, 6, 0.9864, 0, 0, 6], grilos: [44.72, 5, 0.8975, 0, 0, 5], cidade: [49.89, 6, 1.31, 0, 0, 6], neon: [56.06, 6, 1.3448, 0, 0, 6], comboio: [62.23, 4, 1.0794, 0, 0, 4], mono: [66.4, 4, 0.8782, 0, 0, 4], vapor: [70.57, 3, 0.9974, 0, 0, 3], vidros: [73.74, 3, 1.566, 0, 0, 3] } }, orquestra: { f: "orquestra-e6977d56.mp3", sr: 32e3, ch: 2, sons: { co28: [0.3, 4.4, 1.6605, 28, 1.5, 4.4], co33: [4.81, 4.4, 1.1276, 33, 1.5, 4.4], co38: [9.32, 4.4, 0.7782, 38, 1.5, 4.4], co43: [13.83, 4.4, 0.9022, 43, 1.5, 4.4], co48: [18.34, 4.4, 0.7795, 48, 1.5, 4.4], co53: [22.85, 4.4, 0.6095, 53, 1.5, 4.4], co58: [27.36, 4.4, 0.5674, 58, 1.5, 4.4], co63: [31.87, 4.4, 0.4686, 63, 1.5, 4.4], co68: [36.38, 4.4, 0.519, 68, 1.5, 4.4], co73: [40.89, 4.4, 0.5231, 73, 1.5, 4.4], co78: [45.4, 4.4, 0.6115, 78, 1.5, 4.4], co83: [49.91, 4.4, 0.5621, 83, 1.5, 4.4], ch48: [54.42, 4.6, 0.6364, 48, 1.5, 4.6], ch53: [59.13, 4.6, 0.6891, 53, 1.5, 4.6], ch58: [63.84, 4.6, 0.6504, 58, 1.5, 4.6], ch63: [68.55, 4.6, 0.5126, 63, 1.5, 4.6], ch68: [73.26, 4.6, 0.524, 68, 1.5, 4.6], ch73: [77.97, 4.6, 0.5076, 73, 1.5, 4.6], tr38: [82.68, 5.560437, 0.9314, 38], tr45: [88.290437, 5.559458, 0.7861, 45], tr52: [93.899896, 5.542854, 0.6468, 52], tr59: [99.49275, 5.528708, 0.7695, 59], pi41: [105.071458, 3.8, 0.8444, 41], pi49: [108.921458, 3.8, 0.7806, 49], pi57: [112.771458, 3.8, 0.7407, 57], pi65: [116.621458, 3.8, 0.7873, 65], pi73: [120.471458, 3.8, 0.9227, 73], pi81: [124.321458, 3.8, 0.9387, 81], sp38: [128.171458, 1.35, 1.1048, 38], sp45: [129.571458, 1.348333, 0.8923, 45], sp52: [130.969792, 1.348292, 0.6894, 52], sp59: [132.368083, 1.349438, 0.606, 59], sp66: [133.767521, 1.349938, 0.6479, 66], bum: [135.167458, 3.3, 1.891, 0], tam1: [138.517458, 2, 1.0165, 0], tam2: [140.567458, 1.7, 0.8895, 0], prato: [142.317458, 4.6, 1.1481, 0], sobe: [146.967458, 4.066667, 1.1149, 0] } }, techno: { f: "techno-11153dab.mp3", sr: 44100, ch: 2, sons: { bo: [0.3, 0.55, 0.4884, 0], rib: [0.9, 0.403562, 1.1036, 29], hf: [1.353563, 0.11, 1.7984, 0], hf2: [1.513563, 0.1, 2.2067, 0], ha: [1.663563, 0.42, 1.188, 0], rd: [2.133563, 0.7, 1.4949, 0], pl: [2.883563, 0.67, 1.6359, 0], ar: [3.603562, 0.16, 0.4697, 0], fe1: [3.813562, 1.2, 0.7905, 0], fe2: [5.063562, 1.1, 0.554, 0], fe3: [6.213562, 1.4, 0.6421, 0], fe4: [7.663562, 1, 0.781, 0], to1: [8.713562, 0.5, 0.5476, 0], to2: [9.263562, 0.5, 0.439, 0], sobe: [9.813562, 3.401146, 1.1217, 0], queda: [13.264708, 3.6, 1.4125, 0], si: [16.914708, 4.5, 0.5985, 65, 1.2, 4.5], ac1: [21.524708, 0.62, 0.6009, 53], ac2: [22.194708, 0.62, 0.6347, 49], se29: [22.864708, 1.2, 0.5869, 29], se41: [24.114708, 1.2, 0.4739, 41], re29: [25.364708, 1, 1.1005, 29], re36: [26.414708, 1, 0.8224, 36], de53: [27.464708, 0.7, 0.7527, 53], de60: [28.214708, 0.7, 0.6393, 60], de67: [28.964708, 0.7, 0.4267, 67], de74: [29.714708, 0.7, 0.459, 74], de81: [30.464708, 0.7, 0.5477, 81], ma41: [31.214708, 4.8, 0.9302, 41, 1.5, 4.8], ma48: [36.124708, 4.8, 0.7014, 48, 1.5, 4.8], ma55: [41.034708, 4.8, 0.595, 55, 1.5, 4.8], ma62: [45.944708, 4.8, 0.5138, 62, 1.5, 4.8], ma69: [50.854708, 4.8, 0.4643, 69, 1.5, 4.8] } } };
+  var som_default = { efeitos: { f: "efeitos-f6619b3a.mp3", sr: 32e3, ch: 1, sons: { betao1: [0.3, 0.199417, 0.7608, 0], betao2: [0.549417, 0.199417, 0.7872, 0], betao3: [0.798833, 0.200375, 0.7369, 0], betao4: [1.049208, 0.199417, 0.7618, 0], betao5: [1.298625, 0.201104, 0.8408, 0], metal1: [1.549729, 0.42, 0.7222, 0], metal2: [2.019729, 0.419875, 0.5381, 0], metal3: [2.489604, 0.42, 0.5882, 0], metal4: [2.959604, 0.42, 0.736, 0], relva1: [3.429604, 0.232042, 0.5438, 0], relva2: [3.711646, 0.199521, 0.8967, 0], relva3: [3.961167, 0.206646, 0.6404, 0], relva4: [4.217812, 0.232042, 0.5438, 0], neve1: [4.499854, 0.258917, 0.6459, 0], neve2: [4.808771, 0.208646, 0.6275, 0], neve3: [5.067417, 0.231271, 0.7726, 0], neve4: [5.348687, 0.240208, 0.6434, 0], molha1: [5.638896, 0.241187, 0.5226, 0], molha2: [5.930083, 0.307521, 0.6216, 0], molha3: [6.287604, 0.277187, 0.6643, 0], molha4: [6.614792, 0.237604, 0.4049, 0], tecido1: [6.902396, 0.231208, 0.3334, 0], tecido2: [7.183604, 0.424687, 0.3342, 0], tecido3: [7.658292, 0.316937, 0.361, 0], tecido4: [8.025229, 0.341833, 0.4249, 0], descola1: [8.417062, 1.4945, 0.8047, 0], descola2: [9.961562, 1.492333, 0.7487, 0], acelera1: [11.503896, 2.388542, 0.8945, 0], acelera2: [13.942437, 2.382292, 1.0331, 0], estrondo1: [16.374729, 5.5, 2.2392, 0], aterra1: [21.924729, 0.455813, 1.0715, 0], aterra2: [22.430542, 0.382833, 0.8239, 0], aterra3: [22.863375, 0.454771, 1.0771, 0], impacto1: [23.368146, 3.065271, 1.4665, 0], impacto2: [26.483417, 3.197125, 1.5309, 0], mao1: [29.730542, 0.3, 0.411, 0], mao2: [30.080542, 0.249312, 0.3751, 0], mao3: [30.379854, 0.252271, 0.3944, 0], raspa1: [30.682125, 1.180792, 1.2944, 0], raspa2: [31.912917, 1.182854, 1.4941, 0], vira1: [33.145771, 0.747729, 0.4504, 0], vira2: [33.9435, 0.747854, 0.4648, 0], saida1: [34.741354, 2.191604, 1.0024, 0], cai1: [36.982958, 1.999021, 0.6034, 0], roda1: [39.031979, 0.757083, 0.5962, 0], roda2: [39.839062, 0.758354, 0.5792, 0], chapa1: [40.647417, 0.898417, 1.2588, 0], chapa2: [41.595833, 0.896604, 1.0287, 0], chapa3: [42.542437, 0.9, 1.0129, 0], alarme1: [43.492437, 4.164042, 0.4059, 0], toldo1: [47.706479, 0.897146, 0.8848, 0], toldo2: [48.653625, 0.897, 0.8925, 0], pano1: [49.600625, 0.547167, 0.6144, 0], pano2: [50.197792, 0.528208, 0.5051, 0], luz1: [50.776, 1.3825, 0.3624, 0], luz2: [52.2085, 1.2345, 0.3587, 0], luz3: [53.493, 1.363646, 0.3203, 0], asas1: [54.906646, 2.541979, 0.8881, 0], asas2: [57.498625, 2.318479, 0.7632, 0], papel1: [59.867104, 0.598437, 0.4536, 0], papel2: [60.515542, 0.6, 0.3611, 0], papel3: [61.165542, 0.596458, 0.4548, 0], nave1: [61.812, 2.945438, 1.1763, 0], nave2: [64.807437, 2.958312, 0.8471, 0], agua1: [67.81575, 1.226375, 0.961, 0], agua2: [69.092125, 1.345229, 0.9798, 0], agua3: [70.487354, 1.782, 1.0944, 0], sino1: [72.319354, 7, 0.7222, 0], porta1: [79.369354, 1.9, 0.2331, 0], mono1: [81.319354, 1.9, 0.1813, 0], tperto1: [83.269354, 6.847979, 1.1277, 0], tperto2: [90.167333, 6.809104, 1.6273, 0], tmeio1: [97.026437, 6.831396, 1.0428, 0], tmeio2: [103.907833, 6.850083, 0.9691, 0], tlonge1: [110.807917, 6.918812, 0.9858, 0], ave1: [117.776729, 0.924854, 0.1026, 0], ave2: [118.751583, 1.022896, 0.0994, 0], ave3: [119.824479, 0.87925, 0.1067, 0], trilo1: [120.753729, 0.832688, 0.1314, 0], melro1: [121.636417, 1.0665, 0.0874, 0], mocho1: [122.752917, 1.501875, 0.1066, 0], gaivota1: [124.304792, 1.295958, 0.118, 0], gaivota2: [125.65075, 1.295479, 0.1176, 0], uimove: [126.996229, 0.119792, 0.1729, 0], uimuda: [127.166021, 0.2, 0.1689, 0], uiescolhe: [127.416021, 0.555, 0.1806, 0], uivolta: [128.021021, 0.455, 0.1754, 0], uiaba: [128.526021, 0.229979, 0.2183, 0], uiabre: [128.806, 0.986688, 0.2055, 0], uifecha: [129.842687, 0.88925, 0.255, 0], mudanca: [130.781937, 3.575604, 0.62, 0] } }, ambiente: { f: "ambiente-e5bc3ee4.mp3", sr: 32e3, ch: 2, sons: { vgrave: [0.36, 6, 1.6254, 0, 0, 6], var: [6.53, 6, 0.781, 0, 0, 6], vsilvo: [12.7, 6, 1.0278, 0, 0, 6], vpano: [18.87, 3, 1.1581, 0, 0, 3], chuva: [22.04, 5, 1.0468, 0, 0, 5], pingos: [27.21, 5, 1.1653, 0, 0, 5], rio: [32.38, 6, 1.0704, 0, 0, 6], mata: [38.55, 6, 0.9864, 0, 0, 6], grilos: [44.72, 5, 0.8975, 0, 0, 5], cidade: [49.89, 6, 1.31, 0, 0, 6], neon: [56.06, 6, 1.3448, 0, 0, 6], comboio: [62.23, 4, 1.0794, 0, 0, 4], mono: [66.4, 4, 0.8782, 0, 0, 4], vapor: [70.57, 3, 0.9974, 0, 0, 3], vidros: [73.74, 3, 1.566, 0, 0, 3] } }, orquestra: { f: "orquestra-e6977d56.mp3", sr: 32e3, ch: 2, sons: { co28: [0.3, 4.4, 1.6605, 28, 1.5, 4.4], co33: [4.81, 4.4, 1.1276, 33, 1.5, 4.4], co38: [9.32, 4.4, 0.7782, 38, 1.5, 4.4], co43: [13.83, 4.4, 0.9022, 43, 1.5, 4.4], co48: [18.34, 4.4, 0.7795, 48, 1.5, 4.4], co53: [22.85, 4.4, 0.6095, 53, 1.5, 4.4], co58: [27.36, 4.4, 0.5674, 58, 1.5, 4.4], co63: [31.87, 4.4, 0.4686, 63, 1.5, 4.4], co68: [36.38, 4.4, 0.519, 68, 1.5, 4.4], co73: [40.89, 4.4, 0.5231, 73, 1.5, 4.4], co78: [45.4, 4.4, 0.6115, 78, 1.5, 4.4], co83: [49.91, 4.4, 0.5621, 83, 1.5, 4.4], ch48: [54.42, 4.6, 0.6364, 48, 1.5, 4.6], ch53: [59.13, 4.6, 0.6891, 53, 1.5, 4.6], ch58: [63.84, 4.6, 0.6504, 58, 1.5, 4.6], ch63: [68.55, 4.6, 0.5126, 63, 1.5, 4.6], ch68: [73.26, 4.6, 0.524, 68, 1.5, 4.6], ch73: [77.97, 4.6, 0.5076, 73, 1.5, 4.6], tr38: [82.68, 5.560437, 0.9314, 38], tr45: [88.290437, 5.559458, 0.7861, 45], tr52: [93.899896, 5.542854, 0.6468, 52], tr59: [99.49275, 5.528708, 0.7695, 59], pi41: [105.071458, 3.8, 0.8444, 41], pi49: [108.921458, 3.8, 0.7806, 49], pi57: [112.771458, 3.8, 0.7407, 57], pi65: [116.621458, 3.8, 0.7873, 65], pi73: [120.471458, 3.8, 0.9227, 73], pi81: [124.321458, 3.8, 0.9387, 81], sp38: [128.171458, 1.35, 1.1048, 38], sp45: [129.571458, 1.348333, 0.8923, 45], sp52: [130.969792, 1.348292, 0.6894, 52], sp59: [132.368083, 1.349438, 0.606, 59], sp66: [133.767521, 1.349938, 0.6479, 66], bum: [135.167458, 3.3, 1.891, 0], tam1: [138.517458, 2, 1.0165, 0], tam2: [140.567458, 1.7, 0.8895, 0], prato: [142.317458, 4.6, 1.1481, 0], sobe: [146.967458, 4.066667, 1.1149, 0] } }, techno: { f: "techno-11153dab.mp3", sr: 44100, ch: 2, sons: { bo: [0.3, 0.55, 0.4884, 0], rib: [0.9, 0.403562, 1.1036, 29], hf: [1.353563, 0.11, 1.7984, 0], hf2: [1.513563, 0.1, 2.2067, 0], ha: [1.663563, 0.42, 1.188, 0], rd: [2.133563, 0.7, 1.4949, 0], pl: [2.883563, 0.67, 1.6359, 0], ar: [3.603562, 0.16, 0.4697, 0], fe1: [3.813562, 1.2, 0.7905, 0], fe2: [5.063562, 1.1, 0.554, 0], fe3: [6.213562, 1.4, 0.6421, 0], fe4: [7.663562, 1, 0.781, 0], to1: [8.713562, 0.5, 0.5476, 0], to2: [9.263562, 0.5, 0.439, 0], sobe: [9.813562, 3.401146, 1.1217, 0], queda: [13.264708, 3.6, 1.4125, 0], si: [16.914708, 4.5, 0.5985, 65, 1.2, 4.5], ac1: [21.524708, 0.62, 0.6009, 53], ac2: [22.194708, 0.62, 0.6347, 49], se29: [22.864708, 1.2, 0.5869, 29], se41: [24.114708, 1.2, 0.4739, 41], re29: [25.364708, 1, 1.1005, 29], re36: [26.414708, 1, 0.8224, 36], de53: [27.464708, 0.7, 0.7527, 53], de60: [28.214708, 0.7, 0.6393, 60], de67: [28.964708, 0.7, 0.4267, 67], de74: [29.714708, 0.7, 0.459, 74], de81: [30.464708, 0.7, 0.5477, 81], ma41: [31.214708, 4.8, 0.9302, 41, 1.5, 4.8], ma48: [36.124708, 4.8, 0.7014, 48, 1.5, 4.8], ma55: [41.034708, 4.8, 0.595, 55, 1.5, 4.8], ma62: [45.944708, 4.8, 0.5138, 62, 1.5, 4.8], ma69: [50.854708, 4.8, 0.4643, 69, 1.5, 4.8] } }, rua: { f: "rua-4a367448.mp3", sr: 32e3, ch: 1, sons: { jazz: [0.36, 18.461542, 0.6043, 0, 0, 18.461542], tecnobar: [18.991542, 15.737708, 0.6, 0, 0, 15.737708], radio: [34.89925, 15, 0.3099, 0, 0, 15], guitarra: [50.06925, 41.739125, 1.2141, 0, 0, 41.739125], arcada: [91.978375, 14, 0.7609, 0, 0, 14], loica: [106.148375, 16, 1.4591, 0, 0, 16], maquinas: [122.318375, 6, 1.1522, 0, 0, 6], sirene: [128.488375, 6.4, 0.4405, 0, 0, 6.4], tosse: [134.998375, 2.545354, 1.4949, 0], corta: [137.593729, 2.2, 1.5929, 0], volta: [139.843729, 1.792083, 1.1659, 0], palmas: [141.685813, 2.937229, 1.5901, 0], campainha: [144.673042, 1.23, 0.5448, 0] } } };
 
   // src/banco.js
   var V7 = {};
@@ -55345,6 +55463,8 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
         this.Be = B;
       }), banco("ambiente").then((B) => {
         this.Ba = B;
+      }), banco("rua").then((B) => {
+        this.Br = B;
       })]).then((r) => {
         if (r.some((x) => x.status === "rejected")) {
           this.prep = null;
@@ -55425,6 +55545,7 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       if (!this.ready) return;
       if (this.Be && !this.te) this.te = new Toca(this.c, this.Be);
       if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba);
+      if (this.Br && !this.tr) this.tr = new Toca(this.c, this.Br);
       this.tc ||= new Toca(this.c, transito(this.c));
     }
     /** a música tapa o som de outras aplicações; sem ela, o jogo mistura-se com o que estiver a tocar */
@@ -55438,8 +55559,11 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       this.sessao();
       if (!this.ready) return;
       const t = this.c.currentTime, k = ja ? 0.01 : 0.08, v = (n) => VOL[n] * this.vol[n] ** 1.6;
-      this.bM.gain.setTargetAtTime(v("musica") * (this.pausado ? 0.75 : 1), t, k);
-      this.sM.gain.setTargetAtTime(v("musica") * (this.pausado ? 0.75 : 1), t, k);
+      {
+        const g2 = v("musica") * (this.pausado ? 0.75 : 1) * (this.baixa ?? 1);
+        this.bM.gain.setTargetAtTime(g2, t, k);
+        this.sM.gain.setTargetAtTime(g2, t, k);
+      }
       this.bE.gain.setTargetAtTime(v("efeitos"), t, k);
       this.bER.gain.setTargetAtTime(v("efeitos"), t, k);
       this.bU.gain.setTargetAtTime(0.75 * this.vol.efeitos ** 1.6, t, k);
@@ -55646,8 +55770,9 @@ void main(){ if(uFP.x>.5&&vH>.40) discard; bool back=!gl_FrontFacing; vec3 V=nor
       L("rio", rio * 0.42, 1 - 0.06 * raj, t, 0.5);
       {
         const q = this.comboio || { g: 0, v: 0 }, g2 = q.g * (0.1 + 0.9 * q.v);
-        L("comboio", q.f ? 0 : 0.75 * g2, 0.45 + 0.65 * q.v, t, 0.15);
-        L("mono", q.f ? 0.62 * g2 : 0, 0.5 + 0.62 * q.v, t, 0.15);
+        const u = this.noTrem ? 1 : this.fontes ? 0 : 1;
+        L("comboio", q.f ? 0 : 0.75 * g2 * u, 0.45 + 0.65 * q.v, t, 0.15);
+        L("mono", q.f ? 0.62 * g2 * u : 0, 0.5 + 0.62 * q.v, t, 0.15);
       }
       if (speed < 45 && chuva < 0.3) {
         if (rio > 0.15 && this.dia) {
@@ -56733,7 +56858,7 @@ void main(){
         }
       }
       const v = b ? b.vel.length() : 0;
-      S2.comboio = { g: b ? smooth(210, 6, d3) ** 1.6 : 0, v: v / VIA[modo].v, f: modo };
+      S2.comboio = { g: b ? smooth(210, 6, d3) ** 1.6 : 0, v: v / VIA[modo].v, f: modo, x: b?.x, y: b ? b.y + 1.5 : 0, z: b?.z };
       if (b) {
         const u = b.train.u, k = u > 0.5 && u < 2 ? 1 : u > VIA[modo].p - 1.9 && u < VIA[modo].p - 0.6 ? 2 : 0;
         if (k && this.tom !== b.train.id + k && d3 < 95) {
@@ -58481,12 +58606,12 @@ void main(){ vec3 V=normalize(vP-uCam); vec3 N=normalize(vN); if(vK.x>1.5&&dot(N
  vec3 c=lit(a,N,vP,.9,.3)+a*uLampCol*lampField(vP)*1.3; c+=hazeColor(V)*pow(1.-abs(dot(N,V)),4.)*.10; o=vec4(c*uTint,packD(length(vP-uCam))); }`
   );
   function aveGeo() {
-    const P = [], N4 = [], K2 = [], I = [];
+    const P = [], N4 = [], K3 = [], I = [];
     let n = 0;
     const v = (x, y, z, a, b, c4, k, s = 0) => {
       P.push(x, y, z);
       N4.push(a, b, c4);
-      K2.push(k, s);
+      K3.push(k, s);
       return n++;
     };
     const rolo = (R, k, S2 = 8) => {
@@ -58526,7 +58651,7 @@ void main(){ vec3 V=normalize(vP-uCam); vec3 N=normalize(vN); if(vK.x>1.5&&dot(N
       for (const [a, y] of [[-4e-3, -0.04], [4e-3, -0.04], [4e-3, -0.102], [-4e-3, -0.102]]) v(x + a, y, 5e-3, 0, 0, 1, 5);
       I.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
-    return { aP: new Float32BufferAttribute(P, 3), aN: new Float32BufferAttribute(N4, 3), aT: new Float32BufferAttribute(K2, 2), index: I };
+    return { aP: new Float32BufferAttribute(P, 3), aN: new Float32BufferAttribute(N4, 3), aT: new Float32BufferAttribute(K3, 2), index: I };
   }
   var CORDA = (
     /* glsl */
@@ -60346,9 +60471,9 @@ in float vX, vK; uniform float uI; uniform sampler2D tScene; uniform vec2 uRes; 
     }, em = (n) => (f) => {
       P.escala(...n);
       f();
-    }, apaga = (...K2) => (f) => {
+    }, apaga = (...K3) => (f) => {
       const o = P.ef, x = { ...o };
-      for (const k of K2) x[k] = 0;
+      for (const k of K3) x[k] = 0;
       P.efeitos(x);
       try {
         f();
@@ -60911,6 +61036,7 @@ in float vX, vK; uniform float uI; uniform sampler2D tScene; uniform vec2 uRes; 
     tail = V10(pl.pos.x, pl.pos.y, pl.pos.z);
     const wind = P.w.uWind.value;
     let time = 0;
+    const fontes = snd.fontes = new Fontes(snd);
     obras = new Obras(shared, P, { snd, fx, pl, org, cam, tail, matG: city.matG, ground: city.ground });
     dentro = new Interiores(shared, P, { org, pl });
     antigos = new Antigos(shared, P, { org, pl });
@@ -61135,6 +61261,7 @@ in float vX, vK; uniform float uI; uniform sampler2D tScene; uniform vec2 uRes; 
       body.group.visible = S2.dentro || c4.position.distanceTo(body.group.position) > (fp > 0 ? 1.15 : 0) && D > 0.85;
       city.update(pl.pos.x, pl.pos.z, org.x, org.z, 1);
       ouvido(snd, pl, tempo, P.cam, org, time);
+      fontes.update(pl.pos, rua, rt, null);
       snd.update(sp, pl.pos.y, pl.near, air);
       ui.tick(dt, inp, S2, pl);
       shadow();
@@ -61159,7 +61286,7 @@ in float vX, vK; uniform float uI; uniform sampler2D tScene; uniform vec2 uRes; 
     ui.progress(1);
     P.fade = 0;
     for (let i = 0; i < 40; i++) pl.update(1 / 60, inp, 0, cam.pitch);
-    const api = window.dbg = { dia, ligaDia, voo, rasto, dentro, antigos, obras, extra, comboios, ponte, ele, vista, body, bloco: block, rua, ruaU, tempo, TEMPOS, poeTempo, vida, floorAt, HANDS, snd, P, city, U, setMood, mood, MOODS, pl, cam, inp, S: S2, T: three_module_exports, org, fx, start, ui, frame: frame2, sdf, run(s, o = {}, step = 1 / 30) {
+    const api = window.dbg = { fontes, dia, ligaDia, voo, rasto, dentro, antigos, obras, extra, comboios, ponte, ele, vista, body, bloco: block, rua, ruaU, tempo, TEMPOS, poeTempo, vida, floorAt, HANDS, snd, P, city, U, setMood, mood, MOODS, pl, cam, inp, S: S2, T: three_module_exports, org, fx, start, ui, frame: frame2, sdf, run(s, o = {}, step = 1 / 30) {
       S2.started = true;
       api.hold = true;
       const poll = inp.poll;

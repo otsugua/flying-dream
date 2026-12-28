@@ -51,7 +51,7 @@ export class Obras {
   depois(dt) {
     const pl = this.pl; if (pl.carro && pl.mode === 'air' && this.mAnt !== 'air') { pl.vel.add(pl.carro.vel); pl.carro = null; }
     // som do comboio mais próximo
-    const p = pl.pos, S = this.snd; let d = 1e9, b = null; for (const c of this.cl) { const q = Math.hypot(c.x - p.x, (c.y + 1.5 - p.y) * 1.1, c.z - p.z); if (q < d) { d = q; b = c; } } const v = b ? b.vel.length() : 0; S.comboio = { g: b ? smooth(210, 6, d) ** 1.6 : 0, v: v / VIA[modo].v, f: modo };
+    const p = pl.pos, S = this.snd; let d = 1e9, b = null; for (const c of this.cl) { const q = Math.hypot(c.x - p.x, (c.y + 1.5 - p.y) * 1.1, c.z - p.z); if (q < d) { d = q; b = c; } } const v = b ? b.vel.length() : 0; S.comboio = { g: b ? smooth(210, 6, d) ** 1.6 : 0, v: v / VIA[modo].v, f: modo, x: b?.x, y: b ? b.y + 1.5 : 0, z: b?.z };
     if (b) { const u = b.train.u, k = u > .5 && u < 2 ? 1 : u > VIA[modo].p - 1.9 && u < VIA[modo].p - .6 ? 2 : 0; if (k && this.tom !== b.train.id + k && d < 95) { this.tom = b.train.id + k; S.play((k > 1 ? 'fecha' : 'porta') + (modo ? 'E' : ''), smooth(95, 8, d), { x: b.x, y: b.y + 2, z: b.z }); } if (k === 0 && u > 3) this.tom = ''; }
     this.agua(dt, p, pl.vel);
   }
