@@ -1,6 +1,6 @@
 # Pairar
 
-Sandbox de voo: uma pessoa normal, de t-shirt e calças de ganga, a voar por uma cidade sem fim, com carros e gente nas ruas.
+Sandbox de voo: uma pessoa normal, de t-shirt vermelha e calças escuras, a voar por uma cidade sem fim, com carros e gente nas ruas.
 Corre no Safari do iPad (toque ou comando) e em qualquer browser com WebGL 2 (teclado e rato, comando).
 
     npm install
@@ -67,11 +67,11 @@ Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quanto
 
 **Edifícios da Elétrica:** oito tipos singulares: argola, torre em hélice, árvore de jardins suspensos, colmeia de cápsulas, zigurate com túnel e poço, torre de telhados, esfera entre agulhas e reator aberto. Quase todos se atravessam a voar.
 
-**Personagem:** um homem de cabelo quase rapado, com t-shirt, calças de ganga, ténis e relógio. Foi esculpido de raiz por código, músculo a músculo, e tem 11 800 triângulos: a cara, as mãos e as pregas da roupa vêm de um relevo tirado da escultura. Pisca os olhos, olha para onde vai antes de virar a cabeça e tem a bainha da t-shirt simulada como tecido. As versões anteriores estão no histórico, até ao commit `eee7438`.
+**Personagem:** uma das pessoas que andam na rua, o rapaz da t-shirt vermelha, com cabelo quase rapado, calças escuras e ténis. É o mesmo corpo, a mesma cara e a mesma roupa de `tools/gente.py`, com mais pormenor porque se vê sempre de perto: 5900 triângulos, mãos com dedos e pintura mais nítida. As personagens anteriores estão no histórico, até ao commit `5596464`.
 
 **Ruas vivas:** à volta de quem joga andam cerca de 240 carros e 330 pessoas na cidade normal, 140 e 220 na Elétrica. Os carros guardam distância, param nos vermelhos e nas passadeiras, e os autocarros encostam nas paragens: quem espera entra e sai alguém. As pessoas passeiam sozinhas, a par ou a correr, conversam em roda, sentam-se nos bancos e nas esplanadas, fazem fila nos quiosques e abrem o guarda-chuva quando chove. Reparam em quem voa e fogem de uma aterragem forte.
 
-**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. A bainha da t-shirt é tecido simulado, e o resto da roupa enche e bate com o vento.
+**Movimento:** andar, trote, corrida e sprint vêm de capturas diferentes, misturadas conforme a velocidade. A inverter o sentido a correr, a pessoa trava de lado, roda por cima do pé de fora e arranca; no ar, abre o peito, as pernas passam à frente e o corpo roda enquanto a velocidade se gasta. A roupa enche e bate com o vento.
 
 **Primeira pessoa:** vês pelos olhos da personagem, com braços, mãos, pernas e roupa. As mãos mudam com o voo: abertas a planar, punhos a acelerar, palmas para a frente a travar.
 
@@ -136,7 +136,7 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/vida.js`: papéis, pombos, cordões de luzes, bandeiras, ondas e vidros
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão), meia-volta no chão (`meiaVolta`) e no ar (`rv`)
 - `src/rig.js`: esqueleto dos dois corpos, músculos (`musculos`), capturas de movimento (`sample`, `gesto`), poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
-- `src/body.js`: a personagem: pele, roupa, olhos e relevo; a cabeça sai na primeira pessoa. `src/gente.js`: as pessoas da rua; `src/transito.js`: os carros, os semáforos e as paragens; `src/rua.js`: desenha tudo o que está na rua
+- `src/body.js`: a personagem: malha, pele e roupa; a cabeça sai na primeira pessoa. `src/gente.js`: as pessoas da rua; `src/transito.js`: os carros, os semáforos e as paragens; `src/rua.js`: desenha tudo o que está na rua
 - `src/ritmo.js`: quanta gente, quantos carros e que lojas abrem a cada hora (`LOJAS`); `src/acontece.js`: os pequenos acontecimentos e de quanto em quanto tempo surgem; `src/rede.js`: o quarteirão sem luz
 - `tools/montras/cena.js`: as cenas das lojas, em geometria; `src/montras.js` desenha-as como montra na fachada e `src/sala.js` como sala; `src/lugares.js`: a loja aberta à frente do jogador; `src/carruagem.js`: o interior do metro; `src/bares.js` e `src/terraco.js`: os bares nos terraços
 - `src/fontes.js`: que sons saem de cada sítio (bares, carros, metro, músico, sirene) e o que os abafa
@@ -145,9 +145,8 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/eletrica.js`: regras da cidade elétrica (edifícios, pontes, painéis); `src/eletricaview.js`: ecrãs, letras, naves e hologramas
 - `src/cityview.js`: o que se desenha a cada distância (`CORTE`, `HALO`, `PROP`: quanto mais altos, mais cedo desaparecem as peças pequenas)
 - `src/city.js`: regras da cidade; `src/glsl.js`: fachadas, chão e céu
-- `src/bainha.js`: a parte de baixo da t-shirt, um anel de tecido que assenta nas calças e bate ao vento
 - `assets/icone/`: o ícone em 1024 px nas três paletas; os tamanhos em uso estão em `docs/icones/`
-- `tools/pessoa/`: a personagem, da escultura ao ficheiro. `corpo.h`, `cabeca.h` e `roupa.h` descrevem a anatomia e a roupa como volumes; `escultura.cpp` tira deles uma malha fina; `gera.py` reduz a malha, prende-a ao esqueleto e mede o relevo e as sombras; `pinta.py` pinta e escreve `assets/pessoa.bin`, `pessoa.webp` e `pessoa_r.webp`. `tools/gente.py` gera as pessoas da rua e `tools/graffiti.py` os graffitis e cartazes
+- `tools/pessoa.py`: a personagem, a partir de uma das pessoas de `tools/gente.py` (o último argumento diz qual): reduz as malhas do corpo e da roupa com `tools/simplifica.mjs`, prende-as ao esqueleto e escreve `assets/pessoa.bin` e `pessoa.webp`. `tools/gente.py` gera as pessoas da rua e `tools/graffiti.py` os graffitis e cartazes
 
 ## Créditos
 
