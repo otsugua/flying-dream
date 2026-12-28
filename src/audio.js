@@ -1,6 +1,6 @@
 // Motor de som. Os sons vêm dos bancos de docs/som (feitos em tools/som); aqui decide-se o que se ouve, de onde e em que espaço.
 //   efeitos: um toque de cada vez, com lugar, distância e variações; ambiente: laços que sobem e descem; música: src/musica.js
-import { banco, larga } from './banco.js'; import { salas } from './salas.js'; import { Epica, Tecno, Toca } from './musica.js';
+import { banco, larga } from './banco.js'; import { salas } from './salas.js'; import { transito } from './buzinas.js'; import { Epica, Tecno, Toca } from './musica.js';
 const lim = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); }, VOL = { musica: .88, efeitos: .80, ambiente: .56 };
 // evento do jogo -> [família de sons, ganho em função da força k, velocidade, quanto vai para o espaço]
 const EF = {
@@ -24,7 +24,7 @@ export class Sound {
       this.ready = true; this.volumes(true); if (!c0) { c.resume?.()?.catch?.(() => {}); this.rel = setInterval(() => this.marca(), 120); } this.prepara(); this.liga();
     } catch (e) { this.ready = false; console.warn('som', e); }
   }
-  liga() { if (!this.ready) return; if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); }
+  liga() { if (!this.ready) return; if (this.Be && !this.te) this.te = new Toca(this.c, this.Be); if (this.Ba && !this.ta) this.ta = new Toca(this.c, this.Ba); this.tc ||= new Toca(this.c, transito(this.c)); }
   /** a música tapa o som de outras aplicações; sem ela, o jogo mistura-se com o que estiver a tocar */
   sessao() { try { if (navigator.audioSession) navigator.audioSession.type = this.vol.musica > 0 && this.on ? 'playback' : 'ambient'; } catch {} }
   volumes(ja) { this.sessao(); if (!this.ready) return; const t = this.c.currentTime, k = ja ? .01 : .08, v = (n) => VOL[n] * this.vol[n] ** 1.6; this.bM.gain.setTargetAtTime(v('musica') * (this.pausado ? .75 : 1), t, k); this.sM.gain.setTargetAtTime(v('musica') * (this.pausado ? .75 : 1), t, k); this.bE.gain.setTargetAtTime(v('efeitos'), t, k); this.bER.gain.setTargetAtTime(v('efeitos'), t, k); this.bU.gain.setTargetAtTime(.75 * this.vol.efeitos ** 1.6, t, k); this.bA.gain.setTargetAtTime(v('ambiente') * (this.pausado ? .35 : 1), t, k); }
@@ -43,10 +43,12 @@ export class Sound {
     if (!this.ready || (this.c.state !== 'running' && !this.fora)) return; const t = this.c.currentTime; if (!(this.espera > t)) this.poeMusica(this.vol.musica > 0 && this.on ? ((this.eletrica || 0) > .5 ? 'tecno' : 'epica') : null); const M = this.mus?.M; if (!M) return; if (M.t < t) M.t = t + .1; M.agenda(t + adiante, { i: this.mi, alto: this.ma, modo: Math.min(2, this.modo) });
   }
   // --- efeitos
-  qual(f) { const T = this.te; let n = 0; while (T.B.sons[f + (n + 1)]) n++; if (!n) return T.B.sons[f] ? f : null; let i = Math.random() * n | 0; if (n > 1 && i === this.ult[f]) i = (i + 1) % n; this.ult[f] = i; return f + (i + 1); }
+  qual(f, T = this.te) { let n = 0; while (T.B.sons[f + (n + 1)]) n++; if (!n) return T.B.sons[f] ? f : null; let i = Math.random() * n | 0; if (n > 1 && i === this.ult[f]) i = (i + 1) % n; this.ult[f] = i; return f + (i + 1); }
   /** onde está, em relação à câmara: lado, força e agudos que chegam */
   onde(p) { if (!p) return { p: 0, g: 1, fc: 0 }; const o = this.ouv, x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, d = Math.hypot(x, y, z), h = Math.hypot(x, z), a = Math.atan2(x, z) - o.yaw; return { p: h > .3 ? lim(-Math.sin(a) * Math.min(1, h / 5) * .85, -1, 1) : 0, g: 1 / (1 + (d / 14) ** 1.35), fc: d > 25 || Math.cos(a) < -.2 && d > 4 ? Math.max(700, 15000 / (1 + d / 45)) : 0 }; }
-  efeito(f, g, r = 1, pos = null, esp = .3, at = 0) { if (!this.te || this.c.state !== 'running' && !this.fora || g < .004) return; const k = this.qual(f); if (!k) return; const L = this.onde(pos), t = this.c.currentTime + .004 + at; if (g * L.g < .004) return; const e = this.G(esp, this.bER); this.te.som(k, t, [this.bE, e], { g: g * L.g, r: r * (.965 + .07 * Math.random()), p: L.p, fc: L.fc }); if (!this.fora) setTimeout(() => e.disconnect(), 9000); }
+  /** cor escolhe o tom da buzina de cada carro */
+  buzina(pos, cor = .5) { this.efeito('buzina', .85, .92 + .2 * cor, pos, .5, 0, this.tc); }
+  efeito(f, g, r = 1, pos = null, esp = .3, at = 0, T = this.te) { if (!this.te || this.c.state !== 'running' && !this.fora || g < .004) return; const k = this.qual(f, T); if (!k) return; const L = this.onde(pos), t = this.c.currentTime + .004 + at; if (g * L.g < .004) return; const e = this.G(esp, this.bER); T.som(k, t, [this.bE, e], { g: g * L.g, r: r * (.965 + .07 * Math.random()), p: L.p, fc: L.fc }); if (!this.fora) setTimeout(() => e.disconnect(), 9000); }
   /** passos: o som é o do chão que se pisa */
   passo(k, chao, g = 1) { const f = { neve: 'neve', relva: 'relva', molhado: 'molha', metal: 'metal' }[chao] || 'betao'; this.efeito(f, (.34 + .36 * k) * g, .92 + .12 * k, null, .45); if (k > .5 && Math.random() < .5) this.efeito('tecido', .10 + .10 * k, 1.1, null, .1); }
   ui(n) { if (this.te && this.on && this.c.state === 'running') this.te.som('ui' + n, this.c.currentTime + .002, this.bU, { g: 1, r: 1 }); }
@@ -57,7 +59,7 @@ export class Sound {
   }
   // --- ambiente: cada laço nasce quando é preciso e sai quando deixa de se ouvir
   laco(k, g, r = 1, t = this.c.currentTime, tc = .22) {
-    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta) return; const v = this.G(0, this.aF), n = this.ta.som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
+    let l = this.L[k]; if (!l) { if (g < .003 || !this.ta) return; const v = this.G(0, this.aF), n = (k === 'carro' || k === 'fluxo' || k === 'vozes' ? this.tc : this.ta).som(k, t, v, { g: 1, r }); if (!n) return; l = this.L[k] = { n, v, g: 0, r, s: 0 }; }
     if (g < .003) { g = 0; if (l.g > 0) { l.v.gain.setTargetAtTime(0, t, tc); l.g = 0; l.s = t; } else if (t - l.s > tc * 8 + 1) { l.n.stop(); l.n.disconnect(); l.v.disconnect(); delete this.L[k]; } return; } l.s = t;
     if (Math.abs(g - l.g) > .015 * l.g) { l.g = g; l.v.gain.setTargetAtTime(g, t, tc); } if (Math.abs(r - l.r) > .004) { l.r = r; l.n.playbackRate.setTargetAtTime(r, t, tc); }
   }
@@ -70,6 +72,8 @@ export class Sound {
     // vento: grave, ar nos ouvidos, silvo e o casaco a bater
     const alta = Math.min(1, alt / 900); L('vgrave', ((.07 + .10 * alta) * (.5 + vn) + .38 * s) * ab, .88 + .30 * s); L('var', (.44 * s ** 1.35 + .28 * pr * s + .06 * alta + .13 * Math.max(0, vn - .45) * raj) * ab, .82 + .45 * s + .12 * pr); L('vsilvo', (.34 * Math.max(0, s - .22) ** 1.5 + .16 * b + .22 * ra), .78 + .42 * s + .15 * ra, t, .15); L('vpano', air ? (.40 * suave(.06, .55, s) * (1 - .35 * suave(.7, 1.2, s)) + .05) : .10 * Math.max(0, vn - .5) * raj * ab, .62 + .85 * s, t, .15);
     L('chuva', chuva * (.42 + .10 * raj) * (dentro ? .45 : 1), 1, t, .5); L('pingos', chuva * .34 * (dentro ? 0 : 1) * (1 - .55 * Math.min(1, s * 1.4)), 1, t, .4); L('vapor', (this.vapor || 0) * .30); L('vidros', (this.vidros || 0) * .60, .95 + .1 * raj, t, .06);
+    { const q = this.carro; L('carro', q ? .50 * (.18 + .82 * Math.min(1, q.v / 12)) / (1 + (Math.max(0, q.d - 1) / 6.5) ** 1.7) * ab : 0, .72 + .42 * Math.min(1.2, (q?.v || 0) / 12) - (q?.t === 5 ? .16 : 0), t, .12); }
+    L('fluxo', .22 * (this.fluxo || 0) * ab, .58 + .10 * (this.fluxo || 0), t, .5); L('vozes', .26 * (this.povo || 0) * ab * (1 - .6 * Math.min(1, s * 2)), 1, t, .4); // a cidade a mexer: carros mais longe e gente à conversa
     // o lugar
     const ch = Math.exp(-Math.max(0, alt) / 200), rio = Q.rio || 0; L('cidade', (1 - ele) * (.05 + .17 * ch) * (alt < 1500 ? 1 : 0) * (1 - .4 * dentro), 1, t, .8); L('neon', ele * (.05 + .22 * ch) * (alt < 1500 ? 1 : 0), 1, t, .8); L('rio', rio * .42, 1 - .06 * raj, t, .5);
     { const q = this.comboio || { g: 0, v: 0 }, g = q.g * (.10 + .90 * q.v); L('comboio', q.f ? 0 : .75 * g, .45 + .65 * q.v, t, .15); L('mono', q.f ? .62 * g : 0, .50 + .62 * q.v, t, .15); }

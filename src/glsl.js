@@ -124,6 +124,8 @@ uniform vec3 uWinA, uWinB, uWinC; uniform vec3 uTint; uniform float uDetail;
 uniform sampler2DArray uMat;
 vec4 mt(float l, vec2 u){ vec4 t=texture(uMat,vec3(u,l),uNit.y); t.xy=t.xy*2.-1.; t.z*=2.; return t; } // relevo, tom (média ~0,9) e máscara
 vec4 mtg(float l, vec2 u, vec2 dx, vec2 dy){ vec4 t=textureGrad(uMat,vec3(u,l),dx,dy); t.xy=t.xy*2.-1.; t.z*=2.; return t; }
+vec4 suq(float l, vec2 p, vec2 e, vec2 o, float n){ return textureGrad(uMat,vec3((floor(p*n)+.5)/n/e+o,l),dFdx(p)/e*uNit.x,dFdy(p)/e*uNit.x); } // lida em quadrados de 1/n m: textura grossa, de propósito
+vec4 su(float l, vec2 u){ return texture(uMat,vec3(u,l),uNit.y); } // sujidade: 12 = escorridos, manchas, falhas, grão | 13 = fendas, óleo, lixo, musgo
 uniform vec4 uPeg[24]; // pegadas na neve
 // gotas a cair nas poças: anéis que nascem em células aleatórias
 vec2 gotas(vec2 p){ vec2 n=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?2.3:3.1)+float(k)*7.3; ivec2 i=ivec2(floor(q)); float h=h31(ivec3(i,k+40)), t=uTime*1.7+h*9.; vec3 r=h33(ivec3(i,int(floor(t))+k*50)); if(r.z>uTempo.x*.95) continue; vec2 d=fract(q)-.25-.5*r.xy; float l=length(d), a=fract(t), e=l-a*.42; n+=d/max(l,.03)*sin(e*46.)*exp(-e*e*260.)*(1.-a); } return n; }
@@ -188,6 +190,14 @@ void main(){
     if(uCyber.x>.001){ float k=uCyber.x; wall=mix(wall,wall*vec3(.46,.49,.57),k); pedra*=1.-.55*k; arg*=1.-.6*k; } vec2 dmx=dFdx(mu)/1.9, dmy=dFdy(mu)/1.9; vec4 mPar=mt(ml,ml==1.?mu/vec2(1.92,1.20):mu/esc); vec4 mEsc=mt(0.,vec2(mu.x*.137+seed*7.,mu.y*.0115+seed*3.)); // mEsc: escorridos verticais, a mesma textura muito esticada
     if(ml==1.) wall=mix(arg,wall,mPar.a); wall*=mPar.z*1.10; if(ml>10.) wall=mix(wall,mix(wall*.72,vec3(.27,.24,.21),.5)*mPar.z,mPar.a*.55*smoothstep(.35,.62,mEsc.a));
     float esco=smoothstep(.50,.78,mEsc.a); wall*=1.-esco*(.16+.22*smoothstep(26.,0.,vI.w-vU.y)); wall*=mix(vec3(.80,.77,.72),vec3(1.),smoothstep(0.,7.+6.*mEsc.a,vU.y));
+    float ida=fract(seed*43.1); // quanto o prédio está gasto
+#ifdef LONGE
+    wall=mix(wall*(.90-.12*ida),vec3(dot(wall,vec3(.32)))*vec3(.92,.96,.95),.26);
+#else
+    { vec4 sj=suq(12.,mu,vec2(6.3,7.1),seed*vec2(5.,3.),30.), s2=su(12.,mu/vec2(27.,23.)+seed*vec2(3.,9.)); float pe=smoothstep(11.,0.,vU.y); wall=mix(wall,vec3(dot(wall,vec3(.32)))*vec3(.92,.96,.95),.26); wall*=.86+.44*sj.a; wall*=1.-sj.r*(.34+.34*ida); wall*=1.-.42*smoothstep(.50,.86,s2.g)*(.4+.6*ida);
+      if(ml!=3.){ float fa=sj.b*smoothstep(.46-.16*ida-.10*pe,.56,s2.g); wall=mix(wall,ml==1.?vec3(.30,.285,.25)*mPar.z:wall*.62+vec3(.045,.040,.034),fa*.72); } else wall=mix(wall,vec3(.17,.075,.035)*(.6+.8*sj.a),smoothstep(.60,.76,sj.g*.6+s2.g*.5)*.6*ida);
+      wall=mix(wall,vec3(.050,.062,.034)*(.6+.9*sj.a),smoothstep(.52,.78,sj.g+.40*smoothstep(2.6,0.,vU.y)-.12)*smoothstep(4.5,0.,vU.y)*.72); }
+#endif
     vec3 Nw=rel(N,normalize(vT),vec3(0,1,0),mPar.xy,kr); wall*=1.-uTempo.y*(.20+.22*esco);
     if(uTempo.z>.003) wall=mix(wall,vec3(.62,.65,.70),uTempo.z*(.30*smoothstep(.45,.80,mEsc.a+.25*mPar.z-.25)+.75*smoothstep(1.1,.0,vU.y-(.1+mEsc.a*.5))));
     float cw=vI.z; vec2 c=vec2(vU.x,vU.y/fh); if(cl){ vec2 qc=vS.xy*.5-abs(vL); float ca=max(qc.x,qc.y), fy=fwidth(vU.y)+.004, sil=fract(vU.y/.56), jt=smoothstep(.06,.02+fy,min(sil,1.-sil)*.56)*clamp(1.6-fy*14.,0.,1.); float emb=smoothstep(4.12+fy,4.10-fy,vU.y), lg=mod(floor(vU.y/.56),2.)>.5?.95:.62; float cu=vI.w-vU.y>.3?smoothstep(lg+.02,lg-.02,ca)*step(.5,min(vS.x,vS.y))*clamp(1.5-fy*6.,0.,1.):0.; vec3 pe=pedra*mPar.z*(.92+.16*tom); wall=mix(wall,pe,max(cu,emb*.72)); wall*=1.-.42*jt*max(cu,emb); float fx=max(smoothstep(.13+fy,.13-fy,abs(vU.y-4.28)),max(smoothstep(.09+fy,.09-fy,abs(vU.y-12.42)),smoothstep(.30+fy,.30-fy,abs(vI.w-vU.y-.30)))); wall=mix(wall,pe*1.12,fx); wall*=1.-.35*smoothstep(.0,-.25,vU.y-4.15)*smoothstep(-.7,-.25,vU.y-4.15); }
@@ -314,7 +324,7 @@ void main(){
   vec2 c=vec2(mod(p.x+64.,128.)-64.,mod(p.y+48.,96.)-48.); vec2 a=abs(c); // distância aos eixos
   float rz=rioZ(p.y), rr=99., dp=a.x; bool fr_=uRio>.5&&abs(rz)<144., jar=fr_&&abs(rz)<134., cp=false; if(fr_){ cp=comPonte(p.x); if(!cp||jar) a.x=max(a.x,16.); if(jar){ a.y=40.; rr=rioR(p); } }
   float big=n2(p*.11); vec4 ta=mt(5.,p/4.), tl=mt(6.,p/4.5), tb=mt(0.,p/31.); vec4 tc=mt(5.,p.yx/13.7+.31);
-  vec3 asph=vec3(.064,.065,.069)*ta.z*(.62+.42*tc.z)*(.70+.6*tb.a); vec3 side=vec3(.215,.207,.192)*tl.z*(.72+.5*tb.a);
+  vec3 asph=vec3(.071,.069,.066)*ta.z*(.62+.42*tc.z)*(.70+.6*tb.a); vec3 side=vec3(.215,.207,.192)*tl.z*(.72+.5*tb.a);
   { vec2 rc=floor(p/vec2(5.3,9.1)); vec3 rh=h33(ivec3(rc,9)); vec2 rf=abs(p-(rc+.5)*vec2(5.3,9.1)-(rh.xy-.5)*vec2(1.5,3.)); vec2 rs=vec2(.7+rh.x*1.0,.9+rh.y*2.2); float rm=step(.66,rh.z)*smoothstep(.04+f,0.,max(rf.x-rs.x,rf.y-rs.y)); float bd=rm*smoothstep(-.14,-.05,max(rf.x-rs.x,rf.y-rs.y)); asph=mix(asph,vec3(.043,.043,.047)*ta.z,rm*.85)*(1.-bd*.5); } // remendos de alcatrão
   float relva=0.; if(jar){ vec4 tg=mt(8.,p/3.), t2=mt(8.,p.yx/12.), tr=mt(10.,p/2.); float cam=smoothstep(1.75,1.45,abs(rr-13.6-2.2*sin(p.x*.0327249))); float laj=smoothstep(8.35,8.05,rr); vec3 g=mix(vec3(.045,.080,.028),vec3(.115,.135,.045),clamp(big*.7+t2.z*.35,0.,1.))*tg.z*1.25; g=mix(g,vec3(.33,.285,.22)*tr.z,cam); side=mix(g,mix(side,vec3(.33,.32,.30)*tl.z,smoothstep(.18,.12,abs(rr-8.2))),laj); relva=1.-laj; tl.xy=mix(mix(tg.xy,tr.xy,cam),tl.xy,laj); if(cp) side*=mix(.42,1.,smoothstep(11.,19.,dp)); }
   float road=max(smoothstep(10.6,10.5-f,a.x),smoothstep(6.1,6.0-f,a.y)); vec3 alb=mix(side,asph,road);
@@ -324,12 +334,15 @@ void main(){
   if(a.x>15.5){ y+=ln(a.y,.08,fw.y); } if(a.x>11.2&&a.x<14.2&&a.y<5.6) m+=ln(mod(p.y,1.2)-.6,.3,fw.y);
   if(a.y>10.&&a.y<10.45&&a.x<10.) m+=.8;
   float wear=.55+.45*big; wear*=smoothstep(.50,.80,ta.z+.12*tb.a)*(1.-ta.a*.8); alb=mix(alb,vec3(.62)*(.8+.2*ta.z),clamp(m,0.,1.)*wear*.9); alb=mix(alb,vec3(.55,.36,.08)*(.8+.2*ta.z),clamp(y,0.,1.)*wear);
+  { vec4 sc=suq(13.,p,vec2(6.7),vec2(0.),34.), sd=su(13.,p.yx/23.+.37); float pt=clamp(1.25-f*7.,0.,1.), bd=max(smoothstep(1.7,.0,abs(a.x-10.4))*step(5.6,a.y),smoothstep(1.5,.0,abs(a.y-5.9))*step(10.2,a.x)), pa=smoothstep(1.5,.0,max(15.-a.x,10.-a.y))*(1.-road), k=1.-relva; // bermas e rodapés juntam mais
+    alb=mix(alb,vec3(dot(alb,vec3(.32)))*vec3(.96,.99,.97),.30*k); alb*=1.-.72*sc.r*pt*k; alb*=1.-(.18+.50*road)*sc.g*smoothstep(.30,.62,sd.g+.35)*k; alb*=mix(1.,.72+.62*smoothstep(.30,.70,sd.g*.5+sd.b*.5),road); alb*=mix(1.,.80+.62*sd.a,.75*k); alb=mix(alb,vec3(.060,.068,.036)*(.6+.9*sc.a),k*smoothstep(.56,.80,sc.a*.60+sd.a*.45+.20*max(bd,pa)-.10)*max(max(bd,pa)*.80,(1.-road)*.12));
+    float li=step(.2,sc.b)*pt*k*smoothstep(.40,.54,sd.a*.6+.62*max(bd,pa)+.12*(1.-road)); vec3 lc=sc.b<.55?vec3(.17,.105,.045):sc.b<.74?vec3(.24,.17,.07):sc.b<.90?vec3(.40,.39,.35):vec3(.30,.07,.05); alb=mix(alb,lc*(.75+.5*sd.b),li*.88); }
   vec3 Ng=rel(vec3(0,1,0),vec3(1,0,0),vec3(0,0,1),mix(tl.xy,ta.xy,road),.6);
   if(dist<90.){ // tampas de saneamento e sarjetas
     vec2 tq=vec2(a.x-5.35,mod(p.y+7.,48.)-24.); float r=length(tq); if(r<.45&&road>.5){ float an=atan(tq.y,tq.x); float d=smoothstep(.45,.43,r); float rl=max(smoothstep(.25,.45,abs(fract(r*13.)-.5)),step(.86,fract(an*2.546))); vec3 fe=vec3(.095,.088,.082)*(.6+.75*rl)*ta.z; alb=mix(alb,fe,d); alb*=1.-.6*smoothstep(.03,.0,abs(r-.40)); }
     vec2 sq=vec2(a.x-10.18,abs(mod(p.y,32.)-16.)); if(abs(sq.x)<.24&&sq.y<.5){ alb=mix(vec3(.10,.095,.09),vec3(.006),step(.42,fract(p.y*9.))*step(abs(sq.x),.20)); } }
   float curb=ln(a.x-10.62,.13,fw.x)*step(6.,a.y)+ln(a.y-6.12,.13,fw.y)*step(10.5,a.x); alb=mix(alb,vec3(.33,.32,.30)*tl.z*mix(1.,.6,smoothstep(.47,.5,abs(fract((a.x>10.4&&a.x<10.9?p.y:p.x)/1.2)-.5))),clamp(curb,0.,1.)); alb*=1.-.35*road*max(smoothstep(.55,.0,abs(a.x-10.35))*step(6.,a.y),smoothstep(.55,0.,abs(a.y-5.85))*step(10.5,a.x));
-  float wet=smoothstep(.45-.38*uTempo.y,.70-.30*uTempo.y,n2(p*.23)+.25*big)*mix(uTempo.y*.55,1.,road)*(1.-.8*relva); wet=max(wet,uTempo.y*.42*(1.-.7*relva)); float kn=neva(vP,dist,mix(1.,.93,road),alb,Ng,1.); wet*=1.-kn; alb*=mix(1.,.5,wet); float sh=shadow(vP);
+  float wet=smoothstep(.45-.38*uTempo.y,.70-.30*uTempo.y,n2(p*.23)+.25*big)*mix(uTempo.y*.55,mix(.30,1.,smoothstep(.0,.30,uTempo.y)),road)*(1.-.8*relva); wet=max(wet,uTempo.y*.42*(1.-.7*relva)); float kn=neva(vP,dist,mix(1.,.93,road),alb,Ng,1.); wet*=1.-kn; alb*=mix(1.,.5,wet); float sh=shadow(vP);
   vec3 col=lit(alb,normalize(mix(Ng,N,wet*.7)),vP,mix(.42,1.,sh),.1)+alb*uLampCol*lampField(vP)*2.2*mix(.4,1.,sh);
   vec3 on=wet>.01&&dist<60.?ondas(p,f)*wet:vec3(0.); if(uTempo.x>.01&&dist<34.) on+=vec3(gotas(p),0.).xzy*wet*1.5*smoothstep(.09,.02,f); vec3 R=reflect(V,normalize(N+vec3(ta.x,0.,ta.y)*mix(.16,.035,wet)*(1.-kn)+on*.30)); R.y=abs(R.y); float fr=.03+.97*pow(1.-max(-V.y,0.),5.);
   fr*=1.-.86*relva; col+=skyRefl(R)*fr*(.25+.75*wet)*(1.-kn*.9); 

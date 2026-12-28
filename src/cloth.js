@@ -1,5 +1,5 @@
 // Tecido solto: malha massa-mola (Verlet) presa ao corpo, com colisão nos membros. Simula no referencial da personagem.
-// Coat são as abas dos sobretudos, presas à cintura; Capa é a do herói, presa aos ombros.
+// Coat são as abas do sobretudo, presas à cintura. Simula-se a malha toda, mas desenha-se só uma parte dos pontos, em faces grandes.
 import * as T from 'three';
 import { clamp } from './util.js';
 /** cápsula do corpo entre dois ossos, com raios e linha do tecido a partir da qual conta */
@@ -22,10 +22,11 @@ export class Coat {
     // geometria: exterior + interior partilham vértices; o shader vira a normal
     const idx = []; for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC - 1; i++) { if (i === half && (j >= slit || true)) continue; const a = id(i, j), b = a + 1, c = a + NC, d = c + 1; idx.push(a, c, b, b, c, d); } this.quads = idx;
     const g = this.geo = new T.BufferGeometry(); g.setAttribute('position', this.aP = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', this.aN = new T.BufferAttribute(this.nr, 3).setUsage(T.DynamicDrawUsage));
-    const uv = new Float32Array(N * 2); for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { uv[(j * NC + i) * 2] = cols[i] / (n - 1); uv[(j * NC + i) * 2 + 1] = j / (NR - 1); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(), 9);
+    const uv = new Float32Array(N * 2); for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { uv[(j * NC + i) * 2] = cols[i] / (n - 1); uv[(j * NC + i) * 2 + 1] = j / (NR - 1); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(this.faces()); g.boundingSphere = new T.Sphere(new T.Vector3(), 9);
     this.t = 0; this.first = true; this.v = new T.Vector3(); this.u = new T.Vector3(); this.I = rig.ix;
   }
-  nasce(rig) { this.t = 0; this.first = true; this.v = new T.Vector3(); this.u = new T.Vector3(); this.I = rig.ix; }
+  /** as faces que se desenham: uma coluna em cada três e uma linha em cada duas */
+  faces() { const { NC, NR, mid } = this, F = [], col = (a, b) => { const L = []; for (let i = a; i < b - 1; i += 3) L.push(i); L.push(b); return L; }, lin = [0, 1]; for (let j = 3; j < NR - 1; j += 2) lin.push(j); lin.push(NR - 1); for (const C of [col(0, mid), col(mid + 1, NC - 1)]) for (let j = 1; j < lin.length; j++) for (let i = 1; i < C.length; i++) { const a = lin[j - 1] * NC + C[i - 1], b = lin[j - 1] * NC + C[i], c = lin[j] * NC + C[i - 1], d = lin[j] * NC + C[i]; if ((i + j) & 1) F.push(a, c, b, b, c, d); else F.push(a, c, d, a, d, b); } return F; }
   pinAll() { const { p, o, rest, pin } = this, a = this.v, b = this.u; for (let i = 0; i < pin.length; i++) { a.fromArray(rest, i * 3); let x = 0, y = 0, z = 0, s = 0; for (const [bn, w] of pin[i]) { this.rig.xf(bn, a, b); x += b.x * w; y += b.y * w; z += b.z * w; s += w; } p[i * 3] = o[i * 3] = x / s; p[i * 3 + 1] = o[i * 3 + 1] = y / s; p[i * 3 + 2] = o[i * 3 + 2] = z / s; } }
   reset() { const { p, o, rest } = this, a = this.v, b = this.u; for (let i = 0; i < this.N; i++) { a.fromArray(rest, i * 3); this.rig.xf(this.I[this.osso], a, b); b.toArray(p, i * 3); b.toArray(o, i * 3); } this.first = false; }
   normals() {
@@ -57,20 +58,4 @@ export class Coat {
     for (let j = 0; j < this.slit; j++) { const a = (j * NC + this.mid) * 3; for (let k = 0; k < 3; k++) p[a + k] = p[a + 3 + k] = (p[a + k] + p[a + 3 + k]) / 2; }
     this.normals(); this.aP.needsUpdate = true; this.aN.needsUpdate = true;
   }
-}
-/** capa: presa à linha que vai de um fecho ao outro por trás do pescoço, passa por cima dos ombros e cai nas costas */
-export class Capa extends Coat {
-  PR = 3; teto = 0; osso = 'Spine2'; livre = true; // as três primeiras linhas assentam nos ombros e movem-se com eles
-  constructor(rig, data) { super(rig, data, .3); this.refaz(rig, data.capa, data); }
-  refaz(rig, d, data) {
-    const NC = this.NC = d.n, NR = this.NR = d.r, N = this.N = NC * NR, si = data.get(d.si), sw = data.get(d.sw); for (const k of ['p', 'o', 'nr', 'rest', 'tgt']) this[k] = new Float32Array(N * 3); this.out = new Float32Array(NC * 3); this.rest.set(data.get(d.rest)); this.slit = 0; this.mid = -9;
-    this.pin = []; for (let i = 0; i < NC * this.PR; i++) this.pin.push([0, 1, 2, 3].map((m) => [si[i * 4 + m], sw[i * 4 + m]]).filter((e) => e[1] > .01));
-    const C = [], x = this.rest, D = (a, b) => Math.hypot(x[a * 3] - x[b * 3], x[a * 3 + 1] - x[b * 3 + 1], x[a * 3 + 2] - x[b * 3 + 2]), add = (a, b, k, f = 1) => C.push([a, b, D(a, b) * f, k]), id = (i, j) => j * NC + i;
-    for (let j = 1; j < NR; j++) for (let i = 0; i < NC; i++) { add(id(i, j - 1), id(i, j), 1); if (i < NC - 1) { add(id(i, j), id(i + 1, j), 1, 1 + .09 * Math.min(1, j / 6)); add(id(i, j - 1), id(i + 1, j), .3); add(id(i + 1, j - 1), id(i, j), .3); } if (j > 1) add(id(i, j - 2), id(i, j), i < 2 || i > NC - 3 ? .7 : .30); if (j > 3) add(id(i, j - 4), id(i, j), .10); if (i < NC - 2) add(id(i, j), id(i + 2, j), .30); if (i < NC - 5 && j > 3) add(id(i, j), id(i + 5, j), .16); if (i < 1 && j > 3) { add(id(0, j), id(NC >> 1, j), .10); add(id(NC >> 1, j), id(NC - 1, j), .10); } }
-    this.ca = new Uint16Array(C.map((c) => c[0])); this.cb = new Uint16Array(C.map((c) => c[1])); this.cl = new Float32Array(C.map((c) => c[2])); this.ck = new Float32Array(C.map((c) => c[3])); this.tether = new Float32Array(N); for (let i = 0; i < NC; i++) { let l = 0; for (let j = this.PR; j < NR; j++) { l += D(id(i, j - 1), id(i, j)); this.tether[id(i, j)] = l * 1.03; } }
-    const idx = []; for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC - 1; i++) { const a = id(i, j), b = a + 1, c = a + NC, e = c + 1; idx.push(a, c, b, b, c, e); } this.quads = idx; const g = this.geo = new T.BufferGeometry(), uv = new Float32Array(N * 2); for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { uv[id(i, j) * 2] = i / (NC - 1); uv[id(i, j) * 2 + 1] = j / (NR - 1); }
-    g.setAttribute('position', this.aP = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', this.aN = new T.BufferAttribute(this.nr, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(), 9); this.nasce(rig);
-  }
-  capsulas() { const P = this.rig.P, I = this.I, C = []; for (const s of ['Left', 'Right']) C.push(cap(P, I, s + 'UpLeg', s + 'Arm', .118, .070, 0, 2, 1), cap(P, I, s + 'UpLeg', s + 'Leg', .100, .075, 0, 4, 1), cap(P, I, s + 'Leg', s + 'Foot', .078, .055, 0, 6, 1), cap(P, I, s + 'Arm', s + 'ForeArm', .064, .052, 0, 1), cap(P, I, s + 'ForeArm', s + 'Hand', .052, .045, .5, 3)); C.push(cap(P, I, 'LeftArm', 'RightArm', .066, .066, 0, 1, 0), cap(P, I, 'Neck', 'Head', .062, .10, .8, 1, 0)); return C; }
-  foras() { const { out, rest, NC, NR } = this, H0 = this.v, o = (NR - 6) * NC; for (let c = 0; c < NC; c++) H0.set(rest[(o + c) * 3] * .5, 0, rest[(o + c) * 3 + 2] - .02).normalize().applyQuaternion(this.rig.G[this.I.Spine1]).toArray(out, c * 3); }
 }

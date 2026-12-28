@@ -152,7 +152,7 @@ export function makeBlock(ix, iz) {
 // ---- colisões: campo de distância à volta de um ponto
 const cache = new Map(), raiz = new Map(); let stamp = 0;
 export let modo = 0; // 0: a cidade de sempre; 1: elétrica
-export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; limpaMobilia(); return true; }
+export function setModo(m) { if (m === modo) return false; modo = m; cache.clear(); raiz.clear(); viz.clear(); near = []; nk = ''; nx = 1e9; celas.clear(); cx0 = 1e9; limpaMobilia(); return true; }
 const K = () => ({ S, PX, PZ, AV, ST, downtown });
 function raizDe(ix, iz) { const k = ix + ',' + iz; let b = raiz.get(k); if (!b) { b = base(ix, iz, K()); raiz.set(k, b); if (raiz.size > 700) raiz.delete(raiz.keys().next().value); } return b; }
 function eletrica(ix, iz) { const b = raizDe(ix, iz), p = pontes(b, raizDe(ix - 1, iz), raizDe(ix, iz - 1), K()), sm = []; solMetro(1, ix, iz, sm); return { ix, iz, oco: b.oco, mon: b.mon, parts: new Float32Array([...b.parts, ...p.P]), props: new Float32Array(b.props), solids: [...b.solids, ...p.O, ...sm], lights: new Float32Array(b.lights), trees: new Float32Array(b.trees), pan: new Float32Array(b.pan), holo: b.holo }; }
@@ -163,11 +163,18 @@ export function block(ix, iz) {
   if (!b) { b = modo ? eletrica(ix, iz) : makeBlock(ix, iz); cache.set(k, b); if (cache.size > 2600) for (const [kk, v] of cache) { if (v.used < stamp - 1500) cache.delete(kk); if (cache.size < 2000) break; } }
   b.used = stamp++; return b;
 }
-const viz = new Map(); let near = [], nk = '';
+const viz = new Map(); let near = [], nk = '', nx = 1e9, nz = 1e9;
 function gather(x, z) { // sólidos num raio de ~1 quarteirão
-  const ix = Math.floor(x / PX), iz = Math.floor(z / PZ), k = ix + ',' + iz;
+  const ix = Math.floor(x / PX), iz = Math.floor(z / PZ); if (ix === nx && iz === nz && nk) return near; nx = ix; nz = iz; const k = ix + ',' + iz;
   if (k !== nk) { nk = k; near = viz.get(k); if (!near) { near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const q = block(ix + a, iz + b); near.push(...q.solids, ...mobilia(ix + a, iz + b, q).sol); } viz.set(k, near); if (viz.size > 48) viz.delete(viz.keys().next().value); } }
   return near;
+}
+// o mesmo em quadrados de 16 m, com 6 m de folga: para perguntas de curto alcance (pés, pessoas na rua)
+const celas = new Map(), CEL = 16; let cn = [], cx0 = 1e9, cz0 = 1e9;
+function fino(x, z) {
+  const a = Math.floor(x / CEL), b = Math.floor(z / CEL); if (a === cx0 && b === cz0) return cn; const k = (a + 32768) * 65536 + b + 32768; cn = celas.get(k);
+  if (!cn) { const X = (a + .5) * CEL, Z = (b + .5) * CEL, m = CEL / 2 + 6.05; cn = gather(X, Z).filter((s) => Math.max(Math.abs(X - s.x), Math.abs(Z - s.z)) - s.R < m); celas.set(k, cn); if (celas.size > 700) celas.delete(celas.keys().next().value); }
+  cx0 = a; cz0 = b; return cn;
 }
 // distância 2D assinada ao contorno (caixa arredondada, com afunilamento à altura y)
 function d2(s, x, z, y, out) {
@@ -188,7 +195,7 @@ function chaoRio(x, y, z) { // cais, muro da margem e água; a normal fica em nm
   for (let i = 0; i < 2; i++) { const h = i ? Math.abs(r - .21) - .21 : -r, v = i ? y - RIO.muro : y, d = h > 0 && v > 0 ? Math.hypot(h, v) : Math.max(h, v); if (d >= b) continue; b = d; const l = i && r > .21 ? 1 : -1; if (h > 0 && v > 0) { nm.x = l * gm.x * h / d; nm.y = v / d; nm.z = l * gm.z * h / d; } else if (h > v) { nm.x = l * gm.x; nm.y = 0; nm.z = l * gm.z; } else { nm.x = nm.z = 0; nm.y = 1; } } return b;
 }
 export function sdf(x, y, z, n, max = 60) {
-  const rio = !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : y; const L = gather(x, z); if (n) { n.x = rio ? nm.x : 0; n.y = rio ? nm.y : 1; n.z = rio ? nm.z : 0; }
+  const rio = !modo && Math.abs(zRio(z)) < 135 && y < 60; let best = rio ? chaoRio(x, y, z) : y; const L = max <= 6 ? fino(x, z) : gather(x, z); if (n) { n.x = rio ? nm.x : 0; n.y = rio ? nm.y : 1; n.z = rio ? nm.z : 0; }
   if (best > max) best = max; perto.s = null;
   for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
     const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > best) continue; s.y1 = s.f(x, z); s.y0 = s.g(x, z); } const vy = y > s.y1 ? y - s.y1 : y < s.y0 ? s.y0 - y : -Math.min(y - s.y0, s.y1 - y);
@@ -203,7 +210,7 @@ export function sdf(x, y, z, n, max = 60) {
 }
 /** superfície pisável mais alta abaixo de y */
 export function floorAt(x, z, y, rad = .22) {
-  let best = modo ? 0 : terreno(x, z, rad * .5); if (best > y) best = Math.min(best, 0); piso.agua = best < -1; const base = best; piso.s = null; const L = gather(x, z);
+  let best = modo ? 0 : terreno(x, z, rad * .5); if (best > y) best = Math.min(best, 0); piso.agua = best < -1; const base = best; piso.s = null; const L = rad <= 3 ? fino(x, z) : gather(x, z);
   for (let i = 0, nl = L.length, nn = nl + extra.length; i < nn; i++) {
     const s = i < nl ? L[i] : extra[i - nl]; if (s.f) { if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue; s.y1 = s.f(x, z); } if (s.y1 > y || s.y1 + s.p <= best) continue; if (Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) - s.R > rad) continue;
     const d = d2(s, x, z, s.y1); if (d < rad) { const t = s.p && d > -.45 && d < .02 ? s.y1 + s.p : s.y1; if (t <= y && t > best) { best = t; piso.s = s; } else if (s.y1 > best && t > y) { best = s.y1; piso.s = s; } }
