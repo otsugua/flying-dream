@@ -1,0 +1,5 @@
+// Reduz malhas com o meshoptimizer, guardando a forma e os pontos onde o corpo dobra.
+// uso: node tools/pessoa/simplifica.mjs <dir de node_modules/meshoptimizer> <ficheiro.red>...   entrada: int nP,nT,na,alvo; pesos f32×na; pos f32×3; atributos f32×na; triângulos u32×3. Escreve <ficheiro>.sai com os índices
+import fs from 'fs'; import path from 'path'; const [, , D, ...L] = process.argv, { MeshoptSimplifier: M } = await import(path.join(D, 'index.js')); await M.ready;
+for (const f of L) { const b = fs.readFileSync(f), B = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), [nP, nT, na, alvo] = new Int32Array(B, 0, 4); let o = 16; const F = (n) => { const a = new Float32Array(B, o, n); o += n * 4; return a; }, w = F(na), p = F(nP * 3), a = F(nP * na), t = new Uint32Array(B, o, nT * 3);
+  const [ix, err] = M.simplifyWithAttributes(t, p, 3, a, na, Array.from(w), null, alvo * 3, 1, []); fs.writeFileSync(f + '.sai', Buffer.from(ix.buffer, ix.byteOffset, ix.byteLength)); console.log(path.basename(f), nT, '->', ix.length / 3, err.toFixed(5)); }

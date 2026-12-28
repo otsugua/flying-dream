@@ -100,7 +100,7 @@ float contacto(vec3 P, vec3 N, float dist, float j){ // um passeio curto em dire
   return 0.; }
 void main(){ vec2 u=(floor(vUv*uRes)+.5)/uRes; float a=texelFetch(tScene,ivec2(u*uRes),0).a, dist=unpackD(a); o=vec4(1.,0.,a,1.); if(a<=2e-4||dist>900.) return;
   vec3 rd=rayDir(u), P=rd*dist, N=normalD(u,P); if(dot(N,rd)>0.) N=-N; float j=ig(gl_FragCoord.xy+5.588238*mod(uQuadro,64.)), lo=smoothstep(900.,500.,dist);
-  if(uPos.x>0.) o.x=mix(1.,cantos(u,P,N,dist,j),lo);
+  if(uPos.x>0.&&dist>1.4) o.x=mix(1.,cantos(u,P,N,dist,j),lo*smoothstep(1.4,4.5,dist)); // muito perto, a profundidade mostra as faces da malha
   if(uPos.y>0.&&dist>6.){ float q=dot(uSunCol,vec3(.3,.5,.2)), k=q/(q+dot(uAmbUp+uAmbDn,vec3(.3,.5,.2))*1.6)*smoothstep(.15,.5,q); if(k>.05) o.y=contacto(P,N,dist,j)*k*lo*smoothstep(6.,10.,dist); } }`;
 const REF_FS = /* glsl */`${IMG}
 vec4 espelho(vec3 P, vec3 R, float j){ // segue o raio refletido pela imagem até bater em alguma coisa
