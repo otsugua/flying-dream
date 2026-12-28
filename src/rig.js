@@ -7,8 +7,6 @@ export function parse(bytes) {
   const A = { '<f4': Float32Array, '|i1': Int8Array, '|u1': Uint8Array, '<u2': Uint16Array, '<i2': Int16Array };
   j.get = ([o, len, t]) => new A[t](buf, 4 + n + o, len); return j;
 }
-/** um dos dois corpos (0 homem, 1 mulher): a topologia é comum, mudam posições, normais e ossos */
-export function corpo(j, s) { const X = j.sexos[s]; return { ...j, sexo: s, bones: j.bones.map((b, i) => ({ n: b.n, p: b.p, h: X.h[i], t: X.t[i] })), eye: X.eye, ring: X.ring, capa: X.capa }; }
 const frame = (d, h) => { const x = d.clone().normalize(), z = h.clone().addScaledVector(x, -h.dot(x)).normalize(), y = V().crossVectors(z, x); return new T.Matrix4().makeBasis(x, y, z); };
 export const between = (d0, h0, d1, h1) => Q().setFromRotationMatrix(frame(d1, h1).multiply(frame(d0, h0).transpose()));
 const eul = (e) => Q().setFromEuler(new T.Euler(e[0], e[1], e[2], 'YXZ'));
@@ -41,7 +39,7 @@ export class Rig {
     for (const [si, s] of ['Left', 'Right'].entries()) { const x = si ? -1 : 1, H = I[s + 'Hand'], at = (n) => this.head[I[s + 'Hand' + n]].clone().sub(this.head[H]).applyQuaternion(this.C[H]); const n = V().crossVectors(at('Index1'), at('Pinky1')).multiplyScalar(-x); const roll = Math.atan2(n.z, -n.y); const fix = Q().setFromAxisAngle(V(1, 0, 0), roll); this.C[H].premultiply(fix); for (const b of this.B) if (b.n.startsWith(s + 'Hand') && b.n !== s + 'Hand') this.C[I[b.n]].copy(this.C[H]);
       const pn = V(0, -1, 0); DEDOS.forEach((d, k) => { const j = [1, 2, 3].map((q) => I[s + 'Hand' + d + q]), dir = at(d + 2).sub(at(d + 1)).normalize(); let ax; if (k === 0) { const pad = V(0, -.55, -.83); pad.addScaledVector(dir, -pad.dot(dir)).normalize(); ax = V().crossVectors(dir, pad).normalize(); } else { dir.y = 0; dir.normalize(); ax = V().crossVectors(dir, pn).normalize(); if (k > 2) ax.applyAxisAngle(V(0, 1, 0), x * (k - 2) * -.05); } this.fing.push({ si, k, j, ax, op: V(1, 0, 0), sp: V(0, -x, 0) }); }); }
     this.leg = this.head[I.LeftUpLeg].y - this.head[I.LeftFoot].y; this.hip = this.head[0].y;
-    this.cur = this.B.map(() => Q()); this.G = this.B.map(() => Q()); this.R = this.B.map(() => Q()); this.P = this.B.map(() => V()); this.mats = new Float32Array(this.n * 12); this.dq = new Float32Array(this.n * 12); this.act = new Float32Array(this.n); this.B.forEach((b, i) => { this.dq[i * 12 + 10] = /Shoulder|Spine2|Neck/.test(b.n) ? .15 : /(Left|Right)Arm$/.test(b.n) ? .35 : /UpLeg|Hips/.test(b.n) ? .4 : 1; }); this.solido = I.Capuz ?? this.n; this.tmp = this.B.map(() => Q());
+    this.cur = this.B.map(() => Q()); this.G = this.B.map(() => Q()); this.R = this.B.map(() => Q()); this.P = this.B.map(() => V()); this.mats = new Float32Array(this.n * 12); this.dq = new Float32Array(this.n * 12); this.act = new Float32Array(this.n); this.B.forEach((b, i) => { this.dq[i * 12 + 10] = /Shoulder|Spine2|Neck/.test(b.n) ? .15 : /(Left|Right)Arm$/.test(b.n) ? .35 : /UpLeg|Hips/.test(b.n) ? .4 : 1; }); this.tmp = this.B.map(() => Q());
     this.clips = {}; for (const k in data.clips) this.clips[k] = this.clip(data.clips[k], data); for (const k of ['walk', 'jog', 'run', 'sprint']) this.clips[k].stride = this.passo(this.clips[k]);
     for (const k of ['trava', 'arranca']) this.clips[k].espelho = this.clips[k].frames.map((f) => this.espelho(f));
   }
@@ -94,12 +92,6 @@ export class Rig {
   }
   /** posição de um osso solto cuja rotação já está em R */
   poeOsso(i) { const p = this.B[i].p, h = this.head[i], t = this.P[i].copy(h).sub(this.head[p]).applyQuaternion(this.R[p]).add(this.P[p]), q = this.R[i], x = q.x, y = q.y, z = q.z, w = q.w, o = i * 12, m = this.mats; this.G[i].copy(q); const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - w * z), c = 2 * (x * z + w * y), d = 2 * (x * y + w * z), e = 1 - 2 * (x * x + z * z), f = 2 * (y * z - w * x), g = 2 * (x * z - w * y), k = 2 * (y * z + w * x), l = 1 - 2 * (x * x + y * y); m[o] = a; m[o + 1] = b; m[o + 2] = c; m[o + 3] = t.x - (a * h.x + b * h.y + c * h.z); m[o + 4] = d; m[o + 5] = e; m[o + 6] = f; m[o + 7] = t.y - (d * h.x + e * h.y + f * h.z); m[o + 8] = g; m[o + 9] = k; m[o + 10] = l; m[o + 11] = t.z - (g * h.x + k * h.y + l * h.z); }
-  /** músculos: cada um incha com o esforço da sua articulação. `h`: dedos; devolve também quanto cada zona está dobrada, para as pregas da roupa */
-  musculos(dt, h, esf) {
-    const I = this.ix, c = this.cur, A = this.act, k = 1 - Math.exp(-9 * dt), an = (n) => { const w = Math.abs(c[I[n]].w); return 2 * Math.acos(w > 1 ? 1 : w); }, poe = (n, v, d) => { const i = I[n]; A[i] += (clamp(v) - A[i]) * k; const o = i * 12; this.dq[o + 8] = A[i]; this.dq[o + 9] += (clamp(d) - this.dq[o + 9]) * k; };
-    for (const [j, s] of ['Left', 'Right'].entries()) { const el = an(s + 'ForeArm'), kn = an(s + 'Leg'), an_ = an(s + 'Foot'), g = clamp((h[j * 20 + 8] + h[j * 20 + 9]) / 3); poe(s + 'Arm', .10 + .62 * el / 1.6 + .35 * g * esf, el / 1.7); poe(s + 'ForeArm', .12 + .75 * g + .2 * el, el / 1.7); poe(s + 'UpLeg', .10 + .55 * kn / 1.5 + .25 * esf, kn / 1.6); poe(s + 'Leg', .08 + .75 * Math.max(0, an_ - .2) + .25 * kn / 1.5, kn / 1.6); poe(s + 'Shoulder', .2 + .5 * Math.min(1, an(s + 'Arm') / 1.6), an(s + 'Arm') / 2.4); }
-    const sp = an('Spine') + an('Spine1'); for (const n of ['Spine', 'Spine1', 'Hips']) poe(n, 0, sp / .6);
-  }
   /** quaterniões duais para o shader: a pele roda à volta das articulações sem perder volume */
   duais() {
     const { R, mats: m, dq: d } = this; for (let i = 0; i < this.n; i++) { const q = R[i], o = i * 12, x = m[o + 3], y = m[o + 7], z = m[o + 11]; d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = q.w; d[o + 4] = .5 * (x * q.w + y * q.z - z * q.y); d[o + 5] = .5 * (y * q.w + z * q.x - x * q.z); d[o + 6] = .5 * (z * q.w + x * q.y - y * q.x); d[o + 7] = -.5 * (x * q.x + y * q.y + z * q.z); }
