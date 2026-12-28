@@ -19,6 +19,13 @@ No iPad, abre o endereço no Safari e usa Partilhar → Adicionar ao ecrã princ
 
 A cidade normal e a Elétrica não têm fim em nenhuma direção. Sobe-se até aos 1600 metros. Escolhe-se em Pausa, Mundo.
 
+### O ritmo da cidade
+
+Com o dia e noite ligado, a hora e o dia da semana decidem quanta gente e quantos carros há, que lojas estão abertas e quando enchem as esplanadas e os bares. O dia da semana escolhe-se em Pausa, Mundo.
+
+- **Sítios onde se entra:** as lojas abertas, as carruagens do metro quando param na estação e os bares em alguns terraços. Entra-se a andar.
+- **Acontecimentos:** um músico de rua, um carro avariado, uma falha de luz num quarteirão, uma ambulância e, ao domingo de manhã, uma feira nos jardins. Acontecem sem aviso.
+
 ## Controlos
 
 | | iPad | Comando | Teclado |
@@ -130,6 +137,9 @@ Todos os sons e as duas músicas são originais, feitos por síntese em `tools/s
 - `src/player.js`: velocidades, inércia, aterragem, animação (molas por osso, ondas, vento, olhar, pés no chão), meia-volta no chão (`meiaVolta`) e no ar (`rv`)
 - `src/rig.js`: esqueleto dos dois corpos, músculos (`musculos`), capturas de movimento (`sample`, `gesto`), poses do corpo e formas da mão (`HANDS`: cada dedo tem raiz, meio, ponta e abertura)
 - `src/body.js`: a personagem, com uma só malha e uma só textura; a cabeça sai na primeira pessoa. `src/gente.js`: as pessoas da rua; `src/transito.js`: os carros, os semáforos e as paragens; `src/rua.js`: desenha tudo o que está na rua
+- `src/ritmo.js`: quanta gente, quantos carros e que lojas abrem a cada hora (`LOJAS`); `src/acontece.js`: os pequenos acontecimentos e de quanto em quanto tempo surgem; `src/rede.js`: o quarteirão sem luz
+- `tools/montras/cena.js`: as cenas das lojas, em geometria; `src/montras.js` desenha-as como montra na fachada e `src/sala.js` como sala; `src/lugares.js`: a loja aberta à frente do jogador; `src/carruagem.js`: o interior do metro; `src/bares.js` e `src/terraco.js`: os bares nos terraços
+- `src/fontes.js`: que sons saem de cada sítio (bares, carros, metro, músico, sirene) e o que os abafa
 - `src/main.js`: câmara e ciclo do jogo; os braços da primeira pessoa estão em `src/player.js` (`VER` e `primeira`)
 - `src/punho.js`: punhos das mangas
 - `src/moods.js`: as quatro paletas (luz, nuvens, janelas, cor); `cidade: 1` escolhe a cidade elétrica
